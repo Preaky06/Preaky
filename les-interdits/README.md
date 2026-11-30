@@ -1,0 +1,62 @@
+# Les Interdits
+
+Jeu mobile multijoueur de duel psychologique (1v1, ou groupe de 3 à 6). Chaque joueur voit sur son téléphone ses
+propres mots interdits, jamais ceux des autres. Un nouveau mot s'ajoute toutes les 20, 25 ou 35 s (jusqu'à 5), puis
+45 s de mort subite. On perd en prononçant un de ses mots ; on gagne des points en devinant ceux des autres.
+
+Stack : Expo SDK 58 · React Native 0.88 · TypeScript strict · React Navigation 7 · Supabase Realtime (Broadcast +
+Presence) · AsyncStorage · expo-haptics.
+
+## Démarrage
+
+```bash
+cd les-interdits
+npm install
+cp .env.example .env        # facultatif : sans Supabase, l'app démarre en mode local
+npx expo start              # puis scanner le QR code avec Expo Go (iOS/Android)
+```
+
+Vérifications :
+
+```bash
+npm run typecheck   # tsc strict sur l'app + les tests
+npm test            # 15 tests : données, règles, protocole, moteur multijoueur simulé
+```
+
+## Multijoueur entre téléphones (Supabase)
+
+1. Créer un projet sur supabase.com.
+2. SQL Editor → exécuter `supabase/schema.sql` (idempotent).
+3. Project Settings → API : copier l'URL et la clé `anon` dans `.env`
+   (`EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`).
+4. Realtime → Settings : laisser l'accès aux canaux publics autorisé (l'app utilise des canaux publics).
+5. Relancer `npx expo start -c` (les variables `EXPO_PUBLIC_*` sont injectées au build).
+
+L'accueil affiche « En ligne : multijoueur entre téléphones via Supabase Realtime » quand la configuration est prise
+en compte.
+
+## Mode local (sans Supabase)
+
+- Mobile : salon sur un seul appareil + joueurs simulés (« Ajouter un joueur simulé » dans le salon).
+- Web (`npx expo start --web`) : deux onglets du même navigateur jouent ensemble via `BroadcastChannel`.
+
+## Architecture
+
+| Dossier | Rôle |
+| --- | --- |
+| `src/services/roomEngine.ts` | Moteur de salon, autorité hôte : distribution asymétrique, escalade, arbitrage, scores, joueurs simulés. TypeScript pur, testé. |
+| `src/services/realtime.ts` | Transport Supabase Realtime ou moteur local de repli (choix automatique). |
+| `src/services/supabase.ts` | Client Supabase, `isSupabaseConfigured()`, persistance des salons/manches. |
+| `src/services/storeService.ts` | Achats Sandbox persistés (packs, Pass Hôte VIP). |
+| `src/hooks/useLesInterditsRoom.ts` | Façade React du moteur (contexte partagé par tous les écrans). |
+| `src/hooks/useAppStore.ts` | Pseudo, droits d'achat, statistiques, classement de session, sujets perso. |
+| `src/data/topics.ts` | 4 packs × 8 sujets × 12 mots + `generateCustomTopic`. |
+
+## Limites connues
+
+- Boutique en mode Sandbox : aucun paiement réel (StoreKit / Google Play Billing nécessitent des comptes
+  développeur et un build natif).
+- Les listes privées circulent sur un canal Broadcast public filtré par destinataire : un client modifié pourrait
+  les lire. Un secret strict exige des canaux privés Supabase (RLS sur `realtime.messages`) ou une Edge Function.
+- Si l'hôte quitte, le salon se ferme (pas de migration d'hôte).
+- Les politiques RLS de `schema.sql` sont des politiques de développement.

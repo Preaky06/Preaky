@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Les Interdits",
+    "slug": "les-interdits",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "lesinterdits",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0B0B12",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.lesinterdits.app"
+    },
+    "android": {
+      "package": "com.lesinterdits.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0B12",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}
