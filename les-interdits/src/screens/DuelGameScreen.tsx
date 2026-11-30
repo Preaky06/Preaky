@@ -3,8 +3,10 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { EscalationTimerBar } from '../components/EscalationTimerBar';
 import { ForbiddenWordCard } from '../components/ForbiddenWordCard';
+import { Mascot } from '../components/Mascot';
 import { NoticeToast } from '../components/NoticeToast';
 import { PlayerList } from '../components/PlayerList';
+import { DisplayText, textStyles } from '../components/typography';
 import {
   AppButton,
   Banner,
@@ -12,13 +14,15 @@ import {
   Chip,
   ConfirmDialog,
   LoadingView,
+  RoundButton,
   Screen,
+  SectionTitle,
   Sheet,
   TextField,
   uiStyles,
 } from '../components/ui';
 import { GAME_RULES, MODE_LABELS } from '../constants/game';
-import { colors, difficultyMeta, fontSize, radius, spacing } from '../constants/theme';
+import { colors, difficultyMeta, radius, spacing, stroke } from '../constants/theme';
 import { useLesInterditsRoom } from '../hooks/useLesInterditsRoom';
 import { useNow } from '../hooks/useNow';
 import { useRoomExitGuard } from '../hooks/useRoomExitGuard';
@@ -98,16 +102,17 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
 
   if (room.status === 'closed' || room.status === 'error' || room.status === 'idle') {
     return (
-      <Screen edges={['top', 'bottom', 'left', 'right']}>
+      <Screen>
+        <View style={styles.center}>
+          <Mascot size={140} mood="sad" />
+        </View>
         <Banner tone="danger" message={room.closedReason ?? room.error ?? 'Tu as quitté le salon.'} />
         <AppButton label="Retour à l'accueil" onPress={() => navigation.popToTop()} />
       </Screen>
     );
   }
 
-  if (!round) {
-    return <LoadingView label="Synchronisation de la manche…" />;
-  }
+  if (!round) return <LoadingView label="Synchronisation de la manche…" />;
 
   const myErrorsLeft = room.selfId ? (round.guessErrorsLeft[room.selfId] ?? 0) : 0;
   const pending = round.pendingAccusation;
@@ -155,7 +160,7 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
   const targetPicker =
     opponents.length > 1 ? (
       <View style={styles.targetPicker}>
-        <Text style={styles.pickerLabel}>Qui ?</Text>
+        <Text style={textStyles.label}>QUI ?</Text>
         <View style={uiStyles.wrapRow}>
           {opponents.map((player) => (
             <Chip
@@ -171,17 +176,16 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
 
   const targetName = effectiveTargetId ? room.playerName(effectiveTargetId) : opponentLabel;
   const accusation = room.activeAccusation;
+  const difficulty = difficultyMeta[round.topic.difficulty];
 
   return (
     <View style={uiStyles.flex}>
       <Screen
-        edges={['top', 'bottom', 'left', 'right']}
         footer={
           isParticipant ? (
             <>
               <AppButton
                 label={isDuel ? "J'ai deviné son mot !" : "J'ai deviné un mot !"}
-                icon="🔍"
                 variant="vip"
                 disabled={myErrorsLeft <= 0 || opponents.length === 0}
                 onPress={() => openSheet('guess')}
@@ -189,18 +193,18 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
               />
               <View style={uiStyles.row}>
                 <AppButton
-                  label={isDuel ? "Il/Elle l'a dit !" : "Quelqu'un l'a dit !"}
-                  icon="⚖️"
+                  label={isDuel ? "Il l'a dit !" : "Quelqu'un l'a dit !"}
                   variant="warning"
+                  size="sm"
                   style={uiStyles.flex}
                   disabled={pending !== null || opponents.length === 0}
                   onPress={() => openSheet('accuse')}
                   testID="game-accuse"
                 />
                 <AppButton
-                  label="J'ai dit un mot…"
-                  icon="💥"
+                  label="J'ai craqué…"
                   variant="danger"
+                  size="sm"
                   style={uiStyles.flex}
                   onPress={() => openSheet('self')}
                   testID="game-self-report"
@@ -211,23 +215,22 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
         }
       >
         <View style={styles.topRow}>
-          <Text style={styles.roundLabel}>
-            Manche {round.roundNumber} · {MODE_LABELS[isDuel ? 'duel_1v1' : 'group_rotation'].title}
-          </Text>
-          <AppButton label="Quitter" size="sm" variant="ghost" onPress={guard.requestExit} />
+          <View style={styles.roundPill}>
+            <DisplayText size={14} color={colors.textDark}>
+              {`Manche ${round.roundNumber} · ${MODE_LABELS[isDuel ? 'duel_1v1' : 'group_rotation'].title}`}
+            </DisplayText>
+          </View>
+          <RoundButton label="Quitter la partie" glyph="✕" onPress={guard.requestExit} size={40} variant="ghost" />
         </View>
 
-        <Card tone="primary">
+        <Card tone="paper" style={styles.topicCard}>
           <View style={uiStyles.row}>
-            <Text style={styles.topicTitle} testID="game-topic-title">
+            <DisplayText size={24} color={colors.textDark} style={uiStyles.flex} testID="game-topic-title">
               {round.topic.title}
-            </Text>
-            <Chip
-              label={difficultyMeta[round.topic.difficulty].label}
-              color={difficultyMeta[round.topic.difficulty].color}
-            />
+            </DisplayText>
+            <Chip label={difficulty.label} color={difficulty.color} />
           </View>
-          <Text style={uiStyles.muted}>{round.topic.description}</Text>
+          <Text style={textStyles.darkMuted}>{round.topic.description}</Text>
           <Text style={styles.starter}>🎤 {room.playerName(round.starterId)} lance la conversation</Text>
         </Card>
 
@@ -240,9 +243,7 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
           suddenDeathRemainingMs={suddenDeathRemainingMs}
         />
 
-        {!room.hostOnline ? (
-          <Banner tone="warning" message="Connexion à l'hôte perdue : en attente de son retour…" />
-        ) : null}
+        {!room.hostOnline ? <Banner tone="warning" message="Connexion à l'hôte perdue : en attente de son retour…" /> : null}
         {room.status === 'reconnecting' ? <Banner tone="warning" message="Reconnexion en cours…" /> : null}
         {pending && pending.targetId !== room.selfId ? (
           <Banner
@@ -265,11 +266,12 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
 
         {isParticipant ? (
           <View style={styles.words}>
-            <Text style={styles.sectionLabel}>
-              🤫 Tes mots interdits ({myWords.length}/{round.maxWords}) — personne d'autre ne les voit
-            </Text>
+            <SectionTitle
+              title={`Tes mots interdits ${myWords.length}/${round.maxWords}`}
+              subtitle="🤫 Personne d'autre ne les voit"
+            />
             {orderedWords.length === 0 ? (
-              <Text style={uiStyles.muted}>Réception de tes mots…</Text>
+              <Text style={textStyles.muted}>Réception de tes mots…</Text>
             ) : (
               orderedWords.map((entry) => (
                 <ForbiddenWordCard
@@ -285,19 +287,24 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
           </View>
         ) : (
           <Card>
-            <Text style={styles.sectionLabel}>👀 Manche en cours</Text>
-            <Text style={uiStyles.muted}>
-              Tu as rejoint pendant la manche : tu joueras à la suivante. Écoute bien, et repère les mots évités !
-            </Text>
+            <View style={uiStyles.row}>
+              <Mascot size={70} mood="suspicious" />
+              <View style={uiStyles.flex}>
+                <DisplayText size={18}>Manche en cours</DisplayText>
+                <Text style={textStyles.muted}>
+                  Tu as rejoint pendant la manche : tu joueras à la suivante. Écoute bien et repère les mots évités !
+                </Text>
+              </View>
+            </View>
           </Card>
         )}
 
         <Card>
-          <Text style={styles.sectionLabel}>{isDuel ? 'Ton adversaire' : 'Tes adversaires'}</Text>
+          <SectionTitle title={isDuel ? 'Ton adversaire' : 'Tes adversaires'} />
           <PlayerList players={opponents} selfId={room.selfId} details={opponentDetails} />
           {isParticipant ? (
-            <Text style={uiStyles.muted}>
-              Tes erreurs autorisées pour « J'ai deviné son mot ! » : {myErrorsLeft}/{GAME_RULES.guessErrorsPerRound}
+            <Text style={textStyles.muted}>
+              Erreurs autorisées pour « J'ai deviné son mot ! » : {myErrorsLeft}/{GAME_RULES.guessErrorsPerRound}
             </Text>
           ) : null}
         </Card>
@@ -315,8 +322,8 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
 
       {isFocused ? <NoticeToast notices={room.notices} onDismiss={room.dismissNotice} /> : null}
 
-      <Sheet visible={sheet === 'guess'} title="🔍 J'ai deviné son mot !" onClose={closeSheet} testID="sheet-guess">
-        <Text style={uiStyles.muted}>
+      <Sheet visible={sheet === 'guess'} title="J'ai deviné son mot !" onClose={closeSheet} testID="sheet-guess">
+        <Text style={textStyles.muted}>
           Tape un mot que {targetName} évite et qui est déjà affiché sur son écran. Bonne réponse : +1 point. Erreurs
           restantes : {myErrorsLeft}.
         </Text>
@@ -337,7 +344,7 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
           testID="guess-input"
         />
         <AppButton
-          label="Valider ma devinette"
+          label="Valider"
           variant="vip"
           loading={submitting}
           disabled={wordInput.trim().length === 0 || !effectiveTargetId}
@@ -350,8 +357,8 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
         />
       </Sheet>
 
-      <Sheet visible={sheet === 'accuse'} title="⚖️ Accuser d'un mot interdit" onClose={closeSheet} testID="sheet-accuse">
-        <Text style={uiStyles.muted}>
+      <Sheet visible={sheet === 'accuse'} title="Accuser !" onClose={closeSheet} testID="sheet-accuse">
+        <Text style={textStyles.muted}>
           Tu as entendu {targetName} prononcer un mot interdit ? Il ou elle devra confirmer (et perdre la manche) ou
           contester devant tout le monde.
         </Text>
@@ -384,31 +391,30 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
         />
       </Sheet>
 
-      <Sheet visible={sheet === 'self'} title="💥 J'ai dit un mot interdit" onClose={closeSheet} testID="sheet-self">
+      <Sheet visible={sheet === 'self'} title="J'ai dit un mot interdit" onClose={closeSheet} testID="sheet-self">
         {!confirmStep ? (
           <>
-            <Text style={uiStyles.muted}>Lequel as-tu prononcé ? (facultatif)</Text>
+            <Text style={textStyles.muted}>Lequel as-tu prononcé ? (facultatif)</Text>
             <View style={uiStyles.wrapRow}>
               {myWords.map((entry) => (
                 <Chip
                   key={entry.index}
                   label={entry.word}
+                  color={colors.red}
                   selected={selectedWord === entry.word}
                   onPress={() => setSelectedWord(selectedWord === entry.word ? null : entry.word)}
                   testID={`self-word-${entry.index}`}
                 />
               ))}
             </View>
-            <AppButton
-              label="Continuer"
-              variant="danger"
-              onPress={() => setConfirmStep(true)}
-              testID="self-continue"
-            />
+            <AppButton label="Continuer" variant="danger" onPress={() => setConfirmStep(true)} testID="self-continue" />
           </>
         ) : (
           <>
-            <Text style={styles.confirmText}>
+            <View style={styles.center}>
+              <Mascot size={110} mood="shocked" />
+            </View>
+            <Text style={[textStyles.bodyStrong, styles.centerText]}>
               Confirmer ta défaite ? La manche s'arrête immédiatement
               {selectedWord ? ` (mot : « ${selectedWord} »)` : ''}.
             </Text>
@@ -420,26 +426,29 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
               onPress={() => void submit(() => room.reportForbiddenWord(selectedWord))}
               testID="self-confirm"
             />
-            <AppButton label="Non, fausse alerte" variant="ghost" onPress={() => setConfirmStep(false)} />
+            <AppButton label="Non, fausse alerte" variant="ghost" size="sm" onPress={() => setConfirmStep(false)} />
           </>
         )}
       </Sheet>
 
       <Sheet
         visible={accusation !== null}
-        title="⚖️ Tu es accusé(e) !"
+        title="Tu es accusé(e) !"
         onClose={() => undefined}
         dismissable={false}
         testID="sheet-accused"
       >
         {accusation ? (
           <>
-            <Text style={styles.confirmText}>
+            <View style={styles.center}>
+              <Mascot size={110} mood="shocked" accessory="sweat" />
+            </View>
+            <Text style={[textStyles.bodyStrong, styles.centerText]}>
               {room.playerName(accusation.accusation.accuserId)} affirme que tu as prononcé un mot interdit
               {accusation.claimedWord ? ` : « ${accusation.claimedWord} »` : ''}.
             </Text>
-            <Text style={uiStyles.muted}>
-              Réponds honnêtement — tout le monde a entendu ! (
+            <Text style={[textStyles.muted, styles.centerText]}>
+              Réponds honnêtement, tout le monde a entendu ! (
               {Math.max(0, Math.ceil((accusation.accusation.expiresAt - hostNow) / 1000))} s)
             </Text>
             {!confirmStep ? (
@@ -449,6 +458,7 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
                     <Chip
                       key={entry.index}
                       label={entry.word}
+                      color={colors.red}
                       selected={selectedWord === entry.word}
                       onPress={() => setSelectedWord(selectedWord === entry.word ? null : entry.word)}
                     />
@@ -461,7 +471,7 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
                   testID="accused-accept"
                 />
                 <AppButton
-                  label="Je conteste"
+                  label="Je conteste !"
                   variant="secondary"
                   loading={submitting}
                   onPress={() => void submit(() => room.respondToAccusation(false, null))}
@@ -470,7 +480,9 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
               </>
             ) : (
               <>
-                <Text style={styles.confirmText}>Confirmer ta défaite ? La manche s'arrête immédiatement.</Text>
+                <Text style={[textStyles.bodyStrong, styles.centerText]}>
+                  Confirmer ta défaite ? La manche s'arrête immédiatement.
+                </Text>
                 {sheetError ? <Text style={styles.error}>{sheetError}</Text> : null}
                 <AppButton
                   label="Oui, je perds la manche"
@@ -479,7 +491,7 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
                   onPress={() => void submit(() => room.respondToAccusation(true, selectedWord))}
                   testID="accused-confirm"
                 />
-                <AppButton label="Retour" variant="ghost" onPress={() => setConfirmStep(false)} />
+                <AppButton label="Retour" variant="ghost" size="sm" onPress={() => setConfirmStep(false)} />
               </>
             )}
           </>
@@ -522,14 +534,28 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
 }
 
 const styles = StyleSheet.create({
+  center: { alignItems: 'center' },
+  centerText: { textAlign: 'center' },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  roundLabel: { color: colors.textMuted, fontSize: fontSize.small, fontWeight: '800', letterSpacing: 0.5 },
-  topicTitle: { color: colors.text, fontSize: fontSize.title, fontWeight: '900', flex: 1 },
-  starter: { color: colors.info, fontSize: fontSize.small, fontWeight: '700' },
-  words: { gap: spacing.sm },
-  sectionLabel: { color: colors.text, fontSize: fontSize.body, fontWeight: '800' },
-  targetPicker: { gap: spacing.xs, backgroundColor: colors.surfaceRaised, padding: spacing.md, borderRadius: radius.md },
-  pickerLabel: { color: colors.textMuted, fontSize: fontSize.small, fontWeight: '700' },
-  confirmText: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', lineHeight: 22 },
-  error: { color: colors.danger, fontSize: fontSize.small, fontWeight: '700' },
+  roundPill: {
+    backgroundColor: colors.cream,
+    borderWidth: 2.5,
+    borderBottomWidth: 4,
+    borderColor: colors.ink,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 2,
+  },
+  topicCard: { transform: [{ rotate: '-1deg' }] },
+  starter: { ...textStyles.small, color: colors.red },
+  words: { gap: spacing.md },
+  targetPicker: {
+    gap: spacing.xs,
+    backgroundColor: colors.panelRaised,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: stroke.border,
+    borderColor: colors.ink,
+  },
+  error: { ...textStyles.small, color: colors.red },
 });

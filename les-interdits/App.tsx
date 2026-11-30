@@ -1,8 +1,9 @@
+import { LuckiestGuy_400Regular } from '@expo-google-fonts/luckiest-guy';
+import { Nunito_600SemiBold, Nunito_800ExtraBold, Nunito_900Black, useFonts } from '@expo-google-fonts/nunito';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import type { ReactElement } from 'react';
-import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LoadingView } from './src/components/ui';
 import { colors, navigationTheme } from './src/constants/theme';
@@ -22,59 +23,54 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function RootNavigator(): ReactElement {
   const { hydrated, profile } = useAppStore();
-  if (!hydrated) {
-    return (
-      <View style={styles.splash}>
-        <LoadingView label="Chargement des Interdits…" />
-      </View>
-    );
-  }
+  if (!hydrated) return <LoadingView label="Chargement…" />;
   return (
     <NavigationContainer theme={navigationTheme}>
       <Stack.Navigator
         initialRouteName={profile ? 'Home' : 'Onboarding'}
         screenOptions={{
-          headerStyle: { backgroundColor: colors.surface },
-          headerTintColor: colors.text,
-          headerTitleStyle: { fontWeight: '800' },
-          contentStyle: { backgroundColor: colors.background },
-          headerBackButtonDisplayMode: 'minimal',
+          // Chaque écran dessine son propre en-tête de jeu (GameHeader) sur le fond sarcelle.
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.bgDeep },
+          animation: 'slide_from_right',
         }}
       >
-        <Stack.Screen name="Onboarding" component={OnboardingScreen} options={{ headerShown: false }} />
-        <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false, title: 'Accueil' }} />
-        <Stack.Screen name="Store" component={StoreScreen} options={{ title: 'Boutique' }} />
-        <Stack.Screen name="TopicsLibrary" component={TopicsLibraryScreen} options={{ title: 'Bibliothèque de sujets' }} />
-        <Stack.Screen name="HostLobby" component={HostLobbyScreen} options={{ title: 'Mon salon' }} />
-        <Stack.Screen name="JoinLobby" component={JoinLobbyScreen} options={{ title: 'Rejoindre' }} />
-        <Stack.Screen
-          name="DuelGame"
-          component={DuelGameScreen}
-          options={{ headerShown: false, gestureEnabled: false }}
-        />
-        <Stack.Screen
-          name="RoundResult"
-          component={RoundResultScreen}
-          options={{ headerShown: false, gestureEnabled: false }}
-        />
+        <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+        <Stack.Screen name="Home" component={HomeScreen} />
+        <Stack.Screen name="Store" component={StoreScreen} />
+        <Stack.Screen name="TopicsLibrary" component={TopicsLibraryScreen} />
+        <Stack.Screen name="HostLobby" component={HostLobbyScreen} />
+        <Stack.Screen name="JoinLobby" component={JoinLobbyScreen} />
+        <Stack.Screen name="DuelGame" component={DuelGameScreen} options={{ gestureEnabled: false }} />
+        <Stack.Screen name="RoundResult" component={RoundResultScreen} options={{ gestureEnabled: false }} />
       </Stack.Navigator>
     </NavigationContainer>
+  );
+}
+
+function FontGate(): ReactElement | null {
+  const [loaded, error] = useFonts({
+    LuckiestGuy_400Regular,
+    Nunito_600SemiBold,
+    Nunito_800ExtraBold,
+    Nunito_900Black,
+  });
+  // En cas d'échec de chargement, l'app continue avec les polices système plutôt que de bloquer.
+  if (!loaded && !error) return null;
+  return (
+    <AppStoreProvider>
+      <RoomProvider>
+        <StatusBar style="light" />
+        <RootNavigator />
+      </RoomProvider>
+    </AppStoreProvider>
   );
 }
 
 export default function App(): ReactElement {
   return (
     <SafeAreaProvider>
-      <AppStoreProvider>
-        <RoomProvider>
-          <StatusBar style="light" />
-          <RootNavigator />
-        </RoomProvider>
-      </AppStoreProvider>
+      <FontGate />
     </SafeAreaProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  splash: { flex: 1, backgroundColor: colors.background },
-});

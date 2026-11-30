@@ -1,16 +1,16 @@
 import { useEffect, useRef, type ReactElement } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, fontSize, radius, spacing } from '../constants/theme';
+import { colors, fonts, radius, spacing, stroke } from '../constants/theme';
 import type { NoticeTone, RoomNotice } from '../types/game';
 
 const DISPLAY_MS = 3_600;
 
 const TONE_COLORS: Record<NoticeTone, string> = {
-  info: colors.info,
-  success: colors.success,
-  warning: colors.warning,
-  danger: colors.danger,
+  info: colors.cream,
+  success: colors.green,
+  warning: colors.gold,
+  danger: colors.red,
 };
 
 /** Affiche la plus ancienne notification non lue du salon, puis la retire automatiquement. */
@@ -37,16 +37,16 @@ export function NoticeToast({
   }, [noticeId]);
 
   if (!notice) return null;
-  const color = TONE_COLORS[notice.tone];
   return (
     <Pressable
       testID="notice-toast"
       onPress={() => onDismiss(notice.id)}
       accessibilityRole="alert"
       accessibilityLiveRegion="assertive"
-      style={[styles.toast, { top: insets.top + spacing.sm, borderColor: color }]}
+      style={[styles.toast, { top: insets.top + spacing.sm }]}
     >
-      <Text style={[styles.text, { color }]}>{notice.message}</Text>
+      <View style={[styles.stripe, { backgroundColor: TONE_COLORS[notice.tone] }]} />
+      <Text style={styles.text}>{notice.message}</Text>
     </Pressable>
   );
 }
@@ -58,15 +58,18 @@ const styles = StyleSheet.create({
     right: spacing.lg,
     zIndex: 50,
     elevation: 12,
-    backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.paper,
+    borderWidth: stroke.border,
+    borderBottomWidth: 7,
+    borderColor: colors.ink,
     borderRadius: radius.md,
     paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    shadowColor: '#000',
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
+    paddingHorizontal: spacing.md,
+    transform: [{ rotate: '-1deg' }],
   },
-  text: { fontSize: fontSize.small, fontWeight: '800', textAlign: 'center' },
+  stripe: { width: 10, alignSelf: 'stretch', borderRadius: 5, borderWidth: 2, borderColor: colors.ink },
+  text: { flex: 1, fontFamily: fonts.bodyBlack, fontSize: 14, lineHeight: 19, color: colors.textDark },
 });

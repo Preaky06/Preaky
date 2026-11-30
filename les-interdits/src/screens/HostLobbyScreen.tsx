@@ -1,8 +1,11 @@
 import { useIsFocused } from '@react-navigation/native';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
+import { GameHeader } from '../components/GameHeader';
+import { Mascot } from '../components/Mascot';
 import { NoticeToast } from '../components/NoticeToast';
 import { PlayerList } from '../components/PlayerList';
+import { DisplayText, textStyles } from '../components/typography';
 import {
   AppButton,
   Banner,
@@ -15,7 +18,7 @@ import {
   uiStyles,
 } from '../components/ui';
 import { GAME_RULES, MODE_LABELS } from '../constants/game';
-import { colors, difficultyMeta, fontSize, spacing } from '../constants/theme';
+import { colors, difficultyMeta, spacing } from '../constants/theme';
 import { getTopicById } from '../data/topics';
 import { useLesInterditsRoom } from '../hooks/useLesInterditsRoom';
 import { useRoomExitGuard } from '../hooks/useRoomExitGuard';
@@ -58,6 +61,8 @@ export function HostLobbyScreen({ navigation }: RootStackScreenProps<'HostLobby'
     if (isFocused && room.isHost && phase === 'playing') navigation.navigate('DuelGame');
   }, [isFocused, room.isHost, phase, navigation]);
 
+  const header = <GameHeader title="Mon salon" onBack={() => navigation.goBack()} />;
+
   const leave = () =>
     guard.confirmExit(
       () => room.leaveRoom(),
@@ -66,7 +71,7 @@ export function HostLobbyScreen({ navigation }: RootStackScreenProps<'HostLobby'
 
   if (room.isActive && !room.isHost) {
     return (
-      <Screen>
+      <Screen header={header}>
         <Banner tone="info" message={`Tu as déjà rejoint le salon ${room.code ?? ''} en tant qu'invité.`} />
         <AppButton label="Retourner au salon" onPress={() => navigation.replace('JoinLobby')} />
       </Screen>
@@ -75,7 +80,10 @@ export function HostLobbyScreen({ navigation }: RootStackScreenProps<'HostLobby'
 
   if (room.status === 'error' || room.status === 'closed') {
     return (
-      <Screen>
+      <Screen header={header}>
+        <View style={styles.center}>
+          <Mascot size={130} mood="sad" />
+        </View>
         <Banner tone="danger" message={room.error ?? room.closedReason ?? 'Le salon est indisponible.'} />
         <AppButton
           label="Réessayer"
@@ -91,7 +99,7 @@ export function HostLobbyScreen({ navigation }: RootStackScreenProps<'HostLobby'
   }
 
   if (room.status !== 'connected' && room.status !== 'reconnecting') {
-    return <LoadingView label="Création du salon et réservation d'un code…" />;
+    return <LoadingView label="Création du salon…" />;
   }
 
   const settings = room.hostSettings;
@@ -102,10 +110,10 @@ export function HostLobbyScreen({ navigation }: RootStackScreenProps<'HostLobby'
   const ready = connectedCount >= min && connectedCount <= max;
   const readiness =
     connectedCount < min
-      ? `${connectedCount}/${min} joueur(s) connecté(s) : en attente.`
+      ? `${connectedCount}/${min} joueur(s) connecté(s) : en attente…`
       : connectedCount > max
-        ? `${connectedCount} joueurs connectés : le duel se joue à 2. Passe en mode Groupe.`
-        : `${connectedCount} joueur(s) prêt(s).`;
+        ? `${connectedCount} joueurs : le duel se joue à 2. Passe en mode Groupe.`
+        : `${connectedCount} joueur(s) prêt(s) !`;
   const choice = describeChoice(settings?.topicChoice ?? null);
   const inLobby = phase !== 'playing';
 
@@ -125,13 +133,13 @@ export function HostLobbyScreen({ navigation }: RootStackScreenProps<'HostLobby'
   return (
     <View style={uiStyles.flex}>
       <Screen
+        header={header}
         footer={
           <>
             {startError ? <Text style={styles.startError}>{startError}</Text> : null}
             <Text style={[styles.readiness, ready && styles.readinessOk]}>{readiness}</Text>
             <AppButton
-              label={phase === 'round_over' ? 'Lancer la manche suivante' : 'Lancer la manche'}
-              icon="🚀"
+              label={phase === 'round_over' ? 'Manche suivante' : 'Lancer la manche'}
               size="lg"
               disabled={!ready || !inLobby}
               onPress={() => {
@@ -144,25 +152,27 @@ export function HostLobbyScreen({ navigation }: RootStackScreenProps<'HostLobby'
           </>
         }
       >
-        <Card tone="primary">
-          <Text style={styles.codeLabel}>CODE DU SALON</Text>
-          <Text style={styles.code} testID="room-code" selectable>
-            {room.code}
+        <Card tone="paper" style={styles.ticket}>
+          <View style={styles.ticketRow}>
+            <View style={uiStyles.flex}>
+              <Text style={textStyles.darkMuted}>CODE DU SALON</Text>
+              <DisplayText size={50} color={colors.textDark} testID="room-code">
+                {room.code ?? ''}
+              </DisplayText>
+            </View>
+            <Mascot size={78} mood="suspicious" />
+          </View>
+          <Text style={textStyles.darkMuted}>
+            Tes amis touchent « Rejoindre » et tapent ce code. Eux n'ont besoin d'aucun pack.
           </Text>
-          <Text style={uiStyles.muted}>
-            Tes amis ouvrent « Rejoindre un salon » et tapent ce code. Eux n'ont besoin d'aucun pack.
-          </Text>
-          <AppButton label="Partager le code" icon="📤" variant="secondary" size="sm" onPress={() => void shareCode()} />
+          <AppButton label="Partager le code" icon="📤" variant="primary" size="sm" onPress={() => void shareCode()} />
         </Card>
 
         {room.status === 'reconnecting' ? (
           <Banner tone="warning" message="Connexion instable : reconnexion au serveur temps réel…" />
         ) : null}
         {room.transportKind === 'local' ? (
-          <Banner
-            tone="info"
-            message="Mode local : ajoute des joueurs simulés pour tester la boucle de jeu sur cet appareil."
-          />
+          <Banner tone="info" message="Mode local : ajoute des joueurs simulés pour tester la partie sur cet appareil." />
         ) : null}
         {room.persistenceWarning ? (
           <Banner tone="warning" message={`Historique Supabase non sauvegardé — ${room.persistenceWarning}`} />
@@ -202,11 +212,11 @@ export function HostLobbyScreen({ navigation }: RootStackScreenProps<'HostLobby'
               />
             ))}
           </View>
-          <Text style={uiStyles.muted}>{MODE_LABELS[mode].subtitle}</Text>
+          <Text style={textStyles.muted}>{MODE_LABELS[mode].subtitle}</Text>
         </Card>
 
         <Card>
-          <SectionTitle title="Escalade" subtitle="Un nouveau mot interdit s'ajoute toutes les…" />
+          <SectionTitle title="Escalade" subtitle="Un nouveau mot interdit toutes les…" />
           <View style={uiStyles.wrapRow}>
             {GAME_RULES.escalationIntervals.map((seconds) => (
               <Chip
@@ -214,24 +224,24 @@ export function HostLobbyScreen({ navigation }: RootStackScreenProps<'HostLobby'
                 label={`${seconds} s`}
                 selected={settings?.escalationIntervalSec === seconds}
                 onPress={inLobby ? () => run(room.setEscalationInterval(seconds)) : undefined}
-                color={colors.warning}
+                color={colors.orange}
                 testID={`interval-${seconds}`}
               />
             ))}
           </View>
-          <Text style={uiStyles.muted}>
-            1 mot au départ, jusqu'à {GAME_RULES.maxWordsPerPlayer} par joueur, puis {GAME_RULES.suddenDeathSec} s de
-            mort subite.
+          <Text style={textStyles.muted}>
+            1 mot au départ, jusqu'à {GAME_RULES.maxWordsPerPlayer} par joueur, puis {GAME_RULES.suddenDeathSec} s de mort
+            subite.
           </Text>
         </Card>
 
         <Card>
           <SectionTitle title="Sujet" />
-          <Text style={styles.topicTitle}>{choice.title}</Text>
-          <Text style={uiStyles.muted}>{choice.detail}</Text>
+          <DisplayText size={18}>{choice.title}</DisplayText>
+          <Text style={textStyles.muted}>{choice.detail}</Text>
           <View style={uiStyles.row}>
             <AppButton
-              label="Choisir un sujet"
+              label="Choisir"
               variant="secondary"
               size="sm"
               style={uiStyles.flex}
@@ -244,6 +254,7 @@ export function HostLobbyScreen({ navigation }: RootStackScreenProps<'HostLobby'
                 label="Aléatoire"
                 variant="ghost"
                 size="sm"
+                style={uiStyles.flex}
                 disabled={!inLobby}
                 onPress={() => run(room.setTopicChoice({ kind: 'random' }))}
               />
@@ -255,7 +266,7 @@ export function HostLobbyScreen({ navigation }: RootStackScreenProps<'HostLobby'
           <Card>
             <SectionTitle title="Classement du salon" />
             {room.room.standings.map((standing, index) => (
-              <Text key={standing.playerId} style={uiStyles.body}>
+              <Text key={standing.playerId} style={textStyles.bodyStrong}>
                 {index + 1}. {standing.nickname} — {standing.points} pts
               </Text>
             ))}
@@ -269,7 +280,7 @@ export function HostLobbyScreen({ navigation }: RootStackScreenProps<'HostLobby'
         visible={guard.confirmVisible}
         title="Fermer le salon ?"
         message="Tous les joueurs seront déconnectés et le code ne sera plus valide."
-        confirmLabel="Fermer le salon"
+        confirmLabel="Fermer"
         tone="danger"
         onCancel={guard.cancelExit}
         onConfirm={() => void leave()}
@@ -280,17 +291,10 @@ export function HostLobbyScreen({ navigation }: RootStackScreenProps<'HostLobby'
 }
 
 const styles = StyleSheet.create({
-  codeLabel: { color: colors.textMuted, fontSize: fontSize.tiny, fontWeight: '900', letterSpacing: 2 },
-  code: {
-    color: colors.text,
-    fontSize: 48,
-    fontWeight: '900',
-    letterSpacing: 6,
-    textAlign: 'center',
-    paddingVertical: spacing.sm,
-  },
-  topicTitle: { color: colors.text, fontSize: fontSize.body, fontWeight: '800' },
-  readiness: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'center' },
-  readinessOk: { color: colors.success, fontWeight: '700' },
-  startError: { color: colors.danger, fontSize: fontSize.small, fontWeight: '700', textAlign: 'center' },
+  center: { alignItems: 'center' },
+  ticket: { transform: [{ rotate: '-1.5deg' }], marginTop: spacing.sm },
+  ticketRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  readiness: { ...textStyles.small, color: colors.textMuted, textAlign: 'center' },
+  readinessOk: { color: colors.green },
+  startError: { ...textStyles.small, color: colors.red, textAlign: 'center' },
 });

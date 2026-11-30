@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { GAME_RULES } from '../constants/game';
-import { colors, fontSize, radius, spacing } from '../constants/theme';
+import { colors, fonts, panelBackground, radius, spacing, stroke } from '../constants/theme';
 import { formatDuration } from '../logic/gameRules';
+import { DisplayText } from './typography';
 
 interface EscalationTimerBarProps {
   elapsedMs: number;
@@ -29,31 +30,33 @@ export function EscalationTimerBar({
   const progress = Math.min(1, Math.max(0, 1 - remainingMs / totalMs));
   const secondsLeft = Math.ceil(remainingMs / 1000);
   const urgent = secondsLeft <= GAME_RULES.tickWarningSeconds;
-  const accent = suddenDeath ? colors.danger : urgent ? colors.warning : colors.primary;
+  const accent = suddenDeath ? colors.red : urgent ? colors.orange : colors.cream;
 
   return (
     <View style={styles.container} accessibilityRole="timer" accessibilityLiveRegion="polite">
       <View style={styles.headerRow}>
         <Text style={styles.elapsed}>⏱ {formatDuration(elapsedMs)}</Text>
-        <View style={styles.dots} accessibilityLabel={`${activeWords} mots actifs sur ${maxWords}`}>
+        <View style={styles.slots} accessibilityLabel={`${activeWords} mots actifs sur ${maxWords}`}>
           {Array.from({ length: maxWords }, (_, i) => (
-            <View key={i} style={[styles.dot, i < activeWords && { backgroundColor: colors.primary }]} />
+            <View key={i} style={[styles.slot, i < activeWords && styles.slotActive]} />
           ))}
           <Text style={styles.count}>
-            {activeWords}/{maxWords} mots
+            {activeWords}/{maxWords}
           </Text>
         </View>
       </View>
-      <Text style={[styles.countdown, { color: accent }]} testID="escalation-countdown">
-        {suddenDeath
-          ? `☠️ Mort subite : ${formatDuration(remainingMs)}`
-          : `Prochain mot interdit dans ${secondsLeft} s`}
-      </Text>
+      <View testID="escalation-countdown">
+        <DisplayText size={19} color={accent} outline>
+          {suddenDeath ? `Mort subite : ${formatDuration(remainingMs)}` : `Prochain mot dans ${secondsLeft} s`}
+        </DisplayText>
+      </View>
       <View style={styles.track}>
-        <View style={[styles.fill, { width: `${progress * 100}%`, backgroundColor: accent }]} />
+        <View style={[styles.fill, { width: `${progress * 100}%`, backgroundColor: accent }]}>
+          <View style={styles.fillHighlight} />
+        </View>
       </View>
       {suddenDeath ? (
-        <Text style={styles.hint}>Plus aucun mot ne s'ajoutera. Tenez bon : égalité à la fin du chrono.</Text>
+        <Text style={styles.hint}>Plus aucun mot ne s'ajoute. Tenez bon : égalité à la fin du chrono.</Text>
       ) : null}
     </View>
   );
@@ -61,20 +64,44 @@ export function EscalationTimerBar({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: colors.surface,
+    backgroundColor: panelBackground,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderWidth: stroke.border,
+    borderBottomWidth: 7,
+    borderColor: colors.ink,
     padding: spacing.md,
     gap: spacing.sm,
   },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  elapsed: { color: colors.textMuted, fontSize: fontSize.small, fontWeight: '700' },
-  dots: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.border },
-  count: { color: colors.text, fontSize: fontSize.small, fontWeight: '800', marginLeft: spacing.xs },
-  countdown: { fontSize: fontSize.body, fontWeight: '900' },
-  track: { height: 8, borderRadius: 4, backgroundColor: colors.surfaceRaised, overflow: 'hidden' },
-  fill: { height: 8, borderRadius: 4 },
-  hint: { color: colors.textMuted, fontSize: fontSize.tiny },
+  elapsed: { fontFamily: fonts.bodyBlack, fontSize: 15, color: colors.textMuted },
+  slots: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  slot: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: colors.panelRaised,
+    borderWidth: 2.5,
+    borderColor: colors.ink,
+  },
+  slotActive: { backgroundColor: colors.red },
+  count: { fontFamily: fonts.display, fontSize: 15, paddingTop: 3, color: colors.text, marginLeft: 4 },
+  track: {
+    height: 22,
+    borderRadius: radius.pill,
+    backgroundColor: '#050102',
+    borderWidth: stroke.border,
+    borderColor: colors.ink,
+    overflow: 'hidden',
+  },
+  fill: { height: '100%', borderRightWidth: 2.5, borderColor: colors.ink },
+  fillHighlight: {
+    position: 'absolute',
+    top: 3,
+    left: 6,
+    right: 6,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.45)',
+  },
+  hint: { fontFamily: fonts.body, fontSize: 12, color: colors.textMuted },
 });

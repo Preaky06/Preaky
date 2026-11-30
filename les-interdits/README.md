@@ -7,6 +7,14 @@ propres mots interdits, jamais ceux des autres. Un nouveau mot s'ajoute toutes l
 Stack : Expo SDK 58 · React Native 0.88 · TypeScript strict · React Navigation 7 · Supabase Realtime (Broadcast +
 Presence) · AsyncStorage · expo-haptics.
 
+## Direction artistique
+
+Noir profond et rouge signalisation, éléments cernés d'encre avec relief 3D, police cartoon Luckiest Guy
+(titres) et Nunito (texte). La mascotte « Stop » est un panneau sens interdit bâillonné par sa propre barre
+blanche ; les actions de l'accueil sont des panonceaux fixés à son poteau, les packs des polaroïds accrochés
+à un fil, et le fond est parsemé de croix rouges. Tout est dessiné en SVG (`src/components/Mascot.tsx`,
+`PackArt.tsx`, `GameBackground.tsx`) : aucune image bitmap à maintenir.
+
 ## Démarrage
 
 ```bash

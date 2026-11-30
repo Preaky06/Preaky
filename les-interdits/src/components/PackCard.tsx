@@ -1,11 +1,16 @@
 import type { ReactElement, ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, radius, spacing } from '../constants/theme';
+import { colors, spacing } from '../constants/theme';
+import type { TopicOrigin } from '../types/game';
+import { PackArt } from './PackArt';
+import { Polaroid } from './Polaroid';
+import { DisplayText, textStyles } from './typography';
 import { AppButton, Badge, Card } from './ui';
 
 export type PackCardStatus = 'free' | 'owned' | 'included_vip' | 'locked' | 'vip_active' | 'vip_inactive';
 
 interface PackCardProps {
+  origin: TopicOrigin;
   title: string;
   description: string;
   priceLabel: string;
@@ -16,20 +21,25 @@ interface PackCardProps {
   busy?: boolean;
   disabled?: boolean;
   highlighted?: boolean;
+  rotate?: number;
   testID?: string;
   children?: ReactNode;
 }
 
 const STATUS_META: Record<PackCardStatus, { label: string; color: string }> = {
-  free: { label: 'GRATUIT', color: colors.success },
-  owned: { label: 'ACHETÉ', color: colors.success },
-  included_vip: { label: 'INCLUS VIP', color: colors.vip },
-  locked: { label: 'VERROUILLÉ', color: colors.textMuted },
-  vip_active: { label: 'ACTIF', color: colors.vip },
-  vip_inactive: { label: 'ABONNEMENT', color: colors.vip },
+  free: { label: 'GRATUIT', color: colors.green },
+  owned: { label: 'ACHETÉ', color: colors.green },
+  included_vip: { label: 'INCLUS VIP', color: colors.gold },
+  locked: { label: 'VERROUILLÉ', color: colors.cream },
+  vip_active: { label: 'ACTIF', color: colors.gold },
+  vip_inactive: { label: 'ABONNEMENT', color: colors.gold },
 };
 
+const POLAROID_WIDTH = 132;
+
+/** Pack ou abonnement : polaroïd illustré, statut, prix et action d'achat. */
 export function PackCard({
+  origin,
   title,
   description,
   priceLabel,
@@ -40,21 +50,31 @@ export function PackCard({
   busy = false,
   disabled = false,
   highlighted = false,
+  rotate = -3,
   testID,
   children,
 }: PackCardProps): ReactElement {
   const meta = STATUS_META[status];
   const isVipCard = status === 'vip_active' || status === 'vip_inactive';
   return (
-    <Card tone={isVipCard ? 'vip' : highlighted ? 'primary' : 'default'}>
-      <View style={styles.header} testID={testID}>
-        <View style={styles.titleBlock}>
-          <Text style={styles.title}>{title}</Text>
-          <Text style={styles.price}>{priceLabel}</Text>
+    <Card tone={isVipCard ? 'vip' : highlighted ? 'primary' : 'default'} testID={testID}>
+      <View style={styles.top}>
+        <Polaroid
+          caption={priceLabel}
+          width={POLAROID_WIDTH}
+          rotate={rotate}
+          fastenerColor={isVipCard ? colors.gold : highlighted ? colors.red : colors.ink}
+        >
+          <PackArt origin={origin} width={POLAROID_WIDTH - 27} locked={status === 'locked'} />
+        </Polaroid>
+        <View style={styles.info}>
+          <Badge label={meta.label} color={meta.color} />
+          <DisplayText size={19} shadow>
+            {title}
+          </DisplayText>
+          <Text style={textStyles.muted}>{description}</Text>
         </View>
-        <Badge label={meta.label} color={meta.color} />
       </View>
-      <Text style={styles.description}>{description}</Text>
       {topicTitles && topicTitles.length > 0 ? (
         <View style={styles.topics}>
           {topicTitles.map((topicTitle) => (
@@ -80,16 +100,15 @@ export function PackCard({
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  titleBlock: { flex: 1, gap: 2 },
-  title: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '800' },
-  price: { color: colors.vip, fontSize: fontSize.small, fontWeight: '800' },
-  description: { color: colors.textMuted, fontSize: fontSize.small, lineHeight: 20 },
+  top: { flexDirection: 'row', gap: spacing.lg, alignItems: 'flex-start', paddingTop: spacing.sm },
+  info: { flex: 1, gap: spacing.xs },
   topics: {
-    backgroundColor: colors.surfaceRaised,
-    borderRadius: radius.md,
+    backgroundColor: 'rgba(8, 1, 2, 0.55)',
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: colors.ink,
     padding: spacing.md,
-    gap: 4,
+    gap: 3,
   },
-  topic: { color: colors.text, fontSize: fontSize.small },
+  topic: { ...textStyles.small, color: colors.text },
 });

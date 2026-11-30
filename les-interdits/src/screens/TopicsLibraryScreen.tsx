@@ -1,7 +1,11 @@
 import { useState, type ReactElement } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { GameHeader } from '../components/GameHeader';
+import { PackArt } from '../components/PackArt';
+import { Polaroid } from '../components/Polaroid';
+import { DisplayText, textStyles } from '../components/typography';
 import { AppButton, Badge, Banner, Card, Chip, SectionTitle, Screen, TextField, uiStyles } from '../components/ui';
-import { colors, difficultyMeta, fontSize, radius, spacing } from '../constants/theme';
+import { colors, difficultyMeta, fonts, radius, spacing, stroke, panelBackground } from '../constants/theme';
 import {
   CUSTOM_THEME_MAX_LENGTH,
   CUSTOM_THEME_MIN_LENGTH,
@@ -41,15 +45,14 @@ function TopicRow({
       ]}
     >
       <View style={styles.topicHeader}>
-        <Text style={styles.topicTitle} numberOfLines={2}>
-          {locked ? '🔒 ' : ''}
-          {topic.title}
-        </Text>
+        <DisplayText size={16} style={uiStyles.flex}>
+          {`${locked ? '🔒 ' : ''}${topic.title}`}
+        </DisplayText>
         <Chip label={difficulty.label} color={difficulty.color} />
       </View>
-      <Text style={styles.topicDescription}>{topic.description}</Text>
-      <Text style={styles.topicMeta}>
-        {topic.wordPool.length} mots interdits possibles · tirage différent pour chaque joueur
+      <Text style={textStyles.muted}>{topic.description}</Text>
+      <Text style={textStyles.tiny}>
+        {topic.wordPool.length} mots possibles · tirage différent pour chaque joueur
         {selected ? ' · ✔ sélectionné' : ''}
       </Text>
     </Pressable>
@@ -97,7 +100,7 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
   const canCustom = app.entitlements.canUseCustomTopic;
 
   return (
-    <Screen>
+    <Screen header={<GameHeader title={picking ? 'Choisir un sujet' : 'Sujets'} onBack={() => navigation.goBack()} />}>
       {picking ? (
         <Banner tone="info" message="Choisis le sujet de la prochaine manche. Tes amis le découvriront au lancement." />
       ) : null}
@@ -114,15 +117,22 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
             pressed && styles.pressed,
           ]}
         >
-          <Text style={styles.topicTitle}>🎲 Sujet aléatoire</Text>
-          <Text style={styles.topicDescription}>
+          <DisplayText size={18}>🎲 Sujet aléatoire</DisplayText>
+          <Text style={textStyles.muted}>
             Tiré parmi tes packs débloqués, sans répéter un sujet déjà joué dans ce salon.
             {currentChoice?.kind === 'random' ? ' ✔ sélectionné' : ''}
           </Text>
         </Pressable>
       ) : null}
 
-      <SectionTitle title="👑 Sujets personnalisés" subtitle="Générateur réservé au Pass Hôte VIP" />
+      <View style={styles.packHeader}>
+        <Polaroid caption="Perso" width={96} rotate={-4} fastenerColor={colors.gold}>
+          <PackArt origin="custom" width={69} locked={!canCustom} />
+        </Polaroid>
+        <View style={uiStyles.flex}>
+          <SectionTitle title="Sujets personnalisés" subtitle="Générateur réservé au Pass Hôte VIP" />
+        </View>
+      </View>
       {canCustom ? (
         <Card tone="vip">
           <TextField
@@ -138,7 +148,7 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
             returnKeyType="done"
             onSubmitEditing={() => void generate()}
             error={generationError}
-            hint="Le générateur crée un sujet et un vivier de mots : chaque joueur en reçoit 5 progressifs (1 initial + 4 d'escalade)."
+            hint="Chaque joueur recevra 5 mots progressifs tirés du vivier généré (1 initial + 4 d'escalade)."
             testID="custom-theme-input"
           />
           <AppButton
@@ -151,18 +161,20 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
           {generated ? (
             <View style={styles.generated} testID="custom-generated">
               <View style={styles.topicHeader}>
-                <Text style={styles.topicTitle}>{generated.title}</Text>
+                <DisplayText size={18} color={colors.textDark} style={uiStyles.flex}>
+                  {generated.title}
+                </DisplayText>
                 <Chip
                   label={difficultyMeta[generated.difficulty].label}
                   color={difficultyMeta[generated.difficulty].color}
                 />
               </View>
-              <Text style={styles.topicDescription}>{generated.description}</Text>
-              <Text style={styles.topicMeta}>
+              <Text style={textStyles.darkMuted}>{generated.description}</Text>
+              <Text style={styles.generatedMeta}>
                 Vivier de {generated.wordPool.length} mots · enregistré dans « Mes sujets »
               </Text>
               <AppButton
-                label={revealWords ? 'Masquer les mots' : "Voir les mots (spoiler pour l'hôte)"}
+                label={revealWords ? 'Masquer les mots' : 'Voir les mots (spoiler)'}
                 variant="ghost"
                 size="sm"
                 onPress={() => setRevealWords((value) => !value)}
@@ -170,14 +182,14 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
               {revealWords ? (
                 <View style={uiStyles.wrapRow}>
                   {generated.wordPool.map((word) => (
-                    <Chip key={word} label={word} color={colors.primary} />
+                    <Chip key={word} label={word} color={colors.red} />
                   ))}
                 </View>
               ) : null}
               {picking ? (
                 <AppButton
                   label="Utiliser ce sujet"
-                  variant="vip"
+                  variant="primary"
                   onPress={() => choose({ kind: 'custom', topic: generated })}
                   testID="custom-use"
                 />
@@ -186,7 +198,7 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
           ) : null}
           {app.customTopics.length > 0 ? (
             <View style={styles.customList}>
-              <Text style={styles.packName}>Mes sujets</Text>
+              <DisplayText size={16}>Mes sujets</DisplayText>
               {app.customTopics.map((topic) => (
                 <View key={topic.id} style={styles.customRow}>
                   <Text style={styles.customTitle} numberOfLines={1}>
@@ -194,19 +206,9 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
                     {isSelected(topic) ? ' ✔' : ''}
                   </Text>
                   {picking ? (
-                    <AppButton
-                      label="Choisir"
-                      size="sm"
-                      variant="vip"
-                      onPress={() => choose({ kind: 'custom', topic })}
-                    />
+                    <AppButton label="Choisir" size="sm" variant="primary" onPress={() => choose({ kind: 'custom', topic })} />
                   ) : null}
-                  <AppButton
-                    label="Suppr."
-                    size="sm"
-                    variant="ghost"
-                    onPress={() => void app.deleteCustomTopic(topic.id)}
-                  />
+                  <AppButton label="✕" size="sm" variant="ghost" onPress={() => void app.deleteCustomTopic(topic.id)} />
                 </View>
               ))}
             </View>
@@ -214,46 +216,51 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
         </Card>
       ) : (
         <Card tone="vip">
-          <Text style={uiStyles.body}>
-            Entre un thème libre (« Road trip en voiture », « Soirée raclette »…) et obtiens un sujet complet avec ses
-            mots interdits progressifs.
+          <Text style={textStyles.body}>
+            Entre un thème libre (« Road trip en voiture », « Soirée raclette »…) et obtiens un sujet complet avec ses mots
+            interdits progressifs.
           </Text>
-          <AppButton label="Débloquer avec le Pass Hôte VIP" variant="vip" onPress={() => navigation.navigate('Store')} />
+          <AppButton label="Débloquer avec le Pass VIP" variant="vip" onPress={() => navigation.navigate('Store')} />
         </Card>
       )}
 
-      {TOPIC_PACKS.map((pack) => {
+      {TOPIC_PACKS.map((pack, index) => {
         const unlocked = app.canUsePack(pack.id);
         const ownership = app.packOwnership(pack.id);
         return (
           <View key={pack.id} style={styles.packSection}>
             <View style={styles.packHeader}>
-              <View style={uiStyles.flex}>
-                <Text style={styles.packName}>{pack.name}</Text>
-                <Text style={styles.packTagline}>{pack.tagline}</Text>
+              <Polaroid caption={pack.shortName} width={96} rotate={index % 2 === 0 ? 3 : -3} fastenerColor={colors.red}>
+                <PackArt origin={pack.id} width={69} locked={!unlocked} />
+              </Polaroid>
+              <View style={styles.packInfo}>
+                <Badge
+                  label={
+                    ownership === 'free'
+                      ? 'GRATUIT'
+                      : ownership === 'owned'
+                        ? 'ACHETÉ'
+                        : ownership === 'vip'
+                          ? 'INCLUS VIP'
+                          : pack.priceLabel
+                  }
+                  color={unlocked ? colors.green : colors.cream}
+                />
+                <DisplayText size={18} shadow>
+                  {pack.name}
+                </DisplayText>
+                <Text style={textStyles.muted}>{pack.tagline}</Text>
+                {!unlocked ? (
+                  <AppButton
+                    label={`Débloquer ${pack.priceLabel}`}
+                    size="sm"
+                    variant="primary"
+                    onPress={() => navigation.navigate('Store', { highlightPackId: pack.id })}
+                    testID={`unlock-${pack.id}`}
+                  />
+                ) : null}
               </View>
-              <Badge
-                label={
-                  ownership === 'free'
-                    ? 'GRATUIT'
-                    : ownership === 'owned'
-                      ? 'ACHETÉ'
-                      : ownership === 'vip'
-                        ? 'VIP'
-                        : pack.priceLabel
-                }
-                color={unlocked ? colors.success : colors.textMuted}
-              />
             </View>
-            {!unlocked ? (
-              <AppButton
-                label={`Débloquer (${pack.priceLabel})`}
-                size="sm"
-                variant="secondary"
-                onPress={() => navigation.navigate('Store', { highlightPackId: pack.id })}
-                testID={`unlock-${pack.id}`}
-              />
-            ) : null}
             {getTopicsByPack(pack.id).map((topic) => (
               <TopicRow
                 key={topic.id}
@@ -266,41 +273,40 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
           </View>
         );
       })}
-      <Text style={styles.footnote}>
-        Les mots interdits restent secrets : chacun découvre les siens en jeu.
-      </Text>
+      <Text style={[textStyles.tiny, styles.center]}>Les mots interdits restent secrets : chacun découvre les siens en jeu.</Text>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  pressed: { opacity: 0.8 },
+  pressed: { transform: [{ scale: 0.98 }] },
+  center: { textAlign: 'center' },
   packSection: { gap: spacing.sm },
-  packHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, marginTop: spacing.sm },
-  packName: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '900' },
-  packTagline: { color: colors.textMuted, fontSize: fontSize.small },
+  packHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, marginTop: spacing.md },
+  packInfo: { flex: 1, gap: spacing.xs },
   topicRow: {
-    backgroundColor: colors.surface,
+    backgroundColor: panelBackground,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderWidth: 2.5,
+    borderBottomWidth: 5,
+    borderColor: colors.ink,
     padding: spacing.md,
     gap: spacing.xs,
   },
-  topicRowSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  topicRowSelected: { backgroundColor: '#3A1418', borderColor: colors.ink },
   topicRowLocked: { opacity: 0.6 },
   topicHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  topicTitle: { color: colors.text, fontSize: fontSize.body, fontWeight: '800', flex: 1 },
-  topicDescription: { color: colors.textMuted, fontSize: fontSize.small, lineHeight: 20 },
-  topicMeta: { color: colors.textFaint, fontSize: fontSize.tiny, fontWeight: '600' },
   generated: {
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: colors.paper,
     borderRadius: radius.md,
+    borderWidth: stroke.border,
+    borderBottomWidth: 6,
+    borderColor: colors.ink,
     padding: spacing.md,
     gap: spacing.sm,
   },
+  generatedMeta: { fontFamily: fonts.bodyBlack, fontSize: 12, color: colors.textDarkMuted },
   customList: { gap: spacing.sm },
   customRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  customTitle: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', flex: 1 },
-  footnote: { color: colors.textFaint, fontSize: fontSize.tiny, textAlign: 'center' },
+  customTitle: { fontFamily: fonts.bodyBlack, fontSize: 15, color: colors.text, flex: 1 },
 });

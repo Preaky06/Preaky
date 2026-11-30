@@ -1,11 +1,14 @@
 import { useIsFocused } from '@react-navigation/native';
 import { useEffect, useState, type ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { GameHeader } from '../components/GameHeader';
+import { Mascot } from '../components/Mascot';
 import { NoticeToast } from '../components/NoticeToast';
 import { PlayerList } from '../components/PlayerList';
+import { DisplayText, textStyles } from '../components/typography';
 import { AppButton, Banner, Card, ConfirmDialog, LoadingView, SectionTitle, Screen, TextField, uiStyles } from '../components/ui';
 import { MODE_LABELS } from '../constants/game';
-import { colors, difficultyMeta, fontSize, spacing } from '../constants/theme';
+import { colors, difficultyMeta, spacing } from '../constants/theme';
 import { useLesInterditsRoom } from '../hooks/useLesInterditsRoom';
 import { useRoomExitGuard } from '../hooks/useRoomExitGuard';
 import { ROOM_CODE_PREFIX } from '../logic/gameRules';
@@ -44,9 +47,11 @@ export function JoinLobbyScreen({ navigation, route }: RootStackScreenProps<'Joi
       () => navigation.popToTop(),
     );
 
+  const header = <GameHeader title={connected ? 'Salon' : 'Rejoindre'} onBack={() => navigation.goBack()} />;
+
   if (room.isActive && room.isHost) {
     return (
-      <Screen>
+      <Screen header={header}>
         <Banner tone="info" message={`Tu es l'hôte du salon ${room.code ?? ''}. Ferme-le avant d'en rejoindre un autre.`} />
         <AppButton label="Retourner à mon salon" onPress={() => navigation.replace('HostLobby')} />
       </Screen>
@@ -55,7 +60,10 @@ export function JoinLobbyScreen({ navigation, route }: RootStackScreenProps<'Joi
 
   if (room.status === 'closed' && isGuest) {
     return (
-      <Screen>
+      <Screen header={header}>
+        <View style={styles.center}>
+          <Mascot size={140} mood="sad" />
+        </View>
         <Banner tone="danger" message={room.closedReason ?? 'Le salon a été fermé.'} testID="join-closed" />
         <AppButton
           label="Rejoindre un autre salon"
@@ -71,14 +79,14 @@ export function JoinLobbyScreen({ navigation, route }: RootStackScreenProps<'Joi
 
   if (!connected) {
     if (joining || (isGuest && room.status === 'connecting')) {
-      return <LoadingView label={`Connexion au salon ${code.trim().toUpperCase()}…`} />;
+      return <LoadingView label={`Connexion à ${code.trim().toUpperCase()}…`} />;
     }
     return (
       <Screen
+        header={header}
         footer={
           <AppButton
             label="Rejoindre"
-            icon="🔑"
             size="lg"
             onPress={() => void join()}
             disabled={code.trim().length < 3}
@@ -86,9 +94,9 @@ export function JoinLobbyScreen({ navigation, route }: RootStackScreenProps<'Joi
           />
         }
       >
-        <View style={styles.hero}>
-          <Text style={styles.title}>Rejoindre un salon</Text>
-          <Text style={uiStyles.muted}>
+        <View style={styles.center}>
+          <Mascot size={140} mood="suspicious" />
+          <Text style={[textStyles.muted, styles.centerText]}>
             Demande le code à l'hôte. Rejoindre est toujours gratuit : tu verras uniquement tes propres mots interdits.
           </Text>
         </View>
@@ -126,22 +134,26 @@ export function JoinLobbyScreen({ navigation, route }: RootStackScreenProps<'Joi
   return (
     <View style={uiStyles.flex}>
       <Screen
+        header={header}
         footer={<AppButton label="Quitter le salon" variant="ghost" onPress={guard.requestExit} testID="join-leave" />}
       >
-        <Card tone="primary">
-          <Text style={styles.codeLabel}>SALON</Text>
-          <Text style={styles.code} testID="joined-room-code">
-            {room.code}
-          </Text>
-          <Text style={styles.waiting}>⏳ En attente du lancement par {host?.nickname ?? "l'hôte"}…</Text>
+        <Card tone="paper" style={styles.ticket}>
+          <View style={styles.ticketRow}>
+            <View style={uiStyles.flex}>
+              <Text style={textStyles.darkMuted}>SALON</Text>
+              <DisplayText size={46} color={colors.textDark} testID="joined-room-code">
+                {room.code ?? ''}
+              </DisplayText>
+            </View>
+            <Mascot size={74} mood="happy" />
+          </View>
+          <Text style={textStyles.dark}>⏳ En attente du lancement par {host?.nickname ?? "l'hôte"}…</Text>
         </Card>
 
         {!room.hostOnline ? (
           <Banner tone="warning" message="L'hôte semble déconnecté. Le salon se fermera s'il ne revient pas rapidement." />
         ) : null}
-        {room.status === 'reconnecting' ? (
-          <Banner tone="warning" message="Connexion instable : reconnexion en cours…" />
-        ) : null}
+        {room.status === 'reconnecting' ? <Banner tone="warning" message="Connexion instable : reconnexion en cours…" /> : null}
 
         <Card>
           <SectionTitle title="Joueurs" subtitle={`${room.players.length} dans le salon`} />
@@ -151,9 +163,9 @@ export function JoinLobbyScreen({ navigation, route }: RootStackScreenProps<'Joi
         {settings ? (
           <Card>
             <SectionTitle title="Réglages de l'hôte" />
-            <Text style={uiStyles.body}>Mode : {MODE_LABELS[settings.mode].title}</Text>
-            <Text style={uiStyles.body}>Escalade : un nouveau mot toutes les {settings.escalationIntervalSec} s</Text>
-            <Text style={uiStyles.body}>
+            <Text style={textStyles.bodyStrong}>Mode : {MODE_LABELS[settings.mode].title}</Text>
+            <Text style={textStyles.bodyStrong}>Escalade : un nouveau mot toutes les {settings.escalationIntervalSec} s</Text>
+            <Text style={textStyles.bodyStrong}>
               Sujet :{' '}
               {topicChoice && topicChoice.kind !== 'random'
                 ? `${topicChoice.title} (${difficultyMeta[topicChoice.difficulty].label})`
@@ -166,7 +178,7 @@ export function JoinLobbyScreen({ navigation, route }: RootStackScreenProps<'Joi
           <Card>
             <SectionTitle title="Classement du salon" />
             {room.room.standings.map((standing, index) => (
-              <Text key={standing.playerId} style={uiStyles.body}>
+              <Text key={standing.playerId} style={textStyles.bodyStrong}>
                 {index + 1}. {standing.nickname} — {standing.points} pts
               </Text>
             ))}
@@ -190,9 +202,8 @@ export function JoinLobbyScreen({ navigation, route }: RootStackScreenProps<'Joi
 }
 
 const styles = StyleSheet.create({
-  hero: { gap: spacing.sm },
-  title: { color: colors.text, fontSize: fontSize.title, fontWeight: '900' },
-  codeLabel: { color: colors.textMuted, fontSize: fontSize.tiny, fontWeight: '900', letterSpacing: 2 },
-  code: { color: colors.text, fontSize: 40, fontWeight: '900', letterSpacing: 5, textAlign: 'center' },
-  waiting: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'center' },
+  center: { alignItems: 'center', gap: spacing.md },
+  centerText: { textAlign: 'center' },
+  ticket: { transform: [{ rotate: '1.5deg' }], marginTop: spacing.sm },
+  ticketRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
 });

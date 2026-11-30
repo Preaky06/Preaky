@@ -6,6 +6,7 @@ import { GENERIC_TRAP_WORDS, LEXICON_FAMILIES, THEME_STOPWORDS } from './customT
 export const TOPIC_PACKS: readonly TopicPack[] = [
   {
     id: 'essentiels',
+    shortName: 'Essentiels',
     name: 'Essentiels du Quotidien',
     tagline: 'Les sujets de tous les jours pour apprendre à tourner autour du pot.',
     priceEur: 0,
@@ -14,6 +15,7 @@ export const TOPIC_PACKS: readonly TopicPack[] = [
   },
   {
     id: 'pack_entre_potes',
+    shortName: 'Entre potes',
     name: 'Entre Potes et Sans Filtre',
     tagline: 'Soirées, vannes, retardataires et galères : la vraie vie de la bande.',
     priceEur: 2.99,
@@ -22,6 +24,7 @@ export const TOPIC_PACKS: readonly TopicPack[] = [
   },
   {
     id: 'pack_culture_pop',
+    shortName: 'Culture pop',
     name: 'Culture, Ciné et Pop',
     tagline: 'Films, séries, musique, jeux vidéo et réseaux sociaux.',
     priceEur: 2.99,
@@ -30,6 +33,7 @@ export const TOPIC_PACKS: readonly TopicPack[] = [
   },
   {
     id: 'pack_piege_absolu',
+    shortName: 'Piège absolu',
     name: 'Piège Absolu (Mots Ultra-Courants)',
     tagline: 'Des mots que tout le monde dit sans y penser. Escalade sous haute tension.',
     priceEur: 3.99,

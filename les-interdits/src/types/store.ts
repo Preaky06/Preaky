@@ -5,6 +5,8 @@ export type SubscriptionPlanId = 'vip_monthly' | 'vip_yearly';
 export interface TopicPack {
   id: TopicPackId;
   name: string;
+  /** Nom court pour les légendes de polaroïd. */
+  shortName: string;
   tagline: string;
   priceEur: number;
   priceLabel: string;

@@ -1,9 +1,12 @@
 import { useState, type ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { Logo } from '../components/Logo';
+import { Mascot } from '../components/Mascot';
 import { RulesContent } from '../components/RulesContent';
+import { DisplayText, textStyles } from '../components/typography';
 import { AppButton, Screen, TextField } from '../components/ui';
 import { NICKNAME_MAX_LENGTH } from '../constants/game';
-import { colors, fontSize, spacing } from '../constants/theme';
+import { spacing } from '../constants/theme';
 import { useAppStore } from '../hooks/useAppStore';
 import type { RootStackScreenProps } from '../types/navigation';
 
@@ -28,20 +31,14 @@ export function OnboardingScreen({ navigation }: RootStackScreenProps<'Onboardin
   if (step === 'rules') {
     return (
       <Screen
-        edges={['top', 'bottom', 'left', 'right']}
         footer={
-          <AppButton
-            label="J'ai compris, je choisis mon pseudo"
-            size="lg"
-            onPress={() => setStep('nickname')}
-            testID="onboarding-next"
-          />
+          <AppButton label="J'ai compris !" size="lg" onPress={() => setStep('nickname')} testID="onboarding-next" />
         }
       >
         <View style={styles.hero}>
-          <Text style={styles.kicker}>JEU DE DUEL PSYCHOLOGIQUE</Text>
-          <Text style={styles.title}>Les Interdits</Text>
-          <Text style={styles.tagline}>
+          <Logo size={48} />
+          <Mascot size={140} mood="happy" />
+          <Text style={[textStyles.bodyStrong, styles.center]}>
             Parle librement… sans jamais prononcer tes mots interdits. Et démasque ceux de tes adversaires.
           </Text>
         </View>
@@ -52,24 +49,20 @@ export function OnboardingScreen({ navigation }: RootStackScreenProps<'Onboardin
 
   return (
     <Screen
-      edges={['top', 'bottom', 'left', 'right']}
       footer={
         <>
-          <AppButton
-            label="C'est parti !"
-            size="lg"
-            onPress={() => void submit()}
-            loading={saving}
-            testID="onboarding-submit"
-          />
-          <AppButton label="Revoir les règles" variant="ghost" onPress={() => setStep('rules')} />
+          <AppButton label="C'est parti !" size="lg" onPress={() => void submit()} loading={saving} testID="onboarding-submit" />
+          <AppButton label="Revoir les règles" variant="ghost" size="sm" onPress={() => setStep('rules')} />
         </>
       }
     >
       <View style={styles.hero}>
-        <Text style={styles.title}>Ton pseudo</Text>
-        <Text style={styles.tagline}>
-          Il s'affiche dans le salon et au classement. Tu pourras le changer depuis l'accueil.
+        <Mascot size={150} mood="suspicious" />
+        <DisplayText size={34} outline shadow align="center">
+          Ton pseudo
+        </DisplayText>
+        <Text style={[textStyles.muted, styles.center]}>
+          Il s'affiche dans le salon et au classement. Tu pourras le changer depuis ton profil.
         </Text>
       </View>
       <TextField
@@ -95,8 +88,6 @@ export function OnboardingScreen({ navigation }: RootStackScreenProps<'Onboardin
 }
 
 const styles = StyleSheet.create({
-  hero: { gap: spacing.sm, paddingTop: spacing.xl },
-  kicker: { color: colors.primary, fontSize: fontSize.tiny, fontWeight: '900', letterSpacing: 2 },
-  title: { color: colors.text, fontSize: fontSize.hero, fontWeight: '900' },
-  tagline: { color: colors.textMuted, fontSize: fontSize.body, lineHeight: 24 },
+  hero: { alignItems: 'center', gap: spacing.md, paddingTop: spacing.md },
+  center: { textAlign: 'center' },
 });

@@ -1,9 +1,12 @@
 import { useIsFocused } from '@react-navigation/native';
 import { useEffect, useState, type ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { Mascot, type MascotAccessory, type MascotMood } from '../components/Mascot';
 import { NoticeToast } from '../components/NoticeToast';
+import { Avatar } from '../components/PlayerList';
+import { DisplayText, textStyles } from '../components/typography';
 import { AppButton, Banner, Card, Chip, ConfirmDialog, LoadingView, SectionTitle, Screen, uiStyles } from '../components/ui';
-import { colors, fontSize, radius, spacing } from '../constants/theme';
+import { colors, fonts, radius, spacing } from '../constants/theme';
 import { getTopicById } from '../data/topics';
 import { useAppStore } from '../hooks/useAppStore';
 import { useLesInterditsRoom } from '../hooks/useLesInterditsRoom';
@@ -12,19 +15,28 @@ import { formatDuration, roundHasLoser } from '../logic/gameRules';
 import type { RoundResult, TopicChoice } from '../types/game';
 import type { RootStackScreenProps } from '../types/navigation';
 
-function headline(result: RoundResult, selfId: string | null, name: (id: string | null) => string): string {
+interface Outcome {
+  headline: string;
+  color: string;
+  mood: MascotMood;
+  accessory: MascotAccessory;
+}
+
+function outcomeOf(result: RoundResult, selfId: string | null, name: (id: string | null) => string): Outcome {
   const participated = selfId !== null && result.participantIds.includes(selfId);
   if (roundHasLoser(result.endReason) && result.loserId) {
-    if (!participated) return `💥 ${name(result.loserId)} a craqué !`;
-    return result.loserId === selfId ? '💥 Tu as craqué !' : '🏆 Tu as survécu !';
+    if (!participated) return { headline: `${name(result.loserId)} a craqué !`, color: colors.red, mood: 'shocked', accessory: 'none' };
+    return result.loserId === selfId
+      ? { headline: 'Tu as craqué !', color: colors.red, mood: 'shocked', accessory: 'sweat' }
+      : { headline: 'Tu as survécu !', color: colors.green, mood: 'happy', accessory: 'crown' };
   }
   switch (result.endReason) {
     case 'sudden_death':
-      return '🤝 Égalité : personne n’a craqué';
+      return { headline: 'Égalité !', color: colors.gold, mood: 'happy', accessory: 'none' };
     case 'abandoned':
-      return '🔌 Manche abandonnée';
+      return { headline: 'Manche abandonnée', color: colors.textMuted, mood: 'sad', accessory: 'none' };
     default:
-      return '⏹ Manche arrêtée par l’hôte';
+      return { headline: 'Manche arrêtée', color: colors.cream, mood: 'suspicious', accessory: 'none' };
   }
 }
 
@@ -36,7 +48,7 @@ function explanation(result: RoundResult, name: (id: string | null) => string): 
     case 'accusation_confirmed':
       return `${name(result.reportedById)} a démasqué ${name(result.loserId)}, qui a confirmé avoir dit ${word}.`;
     case 'sudden_death':
-      return 'La mort subite est arrivée à son terme : chaque survivant marque 1 point.';
+      return 'Personne n’a craqué avant la fin de la mort subite : chaque survivant marque 1 point.';
     case 'host_ended':
       return "L'hôte a terminé la manche : seuls les points d'observation comptent.";
     case 'abandoned':
@@ -47,9 +59,9 @@ function explanation(result: RoundResult, name: (id: string | null) => string): 
 }
 
 function describeNextTopic(choice: TopicChoice | undefined): string {
-  if (!choice || choice.kind === 'random') return 'Aléatoire (sans répétition)';
+  if (!choice || choice.kind === 'random') return 'aléatoire';
   if (choice.kind === 'custom') return `👑 ${choice.topic.title}`;
-  return getTopicById(choice.topicId)?.title ?? 'Sujet introuvable';
+  return getTopicById(choice.topicId)?.title ?? 'sujet introuvable';
 }
 
 export function RoundResultScreen({ navigation, route }: RootStackScreenProps<'RoundResult'>): ReactElement {
@@ -89,11 +101,11 @@ export function RoundResultScreen({ navigation, route }: RootStackScreenProps<'R
   const name = (id: string | null) => room.playerName(id);
   const myPoints = selfId ? result.points[selfId] : undefined;
   const roomClosed = room.status === 'closed' || room.status === 'idle' || room.status === 'error';
+  const outcome = outcomeOf(result, selfId, name);
 
   return (
     <View style={uiStyles.flex}>
       <Screen
-        edges={['top', 'bottom', 'left', 'right']}
         footer={
           roomClosed ? (
             <AppButton label="Retour à l'accueil" onPress={() => navigation.popToTop()} />
@@ -102,30 +114,29 @@ export function RoundResultScreen({ navigation, route }: RootStackScreenProps<'R
               <Text style={styles.nextTopic}>Prochain sujet : {describeNextTopic(room.hostSettings?.topicChoice)}</Text>
               <AppButton
                 label="Manche suivante"
-                icon="🚀"
                 size="lg"
                 onPress={() => {
-                  const outcome = room.startRound();
-                  setActionError(outcome.ok ? null : outcome.error);
+                  const next = room.startRound();
+                  setActionError(next.ok ? null : next.error);
                 }}
                 testID="result-next-round"
               />
               <View style={uiStyles.row}>
                 <AppButton
-                  label="Changer de sujet"
+                  label="Sujet"
                   variant="secondary"
                   size="sm"
                   style={uiStyles.flex}
                   onPress={() => navigation.navigate('TopicsLibrary', { mode: 'pick' })}
                 />
                 <AppButton
-                  label="Retour au salon"
+                  label="Salon"
                   variant="ghost"
                   size="sm"
                   style={uiStyles.flex}
                   onPress={() => {
-                    const outcome = room.returnToLobby();
-                    if (!outcome.ok) setActionError(outcome.error);
+                    const back = room.returnToLobby();
+                    if (!back.ok) setActionError(back.error);
                   }}
                   testID="result-back-lobby"
                 />
@@ -140,25 +151,31 @@ export function RoundResultScreen({ navigation, route }: RootStackScreenProps<'R
         }
       >
         {roomClosed ? <Banner tone="danger" message={room.closedReason ?? 'Le salon est fermé.'} /> : null}
-        {actionError ? (
-          <Banner tone="danger" message={actionError} actionLabel="OK" onAction={() => setActionError(null)} />
-        ) : null}
+        {actionError ? <Banner tone="danger" message={actionError} actionLabel="OK" onAction={() => setActionError(null)} /> : null}
 
         <View style={styles.hero}>
-          <Text style={styles.kicker}>
-            MANCHE {result.roundNumber} · {result.topic.title.toUpperCase()}
-          </Text>
-          <Text style={styles.headline} testID="result-headline">
-            {headline(result, selfId, name)}
-          </Text>
-          <Text style={styles.explanation}>{explanation(result, name)}</Text>
-          <Text style={uiStyles.muted}>
+          <View style={styles.kicker}>
+            <DisplayText size={13} color={colors.textDark}>
+              {`Manche ${result.roundNumber} · ${result.topic.title}`}
+            </DisplayText>
+          </View>
+          <Mascot size={150} mood={outcome.mood} accessory={outcome.accessory} />
+          <DisplayText size={40} color={outcome.color} outline shadow align="center" testID="result-headline">
+            {outcome.headline}
+          </DisplayText>
+          <Text style={[textStyles.bodyStrong, styles.centerText]}>{explanation(result, name)}</Text>
+          <Text style={[textStyles.muted, styles.centerText]}>
             Durée {formatDuration(result.durationMs)} · {result.revealedCount} mot(s) interdit(s) par joueur
           </Text>
           {myPoints ? (
-            <Text style={styles.myPoints} testID="result-my-points">
-              +{myPoints.total} pt(s) pour toi ({myPoints.survival} survie · {myPoints.observation} observation)
-            </Text>
+            <View style={styles.pointsSticker}>
+              <DisplayText size={20} color={colors.textDark} align="center" testID="result-my-points">
+                {`+${myPoints.total} pt${myPoints.total > 1 ? 's' : ''}`}
+              </DisplayText>
+              <Text style={styles.pointsDetail}>
+                {myPoints.survival} survie · {myPoints.observation} observation
+              </Text>
+            </View>
           ) : null}
         </View>
 
@@ -166,26 +183,25 @@ export function RoundResultScreen({ navigation, route }: RootStackScreenProps<'R
           <SectionTitle title="Les listes révélées" subtitle="🔍 = mot percé à jour pendant la manche" />
           {result.hands.map((hand) => (
             <View key={hand.playerId} style={styles.hand}>
-              <Text style={styles.handName}>
-                {hand.nickname}
-                {hand.playerId === result.loserId ? ' 💥' : ''}
-                {hand.playerId === selfId ? ' (toi)' : ''}
-              </Text>
+              <View style={uiStyles.row}>
+                <Avatar id={hand.playerId} nickname={hand.nickname} />
+                <Text style={styles.handName}>
+                  {hand.nickname}
+                  {hand.playerId === result.loserId ? ' 💥' : ''}
+                  {hand.playerId === selfId ? ' (toi)' : ''}
+                </Text>
+              </View>
               <View style={uiStyles.wrapRow}>
-                {hand.words.map((entry) => (
-                  <Chip
-                    key={entry.word}
-                    label={`${entry.foundBy.length > 0 ? '🔍 ' : ''}${entry.word}`}
-                    color={
-                      hand.playerId === result.loserId && entry.word === result.triggerWord
-                        ? colors.danger
-                        : entry.foundBy.length > 0
-                          ? colors.warning
-                          : colors.textMuted
-                    }
-                    selected={hand.playerId === result.loserId && entry.word === result.triggerWord}
-                  />
-                ))}
+                {hand.words.map((entry) => {
+                  const trigger = hand.playerId === result.loserId && entry.word === result.triggerWord;
+                  return (
+                    <Chip
+                      key={entry.word}
+                      label={`${entry.foundBy.length > 0 ? '🔍 ' : ''}${entry.word}`}
+                      color={trigger ? colors.red : entry.foundBy.length > 0 ? colors.gold : colors.cream}
+                    />
+                  );
+                })}
               </View>
             </View>
           ))}
@@ -197,13 +213,13 @@ export function RoundResultScreen({ navigation, route }: RootStackScreenProps<'R
             const points = result.points[playerId];
             return (
               <View key={playerId} style={styles.pointsRow}>
-                <Text style={styles.pointsName} numberOfLines={1}>
+                <Text style={styles.rowName} numberOfLines={1}>
                   {name(playerId)}
                 </Text>
-                <Text style={styles.pointsDetail}>
+                <Text style={textStyles.muted}>
                   {points?.survival ?? 0} + {points?.observation ?? 0}
                 </Text>
-                <Text style={styles.pointsTotal}>+{points?.total ?? 0}</Text>
+                <DisplayText size={18} color={colors.gold}>{`+${points?.total ?? 0}`}</DisplayText>
               </View>
             );
           })}
@@ -213,24 +229,23 @@ export function RoundResultScreen({ navigation, route }: RootStackScreenProps<'R
           <SectionTitle title="Classement du salon" />
           {result.standings.map((standing, index) => (
             <View key={standing.playerId} style={styles.pointsRow}>
-              <Text style={styles.rank}>{index + 1}</Text>
-              <Text style={styles.pointsName} numberOfLines={1}>
+              <DisplayText size={18} color={index === 0 ? colors.gold : colors.textMuted}>{`${index + 1}`}</DisplayText>
+              <Text style={styles.rowName} numberOfLines={1}>
                 {standing.nickname}
               </Text>
-              <Text style={styles.pointsDetail}>
-                {standing.roundsSurvived}✓ {standing.roundsLost}✗ {standing.wordsFound}🔍
+              <Text style={textStyles.tiny}>
+                {standing.roundsSurvived} survie(s) · {standing.wordsFound} 🔍
               </Text>
-              <Text style={styles.pointsTotal}>{standing.points}</Text>
+              <DisplayText size={18} color={colors.gold}>{`${standing.points}`}</DisplayText>
             </View>
           ))}
         </Card>
 
         <Card>
           <SectionTitle title="Mes statistiques" />
-          <Text style={uiStyles.muted}>
-            {app.stats.roundsPlayed} manche(s) · {app.stats.roundsSurvived} survie(s) · {app.stats.roundsLost} défaite(s)
-            · {app.stats.wordsFound} mot(s) percé(s) · série actuelle {app.stats.currentStreak} (record{' '}
-            {app.stats.bestStreak})
+          <Text style={textStyles.muted}>
+            {app.stats.roundsPlayed} manche(s) · {app.stats.roundsSurvived} survie(s) · {app.stats.roundsLost} défaite(s) ·{' '}
+            {app.stats.wordsFound} mot(s) percé(s) · série {app.stats.currentStreak} (record {app.stats.bestStreak})
           </Text>
         </Card>
       </Screen>
@@ -256,22 +271,39 @@ export function RoundResultScreen({ navigation, route }: RootStackScreenProps<'R
 }
 
 const styles = StyleSheet.create({
-  hero: { gap: spacing.sm, paddingTop: spacing.md },
-  kicker: { color: colors.primary, fontSize: fontSize.tiny, fontWeight: '900', letterSpacing: 1.5 },
-  headline: { color: colors.text, fontSize: fontSize.hero, fontWeight: '900' },
-  explanation: { color: colors.text, fontSize: fontSize.body, lineHeight: 24 },
-  myPoints: { color: colors.vip, fontSize: fontSize.subtitle, fontWeight: '900' },
+  hero: { alignItems: 'center', gap: spacing.sm, paddingTop: spacing.sm },
+  kicker: {
+    backgroundColor: colors.cream,
+    borderWidth: 2.5,
+    borderBottomWidth: 4,
+    borderColor: colors.ink,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 2,
+    transform: [{ rotate: '-2deg' }],
+  },
+  centerText: { textAlign: 'center' },
+  pointsSticker: {
+    backgroundColor: colors.gold,
+    borderWidth: 3,
+    borderBottomWidth: 6,
+    borderColor: colors.ink,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xs,
+    transform: [{ rotate: '3deg' }],
+  },
+  pointsDetail: { fontFamily: fonts.bodyBlack, fontSize: 12, color: colors.textDark, textAlign: 'center' },
   hand: {
     gap: spacing.sm,
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: colors.panelRaised,
     borderRadius: radius.md,
+    borderWidth: 2.5,
+    borderColor: colors.ink,
     padding: spacing.md,
   },
-  handName: { color: colors.text, fontSize: fontSize.body, fontWeight: '800' },
+  handName: { fontFamily: fonts.bodyBlack, fontSize: 16, color: colors.text, flex: 1 },
   pointsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  rank: { color: colors.textMuted, fontWeight: '900', width: 20 },
-  pointsName: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', flex: 1 },
-  pointsDetail: { color: colors.textMuted, fontSize: fontSize.small },
-  pointsTotal: { color: colors.vip, fontSize: fontSize.body, fontWeight: '900', minWidth: 36, textAlign: 'right' },
-  nextTopic: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'center' },
+  rowName: { fontFamily: fonts.bodyBlack, fontSize: 16, color: colors.text, flex: 1 },
+  nextTopic: { ...textStyles.small, color: colors.textMuted, textAlign: 'center' },
 });

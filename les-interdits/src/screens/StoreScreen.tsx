@@ -1,8 +1,10 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { GameHeader } from '../components/GameHeader';
 import { PackCard, type PackCardStatus } from '../components/PackCard';
+import { DisplayText, textStyles } from '../components/typography';
 import { AppButton, Banner, Card, ConfirmDialog, SectionTitle, Screen, uiStyles } from '../components/ui';
-import { colors, fontSize, radius, spacing } from '../constants/theme';
+import { colors, radius, spacing, stroke } from '../constants/theme';
 import { getPackById, getTopicsByPack, TOPIC_PACKS } from '../data/topics';
 import { useAppStore } from '../hooks/useAppStore';
 import { getSubscriptionPlan, STORE_MODE, SUBSCRIPTION_PLANS } from '../services/storeService';
@@ -23,7 +25,7 @@ function formatDate(timestamp: number): string {
   return new Date(timestamp).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
 }
 
-export function StoreScreen({ route }: RootStackScreenProps<'Store'>): ReactElement {
+export function StoreScreen({ navigation, route }: RootStackScreenProps<'Store'>): ReactElement {
   const app = useAppStore();
   const { entitlements, storeBusy, storeMessage, clearStoreMessage } = app;
   const highlightPackId = route.params?.highlightPackId;
@@ -53,12 +55,9 @@ export function StoreScreen({ route }: RootStackScreenProps<'Store'>): ReactElem
   const paidPacks = TOPIC_PACKS.filter((pack) => !pack.isFree);
 
   return (
-    <Screen>
+    <Screen header={<GameHeader title="Boutique" onBack={() => navigation.goBack()} />}>
       {STORE_MODE === 'sandbox' ? (
-        <Banner
-          tone="info"
-          message="Mode Sandbox : aucun paiement réel. Les achats sont simulés et enregistrés sur cet appareil."
-        />
+        <Banner tone="info" message="Mode Sandbox : aucun paiement réel. Les achats sont simulés et enregistrés sur cet appareil." />
       ) : null}
       {storeMessage ? (
         <Banner
@@ -70,19 +69,23 @@ export function StoreScreen({ route }: RootStackScreenProps<'Store'>): ReactElem
         />
       ) : null}
 
-      <Card>
-        <Text style={styles.ruleTitle}>🎟️ Seul l'hôte paie</Text>
-        <Text style={uiStyles.muted}>
-          Pour lancer une manche avec un pack payant, seul l'hôte du salon doit le posséder (ou avoir le Pass Hôte
-          VIP). Les autres joueurs rejoignent gratuitement avec le code et ne voient que leurs propres mots.
+      <Card tone="paper">
+        <DisplayText size={18} color={colors.textDark}>
+          🎟️ Seul l'hôte paie
+        </DisplayText>
+        <Text style={textStyles.darkMuted}>
+          Pour lancer une manche avec un pack payant, seul l'hôte du salon doit le posséder (ou avoir le Pass Hôte VIP).
+          Les autres joueurs rejoignent gratuitement avec le code.
         </Text>
       </Card>
 
       <PackCard
-        title="👑 Pass Hôte VIP"
-        description="Tous les packs de sujets (actuels et futurs) + le Générateur de Sujets Personnalisés : un thème libre devient un sujet complet avec mots interdits progressifs."
-        priceLabel="5,99 € / mois ou 29,99 € / an"
+        origin="custom"
+        title="Pass Hôte VIP"
+        description="Tous les packs (actuels et futurs) + le Générateur de Sujets Personnalisés."
+        priceLabel="5,99 € / mois"
         status={entitlements.isVip ? 'vip_active' : 'vip_inactive'}
+        rotate={3}
         testID="store-vip"
       >
         {entitlements.isVip && entitlements.vipPlanId && entitlements.vipExpiresAt ? (
@@ -93,9 +96,10 @@ export function StoreScreen({ route }: RootStackScreenProps<'Store'>): ReactElem
         <View style={styles.plans}>
           {SUBSCRIPTION_PLANS.map((plan) => (
             <View key={plan.id} style={styles.plan}>
-              <Text style={styles.planPrice}>
-                {plan.priceLabel} <Text style={styles.planPeriod}>{plan.periodLabel}</Text>
-              </Text>
+              <DisplayText size={20} color={colors.textDark} align="center">
+                {plan.priceLabel}
+              </DisplayText>
+              <Text style={[textStyles.darkMuted, styles.center]}>{plan.periodLabel}</Text>
               {plan.highlight ? <Text style={styles.planHighlight}>{plan.highlight}</Text> : null}
               <AppButton
                 label={entitlements.isVip ? 'Prolonger' : "S'abonner"}
@@ -112,17 +116,19 @@ export function StoreScreen({ route }: RootStackScreenProps<'Store'>): ReactElem
       </PackCard>
 
       <SectionTitle title="Packs de sujets" subtitle="8 sujets par pack, 12 mots interdits par sujet" />
-      {TOPIC_PACKS.map((pack) => {
+      {TOPIC_PACKS.map((pack, index) => {
         const ownership = app.packOwnership(pack.id);
         return (
           <PackCard
             key={pack.id}
+            origin={pack.id}
             title={pack.name}
             description={pack.tagline}
             priceLabel={pack.priceLabel}
             status={OWNERSHIP_TO_STATUS[ownership]}
             topicTitles={getTopicsByPack(pack.id).map((topic) => topic.title)}
             highlighted={pack.id === highlightPackId}
+            rotate={index % 2 === 0 ? -3 : 2}
             actionLabel={ownership === 'locked' ? `Acheter ${pack.priceLabel}` : undefined}
             onAction={() => setPending({ kind: 'pack', packId: pack.id })}
             busy={storeBusy === 'purchase_pack' && pending?.kind === 'pack' && pending.packId === pack.id}
@@ -142,8 +148,10 @@ export function StoreScreen({ route }: RootStackScreenProps<'Store'>): ReactElem
       />
 
       <View style={styles.sandbox} testID="store-sandbox">
-        <Text style={styles.sandboxTitle}>🧪 Panneau de test (Sandbox)</Text>
-        <Text style={uiStyles.muted}>
+        <DisplayText size={18} color={colors.gold} outline>
+          🧪 Panneau de test
+        </DisplayText>
+        <Text style={textStyles.muted}>
           Simule en un clic chaque parcours d'achat. Packs possédés :{' '}
           {entitlements.ownedPackIds.length > 0
             ? entitlements.ownedPackIds.map((id) => getPackById(id)?.name ?? id).join(', ')
@@ -153,7 +161,7 @@ export function StoreScreen({ route }: RootStackScreenProps<'Store'>): ReactElem
         {paidPacks.map((pack) => (
           <AppButton
             key={pack.id}
-            label={`Simuler l'achat : ${pack.name}`}
+            label={`Simuler : ${pack.shortName}`}
             variant="secondary"
             size="sm"
             disabled={storeBusy !== null || entitlements.ownedPackIds.includes(pack.id)}
@@ -161,7 +169,7 @@ export function StoreScreen({ route }: RootStackScreenProps<'Store'>): ReactElem
             testID={`sandbox-buy-${pack.id}`}
           />
         ))}
-        <View style={styles.sandboxRow}>
+        <View style={uiStyles.row}>
           <AppButton
             label="VIP mensuel"
             variant="vip"
@@ -190,7 +198,7 @@ export function StoreScreen({ route }: RootStackScreenProps<'Store'>): ReactElem
           testID="sandbox-expire-vip"
         />
         <AppButton
-          label="Réinitialiser tous les achats"
+          label="Réinitialiser les achats"
           variant="danger"
           size="sm"
           disabled={storeBusy !== null}
@@ -202,7 +210,7 @@ export function StoreScreen({ route }: RootStackScreenProps<'Store'>): ReactElem
 
       <ConfirmDialog
         visible={pending !== null}
-        title="Confirmer l'achat (simulé)"
+        title="Achat simulé"
         message={`${pendingLabel}\n\nMode Sandbox : aucun paiement ne sera débité.`}
         confirmLabel="Confirmer"
         tone="vip"
@@ -213,8 +221,8 @@ export function StoreScreen({ route }: RootStackScreenProps<'Store'>): ReactElem
       />
       <ConfirmDialog
         visible={confirmReset}
-        title="Réinitialiser les achats ?"
-        message="Tous les packs achetés et l'abonnement simulés seront supprimés de cet appareil. Seul le pack gratuit restera."
+        title="Tout réinitialiser ?"
+        message="Les packs achetés et l'abonnement simulés seront supprimés de cet appareil. Seul le pack gratuit restera."
         confirmLabel="Réinitialiser"
         tone="danger"
         onCancel={() => setConfirmReset(false)}
@@ -229,28 +237,27 @@ export function StoreScreen({ route }: RootStackScreenProps<'Store'>): ReactElem
 }
 
 const styles = StyleSheet.create({
-  ruleTitle: { color: colors.text, fontSize: fontSize.body, fontWeight: '800' },
-  vipActive: { color: colors.vip, fontSize: fontSize.small, fontWeight: '800' },
+  center: { textAlign: 'center' },
+  vipActive: { ...textStyles.small, color: colors.gold },
   plans: { flexDirection: 'row', gap: spacing.sm },
   plan: {
     flex: 1,
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: colors.paper,
     borderRadius: radius.md,
+    borderWidth: 2.5,
+    borderBottomWidth: 5,
+    borderColor: colors.ink,
     padding: spacing.md,
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
-  planPrice: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '900' },
-  planPeriod: { color: colors.textMuted, fontSize: fontSize.small, fontWeight: '600' },
-  planHighlight: { color: colors.success, fontSize: fontSize.tiny, fontWeight: '800' },
+  planHighlight: { ...textStyles.small, color: colors.greenShade, textAlign: 'center' },
   sandbox: {
-    borderWidth: 1,
+    borderWidth: stroke.border,
     borderStyle: 'dashed',
-    borderColor: colors.info,
+    borderColor: colors.gold,
     borderRadius: radius.lg,
     padding: spacing.lg,
     gap: spacing.sm,
-    backgroundColor: '#0E1622',
+    backgroundColor: 'rgba(8, 1, 2, 0.72)',
   },
-  sandboxTitle: { color: colors.info, fontSize: fontSize.body, fontWeight: '900' },
-  sandboxRow: { flexDirection: 'row', gap: spacing.sm },
 });
