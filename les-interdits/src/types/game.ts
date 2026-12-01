@@ -1,5 +1,5 @@
 /**
- * Modèle de domaine du jeu « Mine de rien ».
+ * Modèle de domaine du jeu « Mine de rien » : un orateur fait deviner un mot secret, sans le dire.
  * Ces types sont partagés par les données, la logique de jeu, le moteur temps réel et l'UI.
  */
 
@@ -10,13 +10,8 @@ export type TopicOrigin = TopicPackId | 'custom';
 
 export type GameMode = 'duel_1v1' | 'group_rotation';
 
-/**
- * Objectif de la manche : placer son mot un nombre de fois fixé par l'hôte (3 minimum), ou le plus
- * de fois possible (3 minimum pour marquer).
- */
-export type PlacerGoal = { kind: 'quota'; times: number } | { kind: 'max' };
-
-export type RoundDurationSec = 120 | 180 | 300;
+/** Durée du chrono d'une manche (un mot à faire deviner). */
+export type RoundDurationSec = 30 | 60 | 90;
 
 export type TopicDifficulty = 'facile' | 'moyen' | 'difficile' | 'extreme';
 
@@ -27,7 +22,7 @@ export interface Topic {
   description: string;
   difficulty: TopicDifficulty;
   /**
-   * Vocabulaire du sujet (>= 8 mots, 12 pour le catalogue) : chaque joueur y reçoit son mot à placer.
+   * Mots du thème (>= 8, 12 pour le catalogue) : chaque manche en tire un, à faire deviner.
    * Jamais diffusé aux invités.
    */
   wordPool: readonly string[];
@@ -57,30 +52,29 @@ export type PublicTopicChoice =
 
 export interface RoomSettings {
   mode: GameMode;
-  goal: PlacerGoal;
   durationSec: RoundDurationSec;
   topicChoice: TopicChoice;
 }
 
 export interface PublicRoomSettings {
   mode: GameMode;
-  goal: PlacerGoal;
   durationSec: RoundDurationSec;
   topicChoice: PublicTopicChoice;
 }
 
-/** Mission privée d'un joueur : compteur secret de placements et statut « grillé ». */
-export interface PlacerMission {
-  count: number;
-  /** Joueur qui a deviné le mot, ou null. */
-  caughtBy: string | null;
-}
-
-/** Ce que seul le joueur concerné reçoit : son mot à placer et sa mission. */
-export interface PrivateHand extends PlacerMission {
+/** Ce que seul l'orateur reçoit : le mot à faire deviner. */
+export interface PrivateHand {
   roundId: string;
   playerId: string;
   word: string;
+}
+
+/** Proposition tapée par un joueur, visible de tous pendant la manche. */
+export interface GuessEntry {
+  playerId: string;
+  word: string;
+  at: number;
+  correct: boolean;
 }
 
 export type RoomPhase = 'lobby' | 'playing' | 'round_over';
@@ -88,44 +82,28 @@ export type RoomPhase = 'lobby' | 'playing' | 'round_over';
 export interface RoundState {
   roundId: string;
   roundNumber: number;
+  /** Thème de la manche, indice public ; le mot reste secret. */
   topic: PublicTopic;
   participantIds: string[];
-  /** Joueur qui lance la conversation (tourne à chaque manche). */
-  starterId: string;
+  /** Orateur : il voit le mot et le fait deviner (tourne à chaque manche). */
+  giverId: string;
   startedAt: number;
   /** Fin du chrono (horloge de l'hôte). */
   endsAt: number;
-  goal: PlacerGoal;
-  guessErrorsLeft: Record<string, number>;
-  /** Joueurs déjà grillés : joueur → qui l'a grillé. Les mots et compteurs restent privés. */
-  caughtBy: Record<string, string>;
+  guesses: GuessEntry[];
 }
 
-export type RoundEndReason = 'time_up' | 'all_caught' | 'host_ended' | 'abandoned';
-
-export interface PointsBreakdown {
-  /** Points de mission (objectif atteint sans se faire griller). */
-  mission: number;
-  /** Points de détective (joueurs grillés). */
-  detective: number;
-  total: number;
-}
-
-/** Bilan public d'un joueur en fin de manche : son mot est révélé à tous. */
-export interface RevealedHand extends PlacerMission {
-  playerId: string;
-  nickname: string;
-  word: string;
-  success: boolean;
-}
+/** Fin de manche : mot trouvé, orateur qui passe, chrono écoulé, arrêt par l'hôte, joueurs partis. */
+export type RoundEndReason = 'found' | 'passed' | 'time_up' | 'host_ended' | 'abandoned';
 
 export interface PlayerStanding {
   playerId: string;
   nickname: string;
   points: number;
-  missionsWon: number;
-  timesCaught: number;
-  catches: number;
+  /** Mots trouvés en devinant. */
+  wordsFound: number;
+  /** Mots fait deviner avec succès en tant qu'orateur. */
+  wordsGiven: number;
 }
 
 export interface RoundResult {
@@ -136,10 +114,15 @@ export interface RoundResult {
   endedAt: number;
   durationMs: number;
   endReason: RoundEndReason;
-  goal: PlacerGoal;
+  giverId: string;
+  word: string;
+  /** Joueur qui a trouvé le mot (null si non trouvé). */
+  foundBy: string | null;
+  /** Temps mis pour trouver, en ms (null si non trouvé). */
+  foundAfterMs: number | null;
   participantIds: string[];
-  hands: RevealedHand[];
-  points: Record<string, PointsBreakdown>;
+  points: Record<string, number>;
+  guesses: GuessEntry[];
   standings: PlayerStanding[];
 }
 
@@ -167,16 +150,6 @@ export interface RoomNotice {
   createdAt: number;
 }
 
-export type GuessOutcome = 'correct' | 'wrong' | 'already_caught';
-
-export interface GuessFeedback {
-  roundId: string;
-  targetId: string;
-  word: string;
-  outcome: GuessOutcome;
-  errorsLeft: number;
-}
-
 export interface PlayerProfile {
   playerId: string;
   nickname: string;
@@ -185,8 +158,8 @@ export interface PlayerProfile {
 
 /**
  * Statistiques locales. Les noms de champs datent de la première version du jeu et sont conservés
- * pour relire les données déjà enregistrées : roundsSurvived = missions réussies, roundsLost = fois
- * grillé, wordsFound = joueurs grillés.
+ * pour relire les données déjà enregistrées : roundsSurvived = manches gagnées (points marqués),
+ * roundsLost = mots non trouvés quand on était l'orateur, wordsFound = mots trouvés en devinant.
  */
 export interface PlayerStats {
   roundsPlayed: number;

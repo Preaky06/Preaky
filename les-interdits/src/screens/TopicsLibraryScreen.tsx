@@ -52,7 +52,7 @@ function TopicRow({
       </View>
       <Text style={textStyles.muted}>{topic.description}</Text>
       <Text style={textStyles.tiny}>
-        {topic.wordPool.length} mots à placer possibles · un mot différent par joueur
+        {topic.wordPool.length} mots à faire deviner · un par manche
         {selected ? ' · ✔ sélectionné' : ''}
       </Text>
     </Pressable>
@@ -148,7 +148,7 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
             returnKeyType="done"
             onSubmitEditing={() => void generate()}
             error={generationError}
-            hint="Le thème devient le sujet de discussion, et chaque joueur reçoit un mot à placer tiré de son vivier."
+            hint="Le thème est affiché à tous comme indice ; chaque manche tire dans son vivier un mot à faire deviner."
             testID="custom-theme-input"
           />
           <AppButton
@@ -217,8 +217,8 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
       ) : (
         <Card tone="vip">
           <Text style={textStyles.body}>
-            Entre un thème libre (« Road trip en voiture », « Soirée raclette »…) et obtiens un sujet de discussion complet,
-            avec son vivier de mots à placer.
+            Entre un thème libre (« Road trip en voiture », « Soirée raclette »…) et obtiens un thème complet, avec son
+            vivier de mots à faire deviner.
           </Text>
           <AppButton label="Débloquer avec le Pass VIP" variant="vip" onPress={() => navigation.navigate('Store')} />
         </Card>
@@ -273,7 +273,7 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
           </View>
         );
       })}
-      <Text style={[textStyles.tiny, styles.center]}>Les mots restent secrets : chacun découvre le sien en jeu.</Text>
+      <Text style={[textStyles.tiny, styles.center]}>Les mots restent secrets : seul l'orateur découvre le sien, en jeu.</Text>
     </Screen>
   );
 }

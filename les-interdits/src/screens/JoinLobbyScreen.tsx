@@ -8,7 +8,7 @@ import { PlayerList } from '../components/PlayerList';
 import { QrScannerSheet } from '../components/QrScannerSheet';
 import { DisplayText, textStyles } from '../components/typography';
 import { AppButton, Banner, Card, ConfirmDialog, LoadingView, SectionTitle, Screen, TextField, uiStyles } from '../components/ui';
-import { GAME_RULES, MODE_LABELS } from '../constants/game';
+import { MODE_LABELS } from '../constants/game';
 import { colors, difficultyMeta, spacing } from '../constants/theme';
 import { useLesInterditsRoom } from '../hooks/useLesInterditsRoom';
 import { useRoomExitGuard } from '../hooks/useRoomExitGuard';
@@ -115,8 +115,8 @@ export function JoinLobbyScreen({ navigation, route }: RootStackScreenProps<'Joi
         <View style={styles.center}>
           <Mascot size={140} mood="suspicious" />
           <Text style={[textStyles.muted, styles.centerText]}>
-            Scanne le QR code du salon de l'hôte ou tape son code. Rejoindre est toujours gratuit, et ton mot secret
-            n'apparaît que sur ton écran.
+            Scanne le QR code du salon de l'hôte ou tape son code. Rejoindre est toujours gratuit : quand c'est ton tour
+            de faire deviner, le mot n'apparaît que sur ton écran.
           </Text>
         </View>
         <TextField
@@ -202,15 +202,11 @@ export function JoinLobbyScreen({ navigation, route }: RootStackScreenProps<'Joi
           <Card>
             <SectionTitle title="Réglages de l'hôte" />
             <Text style={textStyles.bodyStrong}>Joueurs : {MODE_LABELS[settings.mode].title}</Text>
-            <Text style={textStyles.bodyStrong} testID="join-settings-goal">
-              Objectif : placer ton mot{' '}
-              {settings.goal.kind === 'max'
-                ? `le plus de fois possible (${GAME_RULES.minPlacements} minimum)`
-                : `${settings.goal.times} fois`}{' '}
-              en {settings.durationSec / 60} min
+            <Text style={textStyles.bodyStrong} testID="join-settings-timer">
+              Chrono : {settings.durationSec} s par mot à faire deviner
             </Text>
             <Text style={textStyles.bodyStrong}>
-              Sujet :{' '}
+              Thème :{' '}
               {topicChoice && topicChoice.kind !== 'random'
                 ? `${topicChoice.title} (${difficultyMeta[topicChoice.difficulty].label})`
                 : 'surprise (aléatoire)'}

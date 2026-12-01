@@ -8,40 +8,34 @@ type Rule = { icon: string; color: string; title: string; text: string };
 
 const RULES: Rule[] = [
   {
+    icon: '🎤',
+    color: colors.primary,
+    title: "Un orateur, un mot secret",
+    text: "À chaque manche, un joueur devient l'orateur : son écran lui montre un mot, tiré du thème de la manche (« valise » pour « Les pires vacances »…). Lui seul le voit. Le rôle tourne à chaque manche.",
+  },
+  {
     icon: '🗣️',
     color: colors.cream,
-    title: 'Un sujet de discussion',
-    text: 'Chaque manche démarre sur un sujet (« Les pires vacances », « La cuisine du dimanche »…). Discutez à voix haute, naturellement, chacun avec son téléphone.',
+    title: 'Fais-le deviner, sans le dire',
+    text: "Décris, mime, donne des exemples… mais ne prononce jamais le mot, ni un mot de sa famille. Si ça t'échappe, touche « Passer ».",
   },
   {
-    icon: '🤫',
-    color: colors.primary,
-    title: 'Un mot secret, tiré du sujet',
-    text: "Ton écran t'affiche un mot lié au sujet (« valise », « moustique »…), différent pour chacun. Toi seul le vois.",
-  },
-  {
-    icon: '🎯',
-    color: colors.green,
-    title: 'Ta mission',
-    text: `Place ton mot au moins ${GAME_RULES.minPlacements} fois : l'hôte peut exiger plus (jusqu'à ${GAME_RULES.maxQuota}) ou « le plus possible ». Touche « Je l'ai placé ! » à chaque fois. Mission réussie : 1 point par placement.`,
-  },
-  {
-    icon: '🚨',
-    color: colors.danger,
-    title: "Je l'ai grillé !",
-    text: `Un mot revient un peu trop souvent ? Tape-le. Juste : +${GAME_RULES.pointsCatch} pts et l'autre est grillé, sa mission échoue. ${GAME_RULES.guessErrorsPerRound} erreurs permises par manche.`,
+    icon: '🔎',
+    color: colors.sky,
+    title: 'Devine',
+    text: "Les autres connaissent le thème. Réponds à voix haute (l'orateur touche « Trouvé ! ») ou tape ta proposition : un mot juste est validé tout seul.",
   },
   {
     icon: '⏱',
-    color: colors.lavender,
-    title: 'Fin de la manche',
-    text: 'Au bout du chrono (2, 3 ou 5 min), ou dès que tout le monde est grillé. Les mots de chacun sont alors révélés.',
+    color: colors.green,
+    title: 'Plus vite, plus de points',
+    text: `Trouvé dans le premier tiers du chrono : +${GAME_RULES.pointsByThird[0]} pts pour celui qui trouve et +${GAME_RULES.pointsByThird[0]} pour l'orateur ; deuxième tiers : +${GAME_RULES.pointsByThird[1]} ; dernier tiers : +${GAME_RULES.pointsByThird[2]}. Pas trouvé ou passé : 0.`,
   },
   {
     icon: '🎟️',
     color: colors.gold,
     title: "Seul l'hôte a besoin du pack",
-    text: 'Les packs payants et le Pass Hôte VIP ne concernent que la personne qui crée le salon. Les autres rejoignent gratuitement avec le code ou le QR code.',
+    text: 'Les packs de thèmes et le Pass Hôte VIP ne concernent que la personne qui crée le salon. Les autres rejoignent gratuitement avec le code ou le QR code.',
   },
 ];
 

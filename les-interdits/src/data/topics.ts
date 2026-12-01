@@ -8,7 +8,7 @@ export const TOPIC_PACKS: readonly TopicPack[] = [
     id: 'essentiels',
     shortName: 'Essentiels',
     name: 'Essentiels du Quotidien',
-    tagline: 'Les sujets de tous les jours pour apprendre à glisser son mot l’air de rien.',
+    tagline: 'Des thèmes de tous les jours pour s’échauffer.',
     priceEur: 0,
     priceLabel: 'Gratuit',
     isFree: true,
@@ -35,7 +35,7 @@ export const TOPIC_PACKS: readonly TopicPack[] = [
     id: 'pack_piege_absolu',
     shortName: 'Piège absolu',
     name: 'Piège Absolu (Mots Ultra-Courants)',
-    tagline: 'Des mots que tout le monde dit sans y penser : faciles à placer, durs à repérer.',
+    tagline: 'Des mots que tout le monde dit sans y penser : essaie donc de les faire deviner.',
     priceEur: 3.99,
     priceLabel: '3,99 €',
     isFree: false,
@@ -302,7 +302,7 @@ export const TOPICS: readonly Topic[] = [
     id: 'abs-avis-sur-tout',
     packId: 'pack_piege_absolu',
     title: 'Ton avis sur tout et rien',
-    description: 'Débat libre. Les mots à placer sont ceux qu’on utilise dans chaque phrase : bonne chance pour repérer qui triche.',
+    description: 'Les mots qu’on utilise dans chaque phrase : les plus durs à faire deviner sans les dire.',
     difficulty: 'extreme',
     wordPool: ['oui', 'non', 'penser', 'trouver', 'genre', 'chose', 'truc', 'normal', 'sûr', 'savoir', 'dire', 'bien'],
   },
@@ -366,8 +366,8 @@ function capitalize(text: string): string {
  * Déterministe : un même thème produit toujours le même sujet.
  *
  * Le vivier contient d'abord les mots-clés du thème, puis les mots des familles sémantiques détectées,
- * complétés si besoin par des mots de conversation ultra-courants. Chaque joueur y reçoit ensuite
- * son mot à placer, différent de celui des autres.
+ * complétés si besoin par des mots de conversation ultra-courants. Chaque manche y tire ensuite un
+ * mot à faire deviner.
  */
 export function generateCustomTopic(customTheme: string): Topic {
   const theme = sanitizeTheme(customTheme);

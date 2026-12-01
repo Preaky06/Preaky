@@ -120,8 +120,8 @@ export function HomeScreen({ navigation }: RootStackScreenProps<'Home'>): ReactE
             </View>
             <View style={styles.pitch}>
               <Text style={styles.pitchText}>
-                Un mot secret s'affiche. Glisse-le dans la conversation…{' '}
-                <Text style={styles.pitchStrong}>sans te faire griller.</Text>
+                Un mot secret s'affiche. Fais-le deviner aux autres…{' '}
+                <Text style={styles.pitchStrong}>sans jamais le dire.</Text>
               </Text>
             </View>
           </View>
@@ -217,11 +217,11 @@ export function HomeScreen({ navigation }: RootStackScreenProps<'Home'>): ReactE
         <SectionTitle title="Mes statistiques" />
         <View style={styles.statsRow}>
           <StatTile label="Manches" value={stats.roundsPlayed} color={colors.white} />
-          <StatTile label="Missions réussies" value={stats.roundsSurvived} color={colors.green} />
-          <StatTile label="Fois grillé" value={stats.roundsLost} color={colors.danger} />
+          <StatTile label="Gagnées" value={stats.roundsSurvived} color={colors.green} />
+          <StatTile label="Mots ratés" value={stats.roundsLost} color={colors.danger} />
         </View>
         <View style={styles.statsRow}>
-          <StatTile label="Joueurs grillés" value={stats.wordsFound} color={colors.orange} />
+          <StatTile label="Mots trouvés" value={stats.wordsFound} color={colors.orange} />
           <StatTile label="Points" value={stats.totalPoints} color={colors.gold} />
           <StatTile label="Record série" value={stats.bestStreak} color={colors.cream} />
         </View>
@@ -251,7 +251,7 @@ export function HomeScreen({ navigation }: RootStackScreenProps<'Home'>): ReactE
       <ConfirmDialog
         visible={confirmResetStats}
         title="Remettre à zéro ?"
-        message="Tes compteurs de manches, missions et points seront effacés de cet appareil."
+        message="Tes compteurs de manches, mots et points seront effacés de cet appareil."
         confirmLabel="Effacer"
         tone="danger"
         onCancel={() => setConfirmResetStats(false)}

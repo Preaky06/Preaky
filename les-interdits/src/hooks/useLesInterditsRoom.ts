@@ -17,7 +17,6 @@ import {
   triggerAlertHaptic,
   triggerFailureHaptic,
   triggerRoundEndHaptic,
-  triggerSuccessHaptic,
   type RoundEndOutcome,
 } from '../services/hapticsService';
 import { createRoomTransport, getRealtimeKind } from '../services/realtime';
@@ -26,9 +25,6 @@ import { createRoomPersistence } from '../services/supabase';
 import type {
   ActionResult,
   GameMode,
-  GuessFeedback,
-  PlacerGoal,
-  PlacerMission,
   Player,
   RoomSettings,
   RoundDurationSec,
@@ -57,11 +53,10 @@ export interface RoomContextValue extends RoomViewState {
   isParticipant: boolean;
   /** Autres participants de la manche en cours (ou autres joueurs du salon hors manche). */
   opponents: Player[];
-  /** Mot secret du joueur local pour la manche en cours. */
+  /** Le joueur local est l'orateur de la manche en cours. */
+  isGiver: boolean;
+  /** Mot à faire deviner (uniquement pour l'orateur). */
   myWord: string | null;
-  /** Compteur secret et statut « grillé » du joueur local. */
-  myMission: PlacerMission | null;
-  currentFeedback: GuessFeedback | null;
   lastResult: RoundResult | null;
   hostNow(): number;
   playerName(playerId: string | null): string;
@@ -71,17 +66,18 @@ export interface RoomContextValue extends RoomViewState {
   leaveRoom(): Promise<void>;
   resetIfInactive(): void;
   setMode(mode: GameMode): ActionResult;
-  setGoal(goal: PlacerGoal): ActionResult;
   setDuration(seconds: RoundDurationSec): ActionResult;
   setTopicChoice(choice: TopicChoice): ActionResult;
   addBot(): ActionResult;
   removePlayer(playerId: string): ActionResult;
   startRound(): ActionResult;
-  /** « Je l'ai grillé ! » : deviner le mot d'un adversaire le grille et rapporte des points. */
-  declareGuess(targetId: string, word: string): Promise<ActionResult>;
-  /** +1 quand le joueur a placé son mot, −1 pour corriger. */
-  placeWord(delta: 1 | -1): Promise<ActionResult>;
-  /** L'hôte arrête la manche : les missions sont comptées telles quelles. */
+  /** Proposition tapée par un joueur qui devine (validée automatiquement par l'hôte). */
+  proposeGuess(word: string): Promise<ActionResult>;
+  /** L'orateur valide une réponse donnée à voix haute par `finderId`. */
+  confirmFound(finderId: string): Promise<ActionResult>;
+  /** L'orateur abandonne le mot (ou l'a prononcé par erreur). */
+  passWord(): Promise<ActionResult>;
+  /** L'hôte arrête la manche : personne ne marque et le mot est révélé. */
   endRoundNow(): ActionResult;
   returnToLobby(): ActionResult;
   dismissNotice(noticeId: string): void;
@@ -130,14 +126,8 @@ export function RoomProvider({ children }: { children: ReactNode }): ReactElemen
   const round = room?.phase === 'playing' ? room.round : null;
   const me = players.find((player) => player.id === selfId) ?? null;
   const isParticipant = round !== null && selfId !== null && round.participantIds.includes(selfId);
-  const myHand = round && state.myHand && state.myHand.roundId === round.roundId ? state.myHand : null;
-  const myWord = myHand?.word ?? null;
-  const myCount = myHand?.count ?? null;
-  const myCaughtBy = myHand?.caughtBy ?? null;
-  const myMission = useMemo<PlacerMission | null>(
-    () => (myCount === null ? null : { count: myCount, caughtBy: myCaughtBy }),
-    [myCount, myCaughtBy],
-  );
+  const isGiver = round !== null && selfId !== null && round.giverId === selfId;
+  const myWord = isGiver && state.myHand && state.myHand.roundId === round.roundId ? state.myHand.word : null;
   const opponents = useMemo(
     () =>
       round
@@ -145,22 +135,21 @@ export function RoomProvider({ children }: { children: ReactNode }): ReactElemen
         : players.filter((player) => player.id !== selfId),
     [players, round, selfId],
   );
-  const currentFeedback =
-    state.lastGuessFeedback && round?.roundId === state.lastGuessFeedback.roundId
-      ? state.lastGuessFeedback
-      : null;
   const lastResult = room?.lastResult ?? null;
 
   // ─── Haptique et statistiques pilotées par l'état ─────────────────────────────
-  // Vibration à la réception du mot secret, puis si le joueur se fait griller.
+  // Vibration quand on reçoit le mot à faire deviner.
   const wordRoundId = myWord !== null ? (round?.roundId ?? null) : null;
   useEffect(() => {
     if (wordRoundId) triggerAlertHaptic();
   }, [wordRoundId]);
-  const caughtKey = myCaughtBy && round ? `${round.roundId}:${myCaughtBy}` : null;
+
+  // Petite vibration d'échec quand sa propre proposition tapée est fausse.
+  const myLastGuess = round?.guesses.filter((guess) => guess.playerId === selfId).slice(-1)[0] ?? null;
+  const myLastGuessKey = myLastGuess && !myLastGuess.correct ? `${round?.roundId}:${myLastGuess.at}` : null;
   useEffect(() => {
-    if (caughtKey) triggerFailureHaptic();
-  }, [caughtKey]);
+    if (myLastGuessKey) triggerFailureHaptic();
+  }, [myLastGuessKey]);
 
   const { clockOffsetMs } = state;
   const handledResultId = useRef<string | null>(null);
@@ -173,16 +162,6 @@ export function RoomProvider({ children }: { children: ReactNode }): ReactElemen
       triggerRoundEndHaptic(computeOutcome(lastResult, selfId));
     }
   }, [lastResult, selfId, recordRoundResult, clockOffsetMs]);
-
-  const handledFeedbackKey = useRef<string | null>(null);
-  useEffect(() => {
-    if (!currentFeedback) return;
-    const key = `${currentFeedback.roundId}:${currentFeedback.word}:${currentFeedback.errorsLeft}:${currentFeedback.outcome}`;
-    if (handledFeedbackKey.current === key) return;
-    handledFeedbackKey.current = key;
-    if (currentFeedback.outcome === 'correct') triggerSuccessHaptic();
-    else if (currentFeedback.outcome === 'wrong') triggerFailureHaptic();
-  }, [currentFeedback]);
 
   // ─── Actions ──────────────────────────────────────────────────────────────────
   const createRoom = useCallback(async (): Promise<ActionResult> => {
@@ -215,16 +194,15 @@ export function RoomProvider({ children }: { children: ReactNode }): ReactElemen
       round,
       isParticipant,
       opponents,
+      isGiver,
       myWord,
-      myMission,
-      currentFeedback,
       lastResult,
       hostNow: () => Date.now() + state.clockOffsetMs,
       playerName: (playerId) => {
         if (!playerId) return '—';
         return (
           players.find((player) => player.id === playerId)?.nickname ??
-          lastResult?.hands.find((hand) => hand.playerId === playerId)?.nickname ??
+          lastResult?.standings.find((standing) => standing.playerId === playerId)?.nickname ??
           room?.standings.find((standing) => standing.playerId === playerId)?.nickname ??
           'Joueur parti'
         );
@@ -234,15 +212,14 @@ export function RoomProvider({ children }: { children: ReactNode }): ReactElemen
       leaveRoom: () => engine.leaveRoom(),
       resetIfInactive: () => engine.resetIfInactive(),
       setMode: (mode) => updateSettings({ mode }),
-      setGoal: (goal) => updateSettings({ goal }),
       setDuration: (durationSec) => updateSettings({ durationSec }),
       setTopicChoice: (topicChoice) => updateSettings({ topicChoice }),
       addBot: () => engine.addBot(),
       removePlayer: (playerId) => engine.removePlayer(playerId),
       startRound: () => engine.startRound(),
-      declareGuess: (targetId, word) =>
-        engine.submitAction((roundId) => ({ type: 'guess', roundId, targetId, word })),
-      placeWord: (delta) => engine.submitAction((roundId) => ({ type: 'place', roundId, delta })),
+      proposeGuess: (word) => engine.submitAction((roundId) => ({ type: 'guess', roundId, word })),
+      confirmFound: (finderId) => engine.submitAction((roundId) => ({ type: 'found', roundId, finderId })),
+      passWord: () => engine.submitAction((roundId) => ({ type: 'pass', roundId })),
       endRoundNow: () => engine.endRoundAsHost(),
       returnToLobby: () => engine.returnToLobby(),
       dismissNotice,
@@ -254,9 +231,8 @@ export function RoomProvider({ children }: { children: ReactNode }): ReactElemen
       round,
       isParticipant,
       opponents,
+      isGiver,
       myWord,
-      myMission,
-      currentFeedback,
       lastResult,
       room,
       createRoom,

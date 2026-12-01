@@ -39,8 +39,8 @@ export function OnboardingScreen({ navigation }: RootStackScreenProps<'Onboardin
           <Logo size={48} />
           <Mascot size={140} mood="happy" />
           <Text style={[textStyles.bodyStrong, styles.center]}>
-            Un sujet de discussion, un mot secret tiré du sujet. Glisse-le au moins 3 fois dans la conversation, l'air
-            de rien… et grille les autres avant qu'ils ne te grillent.
+            Un thème, un mot secret. Fais-le deviner aux autres sans jamais le prononcer… et devine le leur quand vient
+            ton tour.
           </Text>
         </View>
         <RulesContent />

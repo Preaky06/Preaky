@@ -2,7 +2,6 @@ import 'react-native-url-polyfill/auto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type {
   GameMode,
-  PlacerGoal,
   Player,
   PlayerStanding,
   RoomPhase,
@@ -29,20 +28,12 @@ export function isSupabaseConfigured(): boolean {
 
 type RoomStatus = RoomPhase | 'closed';
 
-/** Objectif stocké en base : '3' à '10', ou 'max'. */
-type GoalColumn = string;
-
-function goalToColumn(goal: PlacerGoal): GoalColumn {
-  return goal.kind === 'max' ? 'max' : String(goal.times);
-}
-
 type RoomRow = {
   id: string;
   code: string;
   host_player_id: string;
   host_nickname: string;
   mode: GameMode;
-  placer_goal: GoalColumn;
   round_duration_sec: RoundDurationSec;
   status: RoomStatus;
   created_at: string;
@@ -55,14 +46,12 @@ type RoomInsert = {
   host_player_id: string;
   host_nickname: string;
   mode: GameMode;
-  placer_goal: GoalColumn;
   round_duration_sec: RoundDurationSec;
   status?: RoomStatus;
 };
 
 type RoomRowUpdate = {
   mode?: GameMode;
-  placer_goal?: GoalColumn;
   round_duration_sec?: RoundDurationSec;
   status?: RoomStatus;
   closed_at?: string | null;
@@ -71,7 +60,6 @@ type RoomRowUpdate = {
 /** Modification d'un salon demandée par le moteur. */
 export type RoomUpdate = {
   mode?: GameMode;
-  goal?: PlacerGoal;
   durationSec?: RoundDurationSec;
   status?: RoomStatus;
 };
@@ -111,7 +99,9 @@ type GameRoundRow = {
   topic_title: string;
   topic_pack_id: string;
   end_reason: RoundEndReason;
-  placer_goal: GoalColumn;
+  word: string;
+  giver_player_id: string;
+  found_by_player_id: string | null;
   started_at: string;
   ended_at: string;
   duration_ms: number;
@@ -125,7 +115,8 @@ type GameRoundInsert = Omit<GameRoundRow, 'id' | 'created_at' | 'updated_at'>;
 type RoundResultJson = {
   participants: string[];
   points: Record<string, number>;
-  hands: { playerId: string; nickname: string; word: string; count: number; caughtBy: string | null; success: boolean }[];
+  foundAfterMs: number | null;
+  guesses: { playerId: string; word: string; correct: boolean }[];
 };
 
 export type Database = {
@@ -180,7 +171,7 @@ export function getSupabaseClient(): LesInterditsSupabaseClient | null {
   if (!client) {
     client = createClient<Database>(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-      // Un lancement de manche en groupe émet jusqu'à 7 messages d'un coup (état public + 6 mots privés).
+      // Les propositions tapées en groupe peuvent s'enchaîner rapidement (un état public par proposition).
       realtime: { params: { eventsPerSecond: 40 } },
     });
   }
@@ -199,7 +190,6 @@ export interface RegisterRoomInput {
   hostPlayerId: string;
   hostNickname: string;
   mode: GameMode;
-  goal: PlacerGoal;
   durationSec: RoundDurationSec;
 }
 
@@ -229,7 +219,6 @@ function createSupabasePersistence(db: LesInterditsSupabaseClient): RoomPersiste
           host_player_id: input.hostPlayerId,
           host_nickname: input.hostNickname,
           mode: input.mode,
-          placer_goal: goalToColumn(input.goal),
           round_duration_sec: input.durationSec,
           status: 'lobby',
         })
@@ -247,7 +236,6 @@ function createSupabasePersistence(db: LesInterditsSupabaseClient): RoomPersiste
     async updateRoom(roomDbId, patch) {
       const row: RoomRowUpdate = {};
       if (patch.mode !== undefined) row.mode = patch.mode;
-      if (patch.goal !== undefined) row.placer_goal = goalToColumn(patch.goal);
       if (patch.durationSec !== undefined) row.round_duration_sec = patch.durationSec;
       if (patch.status !== undefined) row.status = patch.status;
       const { error } = await db.from('rooms').update(row).eq('id', roomDbId);
@@ -280,23 +268,17 @@ function createSupabasePersistence(db: LesInterditsSupabaseClient): RoomPersiste
         topic_title: result.topic.title,
         topic_pack_id: result.topic.packId,
         end_reason: result.endReason,
-        placer_goal: goalToColumn(result.goal),
+        word: result.word,
+        giver_player_id: result.giverId,
+        found_by_player_id: result.foundBy,
         started_at: new Date(result.startedAt).toISOString(),
         ended_at: new Date(result.endedAt).toISOString(),
         duration_ms: Math.max(0, Math.round(result.durationMs)),
         result: {
           participants: result.participantIds,
-          points: Object.fromEntries(
-            Object.entries(result.points).map(([playerId, breakdown]) => [playerId, breakdown.total]),
-          ),
-          hands: result.hands.map((hand) => ({
-            playerId: hand.playerId,
-            nickname: hand.nickname,
-            word: hand.word,
-            count: hand.count,
-            caughtBy: hand.caughtBy,
-            success: hand.success,
-          })),
+          points: result.points,
+          foundAfterMs: result.foundAfterMs,
+          guesses: result.guesses.map((guess) => ({ playerId: guess.playerId, word: guess.word, correct: guess.correct })),
         },
       };
       const { error } = await db.from('game_rounds').insert(row);

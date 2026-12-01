@@ -8,13 +8,12 @@ import { DisplayText } from './typography';
 interface RoundTimerProps {
   remainingMs: number;
   totalMs: number;
-  /** Joueurs encore en jeu (pas grillés) sur le total. */
-  activePlayers: number;
-  totalPlayers: number;
+  /** Texte à droite du chrono (ex. points en jeu). */
+  caption: string;
 }
 
-/** Chrono du mode « Mot à placer » : temps restant et joueurs encore en jeu. */
-export function RoundTimer({ remainingMs, totalMs, activePlayers, totalPlayers }: RoundTimerProps): ReactElement {
+/** Chrono de la manche : temps restant, barre qui se vide et information complémentaire. */
+export function RoundTimer({ remainingMs, totalMs, caption }: RoundTimerProps): ReactElement {
   const progress = totalMs > 0 ? Math.min(1, Math.max(0, remainingMs / totalMs)) : 0;
   const urgent = Math.ceil(remainingMs / 1000) <= GAME_RULES.tickWarningSeconds;
   const accent = urgent ? colors.danger : progress < 0.35 ? colors.orange : colors.primary;
@@ -25,8 +24,8 @@ export function RoundTimer({ remainingMs, totalMs, activePlayers, totalPlayers }
         <DisplayText size={26} color={accent} outline testID="round-timer-remaining">
           {`⏱ ${formatDuration(Math.ceil(remainingMs / 1000) * 1000)}`}
         </DisplayText>
-        <Text style={styles.players} accessibilityLabel={`${activePlayers} joueurs pas encore grillés sur ${totalPlayers}`}>
-          {activePlayers}/{totalPlayers} pas grillé{activePlayers > 1 ? 's' : ''}
+        <Text style={styles.caption} testID="round-timer-caption">
+          {caption}
         </Text>
       </View>
       <View style={styles.track}>
@@ -49,7 +48,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  players: { fontFamily: fonts.bodyBlack, fontSize: 14, color: colors.textMuted },
+  caption: { fontFamily: fonts.bodyBlack, fontSize: 14, color: colors.textMuted, flexShrink: 1, textAlign: 'right' },
   track: {
     height: 20,
     borderRadius: radius.pill,

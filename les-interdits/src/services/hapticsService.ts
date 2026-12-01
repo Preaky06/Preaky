@@ -12,7 +12,7 @@ function fire(effect: () => Promise<void>): void {
   });
 }
 
-/** Mot secret reçu en début de manche, ou alerte importante. */
+/** Mot à faire deviner reçu en début de manche, ou alerte importante. */
 export function triggerAlertHaptic(): void {
   fire(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning));
 }

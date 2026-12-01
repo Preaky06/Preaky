@@ -2,11 +2,11 @@
 -- Mine de rien — schéma Supabase
 -- À exécuter dans Supabase > SQL Editor (idempotent : peut être relancé).
 --
--- Le temps réel (salon, mots secrets, compteurs, chrono) passe par Realtime Broadcast
+-- Le temps réel (salon, mot de l'orateur, propositions, chrono) passe par Realtime Broadcast
 -- et Presence, qui ne nécessitent aucune table. Ces tables conservent :
 --   • rooms        : salons et réservation des codes MR-XXX actifs
 --   • room_players : joueurs ayant rejoint chaque salon
---   • game_rounds  : historique des manches (sujet, objectif, points, mots révélés)
+--   • game_rounds  : historique des manches (thème, mot, orateur, qui a trouvé, points)
 --
 -- Les politiques RLS ci-dessous sont des politiques de DÉVELOPPEMENT : la clé
 -- anon peut lire, créer et mettre à jour. En production, rattachez les écritures
@@ -35,9 +35,8 @@ create table if not exists public.rooms (
   host_nickname            text not null check (char_length(host_nickname) between 1 and 24),
   mode                     text not null default 'duel_1v1'
                            check (mode in ('duel_1v1', 'group_rotation')),
-  -- Objectif : '3' à '10' placements, ou 'max' (le plus possible). Contrainte plus bas.
-  placer_goal              text not null default '3',
-  round_duration_sec       smallint not null default 180,
+  -- Chrono d'une manche : 30, 60 ou 90 s. Contrainte plus bas.
+  round_duration_sec       smallint not null default 60,
   status                   text not null default 'lobby'
                            check (status in ('lobby', 'playing', 'round_over', 'closed')),
   created_at               timestamptz not null default now(),
@@ -93,9 +92,11 @@ create table if not exists public.game_rounds (
   topic_pack_id    text not null
                    check (topic_pack_id in ('essentiels', 'pack_entre_potes', 'pack_culture_pop',
                                             'pack_piege_absolu', 'custom')),
-  -- Fin de manche : time_up, all_caught, host_ended, abandoned. Contrainte plus bas.
-  end_reason       text not null,
-  placer_goal      text not null default '3',
+  -- Fin de manche : found, passed, time_up, host_ended, abandoned. Contrainte plus bas.
+  end_reason          text not null,
+  word                text not null default '',
+  giver_player_id     text not null default '',
+  found_by_player_id  text,
   started_at       timestamptz not null,
   ended_at         timestamptz not null,
   duration_ms      integer not null check (duration_ms >= 0),
@@ -106,36 +107,38 @@ create table if not exists public.game_rounds (
 );
 
 -- ─── Mise à niveau (idempotente) ─────────────────────────────────────────────
--- Les bases créées avec une version antérieure du jeu (« Les Interdits », avec escalade et
--- accusations) sont alignées sur le modèle actuel ; sur une base neuve, ces lignes ne changent rien.
-alter table public.rooms add column if not exists placer_goal text not null default '3';
-alter table public.rooms add column if not exists round_duration_sec smallint not null default 180;
+-- Les bases créées avec une version antérieure du jeu (« Les Interdits », puis « mot à placer »)
+-- sont alignées sur le modèle actuel ; sur une base neuve, ces lignes ne changent rien.
+alter table public.rooms add column if not exists round_duration_sec smallint not null default 60;
+alter table public.rooms alter column round_duration_sec set default 60;
 alter table public.rooms drop column if exists escalation_interval_sec;
 alter table public.rooms drop column if exists max_words_per_player;
-alter table public.game_rounds add column if not exists placer_goal text not null default '3';
+alter table public.rooms drop column if exists placer_goal;
+alter table public.game_rounds add column if not exists word text not null default '';
+alter table public.game_rounds add column if not exists giver_player_id text not null default '';
+alter table public.game_rounds add column if not exists found_by_player_id text;
 alter table public.game_rounds drop constraint if exists game_rounds_loser_consistency;
 drop index if exists public.game_rounds_loser_idx;
 alter table public.game_rounds drop column if exists loser_player_id;
 alter table public.game_rounds drop column if exists trigger_word;
 alter table public.game_rounds drop column if exists words_revealed;
+alter table public.game_rounds drop column if exists placer_goal;
 
 -- Contraintes recréées à chaque exécution. Les codes LI-XXX des anciens salons restent valides ;
--- « not valid » épargne les manches historiques terminées autrement (accusations, mort subite).
+-- « not valid » épargne les lignes historiques des versions précédentes (autres durées et fins de manche).
 alter table public.rooms drop constraint if exists rooms_code_check;
 alter table public.rooms add constraint rooms_code_check
   check (code ~ '^(MR|LI)-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{3}$');
 alter table public.rooms drop constraint if exists rooms_placer_goal_check;
-alter table public.rooms add constraint rooms_placer_goal_check
-  check (placer_goal ~ '^(max|[3-9]|10)$');
 alter table public.rooms drop constraint if exists rooms_round_duration_sec_check;
 alter table public.rooms add constraint rooms_round_duration_sec_check
-  check (round_duration_sec in (120, 180, 300));
-alter table public.game_rounds drop constraint if exists game_rounds_placer_goal_check;
-alter table public.game_rounds add constraint game_rounds_placer_goal_check
-  check (placer_goal ~ '^(max|[3-9]|10)$');
+  check (round_duration_sec in (30, 60, 90)) not valid;
 alter table public.game_rounds drop constraint if exists game_rounds_end_reason_check;
 alter table public.game_rounds add constraint game_rounds_end_reason_check
-  check (end_reason in ('time_up', 'all_caught', 'host_ended', 'abandoned')) not valid;
+  check (end_reason in ('found', 'passed', 'time_up', 'host_ended', 'abandoned')) not valid;
+alter table public.game_rounds drop constraint if exists game_rounds_found_consistency;
+alter table public.game_rounds add constraint game_rounds_found_consistency
+  check ((end_reason = 'found') = (found_by_player_id is not null)) not valid;
 
 create index if not exists game_rounds_room_idx on public.game_rounds (room_id, round_number);
 

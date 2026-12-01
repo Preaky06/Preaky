@@ -1,18 +1,19 @@
 # Mine de rien
 
-Jeu mobile multijoueur de bluff conversationnel (duel 1v1, ou groupe de 3 à 6). Chaque manche donne un sujet de
-discussion (« Les pires vacances »…) et chaque joueur reçoit sur son téléphone un mot secret tiré de ce sujet
-(« valise », « moustique »…), différent pour chacun. Il doit le glisser dans la conversation, l'air de rien, au moins
-3 fois : l'hôte peut exiger davantage (jusqu'à 10) ou « le plus possible », avant la fin du chrono (2, 3 ou 5 min).
-Les autres écoutent : celui qui devine un mot grille son propriétaire (+2 points) et fait échouer sa mission.
-Mission réussie : 1 point par placement compté.
+Jeu mobile multijoueur de devinettes (duel 1v1, ou groupe de 3 à 6). À chaque manche, un joueur devient l'orateur :
+son téléphone lui montre un mot secret tiré du thème de la manche (« valise » pour « Les pires vacances »…). Il doit
+le faire deviner aux autres sans jamais le dire, ni un mot de sa famille, avant la fin du chrono (30, 60 ou 90 s).
+Les autres répondent à voix haute (l'orateur touche « Trouvé ! ») ou tapent leurs propositions, validées
+automatiquement et visibles de tous. Trouvé dans le premier tiers du chrono : 3 points pour celui qui trouve et 3
+pour l'orateur ; deuxième tiers : 2 ; dernier tiers : 1. L'orateur peut passer le mot (0 point). Le rôle tourne à
+chaque manche ; les joueurs simulés devinent mais ne font jamais deviner.
 
 Stack : Expo SDK 58 · React Native 0.88 · TypeScript strict · React Navigation 7 · Supabase Realtime (Broadcast +
 Presence) ou relais WebSocket · AsyncStorage · expo-haptics.
 
 ## Direction artistique
 
-Nuit indigo, jaune surligneur pour les actions principales, rose pour « grillé », vert pour les missions réussies ;
+Nuit indigo, jaune surligneur pour les actions principales et le mot secret, rose pour les échecs, vert pour les mots trouvés ;
 éléments cernés d'encre avec relief 3D, police cartoon Luckiest Guy (titres) et Nunito (texte). La mascotte
 « Mine » est une bulle de dialogue déguisée (chapeau mou, lunettes-nez-moustache) qui siffle l'air de rien. Les
 actions de l'accueil sont des bulles de discussion alternées, le fond est parsemé de bulles et de points de
@@ -35,7 +36,7 @@ Vérifications :
 
 ```bash
 npm run typecheck   # tsc strict sur l'app + les tests
-npm test            # 20 tests : données, règles, liens d'invitation, protocole, moteur multijoueur et relais
+npm test            # 19 tests : données, règles, liens d'invitation, protocole, moteur multijoueur et relais
 ```
 
 ## Version en ligne (Render)
@@ -88,21 +89,21 @@ même chose avec la caméra intégrée. Pour la version web hébergée, `EXPO_PU
 
 | Dossier | Rôle |
 | --- | --- |
-| `src/services/roomEngine.ts` | Moteur de salon, autorité hôte : mots secrets tirés du sujet, compteurs privés, chrono, arbitrage des devinettes, scores, joueurs simulés. TypeScript pur, testé. |
+| `src/services/roomEngine.ts` | Moteur de salon, autorité hôte : tirage du mot dans le thème, rotation de l'orateur, chrono, validation des propositions, scores, joueurs simulés. TypeScript pur, testé. |
 | `src/services/realtime.ts` | Transport Supabase Realtime ou moteur local de repli (choix automatique). |
 | `src/services/supabase.ts` | Client Supabase, `isSupabaseConfigured()`, persistance des salons/manches. |
 | `src/services/storeService.ts` | Achats Sandbox persistés (packs, Pass Hôte VIP). |
 | `src/hooks/useLesInterditsRoom.ts` | Façade React du moteur (contexte partagé par tous les écrans). |
 | `src/hooks/useAppStore.ts` | Pseudo, droits d'achat, statistiques, classement de session, sujets perso. |
-| `src/data/topics.ts` | 4 packs × 8 sujets × 12 mots à placer + `generateCustomTopic`. |
+| `src/data/topics.ts` | 4 packs × 8 thèmes × 12 mots à faire deviner + `generateCustomTopic`. |
 | `server/` | Serveur Node : version web + relais temps réel `/ws` (Render). |
 
 ## Limites connues
 
 - Boutique en mode Sandbox : aucun paiement réel (StoreKit / Google Play Billing nécessitent des comptes
   développeur et un build natif).
-- Les mots secrets et compteurs de placements circulent sur un canal Broadcast public filtré par destinataire : un client modifié pourrait
-  les lire. Un secret strict exige des canaux privés Supabase (RLS sur `realtime.messages`) ou une Edge Function.
+- Le mot de l'orateur circule sur un canal Broadcast public filtré par destinataire : un client modifié pourrait
+  le lire. Un secret strict exige des canaux privés Supabase (RLS sur `realtime.messages`) ou une Edge Function.
 - Si l'hôte quitte, le salon se ferme (pas de migration d'hôte).
-- « Je l'ai placé ! » est déclaratif : le jeu fait confiance aux joueurs (pas de reconnaissance vocale).
+- « Trouvé ! » et « ne pas dire le mot » reposent sur l'honnêteté des joueurs (pas de reconnaissance vocale).
 - Les politiques RLS de `schema.sql` sont des politiques de développement.

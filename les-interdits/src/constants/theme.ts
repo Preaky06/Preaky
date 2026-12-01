@@ -3,8 +3,8 @@ import type { TopicDifficulty } from '../types/game';
 
 /**
  * Direction artistique « Mine de rien » : nuit indigo, jaune surligneur pour l'action principale
- * (le mot qu'on glisse est « surligné »), rose pour « grillé », éléments cernés d'encre avec
- * relief 3D, bulles de dialogue en filigrane.
+ * (le mot secret est « surligné »), rose pour les échecs, vert pour les mots trouvés, éléments cernés
+ * d'encre avec relief 3D, bulles de dialogue en filigrane.
  */
 export const colors = {
   // Fond

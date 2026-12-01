@@ -1,15 +1,19 @@
-import type { GuessFeedback, NoticeTone, PrivateHand, PublicRoomState } from './game';
+import type { NoticeTone, PrivateHand, PublicRoomState } from './game';
 
 /**
  * Protocole d'échange temps réel (Supabase Broadcast, relais WebSocket ou moteur local).
- * L'hôte est l'autorité : il distribue les mots, tient les compteurs secrets et arbitre les devinettes.
- * v3 : « Mine de rien » seul (mot à placer, missions privées), sans la variante Interdits.
+ * L'hôte est l'autorité : il tire le mot, ne l'envoie qu'à l'orateur et arbitre les propositions.
+ * v4 : jeu de devinettes (un orateur fait deviner un mot par manche).
  */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
 export type ClientAction =
-  | { type: 'guess'; roundId: string; targetId: string; word: string }
-  | { type: 'place'; roundId: string; delta: 1 | -1 };
+  /** Proposition tapée par un joueur qui devine. */
+  | { type: 'guess'; roundId: string; word: string }
+  /** L'orateur valide une réponse donnée à voix haute par `finderId`. */
+  | { type: 'found'; roundId: string; finderId: string }
+  /** L'orateur abandonne le mot (ou l'a prononcé par erreur). */
+  | { type: 'pass'; roundId: string };
 
 export type JoinRejectReason = 'room_full' | 'kicked';
 
@@ -19,7 +23,6 @@ export type WireMessage =
   | { type: 'action'; action: ClientAction }
   | { type: 'room_state'; state: PublicRoomState }
   | { type: 'private_hand'; to: string; hand: PrivateHand }
-  | { type: 'guess_feedback'; to: string; feedback: GuessFeedback }
   | { type: 'notice'; to: string | null; tone: NoticeTone; message: string }
   | { type: 'join_rejected'; to: string; reason: JoinRejectReason }
   | { type: 'room_closed'; reason: string };
@@ -100,20 +103,7 @@ function isPrivateHand(value: unknown): value is PrivateHand {
     isRecord(value) &&
     typeof value.roundId === 'string' &&
     typeof value.playerId === 'string' &&
-    typeof value.word === 'string' &&
-    typeof value.count === 'number' &&
-    isNullableString(value.caughtBy)
-  );
-}
-
-function isGuessFeedback(value: unknown): value is GuessFeedback {
-  return (
-    isRecord(value) &&
-    typeof value.roundId === 'string' &&
-    typeof value.targetId === 'string' &&
-    typeof value.word === 'string' &&
-    (value.outcome === 'correct' || value.outcome === 'wrong' || value.outcome === 'already_caught') &&
-    typeof value.errorsLeft === 'number'
+    typeof value.word === 'string'
   );
 }
 
@@ -122,11 +112,11 @@ function parseClientAction(value: unknown): ClientAction | null {
   const { roundId } = value;
   switch (value.type) {
     case 'guess':
-      return typeof value.targetId === 'string' && typeof value.word === 'string'
-        ? { type: 'guess', roundId, targetId: value.targetId, word: value.word }
-        : null;
-    case 'place':
-      return value.delta === 1 || value.delta === -1 ? { type: 'place', roundId, delta: value.delta } : null;
+      return typeof value.word === 'string' ? { type: 'guess', roundId, word: value.word } : null;
+    case 'found':
+      return typeof value.finderId === 'string' ? { type: 'found', roundId, finderId: value.finderId } : null;
+    case 'pass':
+      return { type: 'pass', roundId };
     default:
       return null;
   }
@@ -148,10 +138,6 @@ function parseWireMessage(value: unknown): WireMessage | null {
     case 'private_hand':
       return typeof value.to === 'string' && isPrivateHand(value.hand)
         ? { type: 'private_hand', to: value.to, hand: value.hand }
-        : null;
-    case 'guess_feedback':
-      return typeof value.to === 'string' && isGuessFeedback(value.feedback)
-        ? { type: 'guess_feedback', to: value.to, feedback: value.feedback }
         : null;
     case 'notice':
       return isNullableString(value.to) && isNoticeTone(value.tone) && typeof value.message === 'string'

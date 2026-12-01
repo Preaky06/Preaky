@@ -1,14 +1,5 @@
 import { GAME_RULES, NICKNAME_MAX_LENGTH, NICKNAME_MIN_LENGTH } from '../constants/game';
-import type {
-  PlacerGoal,
-  PlacerMission,
-  Player,
-  PlayerStanding,
-  PointsBreakdown,
-  PublicTopic,
-  RoundResult,
-  Topic,
-} from '../types/game';
+import type { Player, PlayerStanding, PublicTopic, RoundResult, Topic } from '../types/game';
 
 export type RandomSource = () => number;
 
@@ -163,83 +154,51 @@ export function wordsMatch(candidate: string, target: string): boolean {
   return a.length > 0 && a === canonicalWord(target);
 }
 
-/** Issue d'une manche pour un joueur : mission réussie, grillé, ou mission ratée sans être grillé. */
+/** Issue d'une manche pour un joueur : il a marqué, il a échoué (orateur), ou ni l'un ni l'autre. */
 export type RoundOutcome = 'won' | 'lost' | 'draw';
 
-/** Objectif valide : « le plus possible », ou un nombre entier entre minPlacements et maxQuota. */
-export function isValidGoal(goal: PlacerGoal): boolean {
-  if (goal.kind === 'max') return true;
-  return Number.isInteger(goal.times) && goal.times >= GAME_RULES.minPlacements && goal.times <= GAME_RULES.maxQuota;
+/** Points pour un mot trouvé après `elapsedMs` sur un chrono de `totalMs` : 3, 2 ou 1 selon le tiers. */
+export function pointsForFoundAt(elapsedMs: number, totalMs: number): number {
+  const [first, second, third] = GAME_RULES.pointsByThird;
+  const ratio = totalMs > 0 ? Math.max(0, elapsedMs) / totalMs : 1;
+  if (ratio < 1 / 3) return first;
+  if (ratio < 2 / 3) return second;
+  return third;
 }
 
-export function placerGoalLabel(goal: PlacerGoal): string {
-  return goal.kind === 'max' ? 'le plus de fois possible' : `${goal.times} fois`;
-}
-
-/** Placements exigés pour réussir la mission (3 au minimum, y compris pour « le plus possible »). */
-export function requiredPlacements(goal: PlacerGoal): number {
-  return goal.kind === 'max' ? GAME_RULES.minPlacements : goal.times;
-}
-
-/** Mission réussie : pas grillé, et au moins le nombre de placements exigé. */
-export function isMissionSuccess(goal: PlacerGoal, mission: PlacerMission): boolean {
-  return mission.caughtBy === null && mission.count >= requiredPlacements(goal);
-}
-
-/**
- * Points d'une manche :
- * - mission : si elle est réussie, 1 point par placement compté (plafonné à l'objectif en mode
- *   « N fois », sans plafond en mode « le plus possible ») ; 0 si grillé ou objectif non atteint ;
- * - détective : +2 par joueur grillé.
- */
+/** Celui qui trouve et l'orateur marquent les mêmes points ; personne ne marque si le mot n'est pas trouvé. */
 export function computeRoundPoints(
   participantIds: readonly string[],
-  goal: PlacerGoal,
-  missions: Readonly<Record<string, PlacerMission>>,
-  catchesByPlayer: Readonly<Record<string, number>>,
-): Record<string, PointsBreakdown> {
-  const points: Record<string, PointsBreakdown> = {};
-  for (const id of participantIds) {
-    const mission = missions[id] ?? { count: 0, caughtBy: null };
-    const counted = goal.kind === 'max' ? mission.count : Math.min(mission.count, goal.times);
-    const missionPoints = isMissionSuccess(goal, mission) ? counted * GAME_RULES.pointsPerPlacement : 0;
-    const detective = (catchesByPlayer[id] ?? 0) * GAME_RULES.pointsCatch;
-    points[id] = { mission: missionPoints, detective, total: missionPoints + detective };
-  }
+  giverId: string,
+  foundBy: string | null,
+  foundAfterMs: number | null,
+  totalMs: number,
+): Record<string, number> {
+  const points: Record<string, number> = Object.fromEntries(participantIds.map((id) => [id, 0]));
+  if (foundBy === null || foundAfterMs === null) return points;
+  const earned = pointsForFoundAt(foundAfterMs, totalMs);
+  points[foundBy] = earned;
+  points[giverId] = earned;
   return points;
 }
 
-/** Grillé = perdu ; mission réussie = gagné ; sinon mission ratée (égalité). */
-export function roundOutcomes(
-  participantIds: readonly string[],
-  goal: PlacerGoal,
-  missions: Readonly<Record<string, PlacerMission>>,
-): Record<string, RoundOutcome> {
-  return Object.fromEntries(
-    participantIds.map((id) => {
-      const mission = missions[id] ?? { count: 0, caughtBy: null };
-      const outcome: RoundOutcome =
-        mission.caughtBy !== null ? 'lost' : isMissionSuccess(goal, mission) ? 'won' : 'draw';
-      return [id, outcome];
-    }),
-  );
-}
-
-/** Issue d'une manche terminée pour un joueur (null s'il n'y participait pas). */
+/**
+ * Issue d'une manche pour un joueur (null s'il n'y participait pas) : l'orateur gagne si son mot est
+ * trouvé et perd s'il passe ou si le chrono s'écoule ; celui qui trouve gagne ; les autres font match nul.
+ */
 export function roundOutcomeFor(result: RoundResult, playerId: string): RoundOutcome | null {
   if (!result.participantIds.includes(playerId)) return null;
-  const hand = result.hands.find((candidate) => candidate.playerId === playerId);
-  if (!hand) return 'draw';
-  return hand.caughtBy !== null ? 'lost' : hand.success ? 'won' : 'draw';
+  if (result.foundBy !== null) {
+    return playerId === result.giverId || playerId === result.foundBy ? 'won' : 'draw';
+  }
+  const giverFailed = result.endReason === 'passed' || result.endReason === 'time_up';
+  return playerId === result.giverId && giverFailed ? 'lost' : 'draw';
 }
 
 export function updateStandings(
   previous: readonly PlayerStanding[],
   players: readonly Player[],
-  participantIds: readonly string[],
-  points: Readonly<Record<string, PointsBreakdown>>,
-  outcomes: Readonly<Record<string, RoundOutcome>>,
-  catchesByPlayer: Readonly<Record<string, number>>,
+  result: Pick<RoundResult, 'participantIds' | 'points' | 'giverId' | 'foundBy'>,
 ): PlayerStanding[] {
   const byId = new Map<string, PlayerStanding>(previous.map((s) => [s.playerId, { ...s }]));
   for (const player of players) {
@@ -248,56 +207,41 @@ export function updateStandings(
       player.id,
       current
         ? { ...current, nickname: player.nickname }
-        : { playerId: player.id, nickname: player.nickname, points: 0, missionsWon: 0, timesCaught: 0, catches: 0 },
+        : { playerId: player.id, nickname: player.nickname, points: 0, wordsFound: 0, wordsGiven: 0 },
     );
   }
-  for (const id of participantIds) {
+  for (const id of result.participantIds) {
     const standing = byId.get(id);
     if (!standing) continue;
-    standing.points += points[id]?.total ?? 0;
-    standing.catches += catchesByPlayer[id] ?? 0;
-    if (outcomes[id] === 'lost') standing.timesCaught += 1;
-    else if (outcomes[id] === 'won') standing.missionsWon += 1;
+    standing.points += result.points[id] ?? 0;
+    if (result.foundBy === id) standing.wordsFound += 1;
+    if (result.foundBy !== null && result.giverId === id) standing.wordsGiven += 1;
   }
   return sortStandings([...byId.values()]);
 }
 
 /**
- * Tire pour chaque joueur un mot différent dans le vocabulaire du sujet : le sujet de discussion
- * donne le contexte pour le placer, et c'est sa répétition qui peut le trahir.
+ * Tire le mot de la manche dans le thème, en évitant ceux déjà joués dans le salon (forme normalisée).
+ * Quand tout le thème a été joué, on repart de zéro.
  */
-export function dealPlacerWords(
-  playerIds: readonly string[],
-  pool: readonly string[],
-  random: RandomSource,
-): Record<string, string> {
-  const seen = new Set<string>();
-  const unique: string[] = [];
-  for (const word of pool) {
-    const key = canonicalWord(word);
-    if (key.length > 0 && !seen.has(key)) {
-      seen.add(key);
-      unique.push(word);
-    }
-  }
-  if (unique.length < playerIds.length) {
-    throw new Error(`Vocabulaire insuffisant : ${unique.length} mots pour ${playerIds.length} joueurs.`);
-  }
-  const deck = shuffle(unique, random);
-  const dealt: Record<string, string> = {};
-  playerIds.forEach((id, index) => {
-    const word = deck[index];
-    if (word !== undefined) dealt[id] = word;
-  });
-  return dealt;
+export function pickRoundWord(pool: readonly string[], played: ReadonlySet<string>, random: RandomSource): string {
+  const fresh = pool.filter((word) => !played.has(canonicalWord(word)));
+  const word = pickOne(fresh.length > 0 ? fresh : pool, random);
+  if (word === undefined) throw new Error('Ce thème ne contient aucun mot.');
+  return word;
+}
+
+/** Clé de comparaison d'un mot (casse, accents, article, pluriel), pour mémoriser les mots joués. */
+export function wordKey(word: string): string {
+  return canonicalWord(word);
 }
 
 export function sortStandings(standings: PlayerStanding[]): PlayerStanding[] {
   return standings.sort(
     (a, b) =>
       b.points - a.points ||
-      b.catches - a.catches ||
-      a.timesCaught - b.timesCaught ||
+      b.wordsFound - a.wordsFound ||
+      b.wordsGiven - a.wordsGiven ||
       a.nickname.localeCompare(b.nickname),
   );
 }

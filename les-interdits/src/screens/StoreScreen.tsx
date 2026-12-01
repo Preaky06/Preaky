@@ -115,7 +115,7 @@ export function StoreScreen({ navigation, route }: RootStackScreenProps<'Store'>
         </View>
       </PackCard>
 
-      <SectionTitle title="Packs de sujets" subtitle="8 sujets de conversation par pack" />
+      <SectionTitle title="Packs de sujets" subtitle="8 thèmes par pack, 12 mots à faire deviner chacun" />
       {TOPIC_PACKS.map((pack, index) => {
         const ownership = app.packOwnership(pack.id);
         return (

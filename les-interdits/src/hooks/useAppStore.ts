@@ -82,13 +82,12 @@ function errorMessage(error: unknown): string {
 
 function applyRoundToStats(stats: PlayerStats, result: RoundResult, selfId: string): PlayerStats {
   if (!result.participantIds.includes(selfId)) return stats;
-  // Champs historiques (voir PlayerStats) : wordsFound = joueurs grillés, roundsSurvived = missions réussies.
-  const catches = result.hands.filter((hand) => hand.caughtBy === selfId).length;
+  // Champs historiques (voir PlayerStats) : wordsFound = mots trouvés, roundsSurvived = manches gagnées.
   const next: PlayerStats = {
     ...stats,
     roundsPlayed: stats.roundsPlayed + 1,
-    wordsFound: stats.wordsFound + catches,
-    totalPoints: stats.totalPoints + (result.points[selfId]?.total ?? 0),
+    wordsFound: stats.wordsFound + (result.foundBy === selfId ? 1 : 0),
+    totalPoints: stats.totalPoints + (result.points[selfId] ?? 0),
   };
   const outcome = roundOutcomeFor(result, selfId);
   if (outcome === 'lost') {

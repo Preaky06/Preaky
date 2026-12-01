@@ -102,12 +102,17 @@ async function main(): Promise<void> {
     assert.deepEqual(await guest.joinRoom(code, { playerId: 'guest', nickname: 'Max' }), { ok: true });
     await waitFor(() => host.getSnapshot().room?.players.length === 2, 'invité visible chez l’hôte');
 
+    // Manche 1 (orateur : hôte), arrêtée aussitôt ; manche 2 : l'invité fait deviner.
     assert.ok(host.startRound().ok);
-    await waitFor(() => guest.getSnapshot().myHand !== null, 'mot secret de l’invité');
-    const hostWord = defined(host.getSnapshot().myHand?.word, 'mot hôte');
+    assert.ok(host.endRoundAsHost().ok);
+    assert.ok(host.startRound().ok);
+    await waitFor(() => {
+      const snapshot = guest.getSnapshot();
+      return snapshot.myHand !== null && snapshot.myHand.roundId === snapshot.room?.round?.roundId;
+    }, 'mot de l’invité orateur');
     const guestWord = defined(guest.getSnapshot().myHand?.word, 'mot invité');
-    assert.notEqual(hostWord, guestWord);
-    assert.equal(guest.getSnapshot().myHand?.playerId, 'guest');
+    assert.equal(guest.getSnapshot().room?.round?.giverId, 'guest');
+    assert.notEqual(host.getSnapshot().myHand?.roundId, host.getSnapshot().room?.round?.roundId, 'l’hôte ne reçoit pas de mot');
 
     // Coupure réseau côté invité : le serveur ferme sa connexion, le transport se reconnecte seul.
     const members = defined(app.rooms.get(code), 'salon côté serveur');
@@ -123,14 +128,10 @@ async function main(): Promise<void> {
       'invité de nouveau connecté chez l’hôte',
     );
 
-    // La partie continue : l'invité place son mot (compteur privé), puis chacun grille l'autre.
-    await guest.submitAction((roundId) => ({ type: 'place', roundId, delta: 1 }));
-    await waitFor(() => guest.getSnapshot().myHand?.count === 1, 'compteur de l’invité');
-    await guest.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'host', word: hostWord }));
-    await waitFor(() => host.getSnapshot().myHand?.caughtBy === 'guest', 'hôte grillé');
-    await host.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'guest', word: guestWord }));
+    // La partie continue : l'hôte propose le bon mot, la manche se termine pour les deux.
+    await host.submitAction((roundId) => ({ type: 'guess', roundId, word: guestWord }));
     await waitFor(() => guest.getSnapshot().room?.phase === 'round_over', 'fin de manche reçue');
-    assert.equal(guest.getSnapshot().room?.lastResult?.endReason, 'all_caught');
+    assert.equal(guest.getSnapshot().room?.lastResult?.foundBy, 'host');
 
     // L'hôte ferme le salon : l'invité est prévenu et le serveur libère le salon.
     await host.leaveRoom();

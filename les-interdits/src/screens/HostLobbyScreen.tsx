@@ -14,7 +14,6 @@ import {
   Chip,
   ConfirmDialog,
   LoadingView,
-  RoundButton,
   SectionTitle,
   Screen,
   Sheet,
@@ -50,8 +49,6 @@ export function HostLobbyScreen({ navigation }: RootStackScreenProps<'HostLobby'
   const [startError, setStartError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [qrVisible, setQrVisible] = useState(false);
-  /** Dernier nombre fixe choisi, retrouvé en quittant « Le plus possible ». */
-  const [lastQuota, setLastQuota] = useState<number>(GAME_RULES.minPlacements);
   const createRequested = useRef(false);
   const guard = useRoomExitGuard(room.isActive && room.isHost);
 
@@ -112,7 +109,6 @@ export function HostLobbyScreen({ navigation }: RootStackScreenProps<'HostLobby'
 
   const settings = room.hostSettings;
   const mode = settings?.mode ?? 'duel_1v1';
-  const goal = settings?.goal ?? GAME_RULES.defaultGoal;
   const connectedCount = room.players.filter((player) => player.connected).length;
   const min = GAME_RULES.minPlayersByMode[mode];
   const max = GAME_RULES.maxPlayersByMode[mode];
@@ -128,12 +124,6 @@ export function HostLobbyScreen({ navigation }: RootStackScreenProps<'HostLobby'
 
   const run = (result: { ok: true } | { ok: false; error: string }) => {
     setActionError(result.ok ? null : result.error);
-  };
-
-  const setQuota = (times: number) => {
-    const clamped = Math.min(GAME_RULES.maxQuota, Math.max(GAME_RULES.minPlacements, times));
-    setLastQuota(clamped);
-    run(room.setGoal({ kind: 'quota', times: clamped }));
   };
 
   const joinLink = room.code ? buildJoinLink(room.code) : null;
@@ -246,58 +236,12 @@ export function HostLobbyScreen({ navigation }: RootStackScreenProps<'HostLobby'
         </Card>
 
         <Card>
-          <SectionTitle title="Objectif" subtitle={`Chacun place son mot au moins ${GAME_RULES.minPlacements} fois`} />
-          <View style={uiStyles.wrapRow}>
-            <Chip
-              label="Nombre fixe"
-              selected={goal.kind === 'quota'}
-              onPress={inLobby && goal.kind !== 'quota' ? () => setQuota(lastQuota) : undefined}
-              color={colors.green}
-              testID="goal-quota"
-            />
-            <Chip
-              label="Le plus possible"
-              selected={goal.kind === 'max'}
-              onPress={inLobby && goal.kind !== 'max' ? () => run(room.setGoal({ kind: 'max' })) : undefined}
-              color={colors.green}
-              testID="goal-max"
-            />
-          </View>
-          {goal.kind === 'quota' ? (
-            <View style={styles.stepper}>
-              <RoundButton
-                label="Une fois de moins"
-                glyph="−"
-                size={48}
-                disabled={!inLobby || goal.times <= GAME_RULES.minPlacements}
-                onPress={() => setQuota(goal.times - 1)}
-                testID="goal-minus"
-              />
-              <View style={styles.stepperValue}>
-                <DisplayText size={34} color={colors.primary} outline align="center" testID="goal-value">
-                  {`${goal.times} fois`}
-                </DisplayText>
-              </View>
-              <RoundButton
-                label="Une fois de plus"
-                glyph="+"
-                size={48}
-                disabled={!inLobby || goal.times >= GAME_RULES.maxQuota}
-                onPress={() => setQuota(goal.times + 1)}
-                testID="goal-plus"
-              />
-            </View>
-          ) : (
-            <Text style={textStyles.bodyStrong}>
-              Au moins {GAME_RULES.minPlacements} placements pour réussir, puis chaque placement de plus compte.
-            </Text>
-          )}
-          <SectionTitle title="Durée de la manche" />
+          <SectionTitle title="Chrono" subtitle="Temps pour faire deviner chaque mot" />
           <View style={uiStyles.wrapRow}>
             {GAME_RULES.roundDurations.map((seconds) => (
               <Chip
                 key={seconds}
-                label={`${seconds / 60} min`}
+                label={`${seconds} s`}
                 selected={settings?.durationSec === seconds}
                 onPress={inLobby ? () => run(room.setDuration(seconds)) : undefined}
                 color={colors.lavender}
@@ -306,15 +250,13 @@ export function HostLobbyScreen({ navigation }: RootStackScreenProps<'HostLobby'
             ))}
           </View>
           <Text style={textStyles.muted}>
-            Mission réussie :{' '}
-            {goal.kind === 'quota' ? `+${goal.times} pts (1 par placement).` : '1 pt par placement.'} Griller quelqu'un
-            en devinant son mot : +{GAME_RULES.pointsCatch} pts ({GAME_RULES.guessErrorsPerRound} erreurs permises par
-            manche).
+            Trouvé dans le premier tiers du chrono : +{GAME_RULES.pointsByThird[0]} pts pour celui qui trouve et pour
+            l'orateur ; deuxième tiers : +{GAME_RULES.pointsByThird[1]} ; dernier tiers : +{GAME_RULES.pointsByThird[2]}.
           </Text>
         </Card>
 
         <Card>
-          <SectionTitle title="Sujet" />
+          <SectionTitle title="Thème" subtitle="Les mots à faire deviner en sont tirés" />
           <DisplayText size={18}>{choice.title}</DisplayText>
           <Text style={textStyles.muted}>{choice.detail}</Text>
           <View style={uiStyles.row}>
@@ -409,8 +351,6 @@ const styles = StyleSheet.create({
     borderColor: colors.ink,
   },
   centerText: { textAlign: 'center' },
-  stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.lg },
-  stepperValue: { minWidth: 130, alignItems: 'center' },
   readiness: { ...textStyles.small, color: colors.textMuted, textAlign: 'center' },
   readinessOk: { color: colors.green },
   startError: { ...textStyles.small, color: colors.danger, textAlign: 'center' },
