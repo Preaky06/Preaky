@@ -28,8 +28,27 @@ Vérifications :
 
 ```bash
 npm run typecheck   # tsc strict sur l'app + les tests
-npm test            # 16 tests : données, règles, liens d'invitation, protocole, moteur multijoueur simulé
+npm test            # 20 tests : données, règles, liens d'invitation, protocole, moteur et serveur relais
 ```
+
+## Version en ligne (Render)
+
+Le jeu est déployé sur **https://les-interdits.onrender.com** : ouvre ce lien sur chaque téléphone, crée un
+salon et fais scanner le QR code, aucune installation n'est nécessaire.
+
+Un seul service Node (`server/`) sert la version web et relaie les parties en WebSocket (`/ws`). Il est décrit
+dans `render.yaml` (offre gratuite, région Francfort) et se redéploie à chaque push sur la branche configurée.
+Sur l'offre gratuite, le service se met en veille après 15 minutes sans visite : la première ouverture prend
+alors 30 à 60 secondes.
+
+Pour que l'app mobile (Expo Go) joue avec les joueurs du site, ajoute dans `.env` :
+
+```bash
+EXPO_PUBLIC_RELAY_URL=wss://les-interdits.onrender.com/ws
+EXPO_PUBLIC_WEB_APP_URL=https://les-interdits.onrender.com
+```
+
+En local : `EXPO_PUBLIC_RELAY_SAME_ORIGIN=1 npm run build:web` puis `npm run serve` (port 10000).
 
 ## Multijoueur entre téléphones (Supabase)
 
