@@ -1,10 +1,11 @@
 import { useIsFocused } from '@react-navigation/native';
-import { useEffect, useState, type ReactElement } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { GameHeader } from '../components/GameHeader';
 import { Mascot } from '../components/Mascot';
 import { NoticeToast } from '../components/NoticeToast';
 import { PlayerList } from '../components/PlayerList';
+import { QrScannerSheet } from '../components/QrScannerSheet';
 import { DisplayText, textStyles } from '../components/typography';
 import { AppButton, Banner, Card, ConfirmDialog, LoadingView, SectionTitle, Screen, TextField, uiStyles } from '../components/ui';
 import { MODE_LABELS } from '../constants/game';
@@ -20,6 +21,8 @@ export function JoinLobbyScreen({ navigation, route }: RootStackScreenProps<'Joi
   const [code, setCode] = useState(route.params?.initialCode ?? '');
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
+  const [scannerVisible, setScannerVisible] = useState(false);
+  const autoJoinedCode = useRef<string | null>(null);
   const isGuest = room.role === 'guest';
   const connected = isGuest && (room.status === 'connected' || room.status === 'reconnecting');
   const guard = useRoomExitGuard(connected);
@@ -32,14 +35,29 @@ export function JoinLobbyScreen({ navigation, route }: RootStackScreenProps<'Joi
     else if (phase === 'round_over' && lastResultId) navigation.navigate('RoundResult', { roundId: lastResultId });
   }, [isFocused, connected, phase, lastResultId, navigation]);
 
-  const join = async () => {
+  const joinWith = async (value: string) => {
+    setCode(value);
     setJoinError(null);
     setJoining(true);
     room.resetIfInactive();
-    const result = await room.joinRoom(code);
+    const result = await room.joinRoom(value);
     setJoining(false);
     if (!result.ok) setJoinError(result.error);
   };
+  const join = () => joinWith(code);
+
+  // Invitation par QR code ou lien : on rejoint directement, une seule fois par code reçu.
+  const latestJoinWith = useRef(joinWith);
+  useEffect(() => {
+    latestJoinWith.current = joinWith;
+  });
+  const autoJoinCode = route.params?.autoJoin ? route.params.initialCode : undefined;
+  const roomIsActive = room.isActive;
+  useEffect(() => {
+    if (!autoJoinCode || autoJoinedCode.current === autoJoinCode || roomIsActive) return;
+    autoJoinedCode.current = autoJoinCode;
+    void latestJoinWith.current(autoJoinCode);
+  }, [autoJoinCode, roomIsActive]);
 
   const leave = () =>
     guard.confirmExit(
@@ -97,7 +115,8 @@ export function JoinLobbyScreen({ navigation, route }: RootStackScreenProps<'Joi
         <View style={styles.center}>
           <Mascot size={140} mood="suspicious" />
           <Text style={[textStyles.muted, styles.centerText]}>
-            Demande le code à l'hôte. Rejoindre est toujours gratuit : tu verras uniquement tes propres mots interdits.
+            Scanne le QR code du salon de l'hôte ou tape son code. Rejoindre est toujours gratuit : tu verras uniquement
+            tes propres mots interdits.
           </Text>
         </View>
         <TextField
@@ -117,6 +136,25 @@ export function JoinLobbyScreen({ navigation, route }: RootStackScreenProps<'Joi
           hint="Format : LI- suivi de 3 caractères (le préfixe LI- est facultatif)."
           testID="join-code-input"
         />
+        {Platform.OS !== 'web' ? (
+          <>
+            <AppButton
+              label="Scanner le QR code"
+              icon="📷"
+              variant="secondary"
+              onPress={() => setScannerVisible(true)}
+              testID="join-scan"
+            />
+            <QrScannerSheet
+              visible={scannerVisible}
+              onClose={() => setScannerVisible(false)}
+              onCode={(scanned) => {
+                setScannerVisible(false);
+                void joinWith(scanned);
+              }}
+            />
+          </>
+        ) : null}
         {room.transportKind === 'local' ? (
           <Banner
             tone="warning"

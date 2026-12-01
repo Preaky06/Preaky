@@ -82,6 +82,36 @@ export function normalizeRoomCode(input: string): string | null {
   return `${ROOM_CODE_PREFIX}${suffix}`;
 }
 
+/** Segment de chemin des liens d'invitation : `<schéma>://rejoindre/LI-7KQ`. */
+export const JOIN_LINK_PATH = 'rejoindre';
+
+/**
+ * Extrait le code d'un lien d'invitation (QR code, lien partagé) :
+ * - `…/rejoindre/LI-7KQ` (application mobile, Expo Go compris) ;
+ * - `…#LI-7KQ` (version web, où seul le fragment survit à l'hébergement statique) ;
+ * - un code seul (`LI-7KQ`, `7kq`).
+ * Renvoie null pour tout autre contenu.
+ */
+export function parseJoinLink(text: string): string | null {
+  const value = text.trim();
+  const hashIndex = value.indexOf('#');
+  if (hashIndex >= 0) {
+    const fromHash = normalizeRoomCode(value.slice(hashIndex + 1));
+    if (fromHash) return fromHash;
+  }
+  const marker = `/${JOIN_LINK_PATH}/`;
+  const markerIndex = value.indexOf(marker);
+  if (markerIndex >= 0) {
+    const segment = value.slice(markerIndex + marker.length).split(/[/?#]/)[0] ?? '';
+    try {
+      return normalizeRoomCode(decodeURIComponent(segment));
+    } catch {
+      return null;
+    }
+  }
+  return value.length <= 8 ? normalizeRoomCode(value) : null;
+}
+
 const ACCENT_MAP: Record<string, string> = {
   à: 'a', â: 'a', ä: 'a', á: 'a', ã: 'a', å: 'a',
   ç: 'c',

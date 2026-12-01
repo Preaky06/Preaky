@@ -15,6 +15,7 @@ import {
   generateRoomCode,
   normalizeRoomCode,
   normalizeText,
+  parseJoinLink,
   validateNickname,
   wordsMatch,
 } from '../src/logic/gameRules';
@@ -81,6 +82,18 @@ test('codes de salon', () => {
   for (let i = 0; i < 200; i += 1) {
     assert.match(generateRoomCode(), /^LI-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{3}$/);
   }
+});
+
+test("liens d'invitation (QR code) : mobile, Expo Go, web et code seul", () => {
+  assert.equal(parseJoinLink('lesinterdits://rejoindre/LI-7KQ'), 'LI-7KQ');
+  assert.equal(parseJoinLink('exp://192.168.1.20:8081/--/rejoindre/LI-7KQ'), 'LI-7KQ');
+  assert.equal(parseJoinLink('https://claude.ai/artifact/D6W7aNVGV3fufcH9xM9FYS#LI-7KQ'), 'LI-7KQ');
+  assert.equal(parseJoinLink('lesinterdits://rejoindre/li-7kq?source=qr'), 'LI-7KQ');
+  assert.equal(parseJoinLink('  7kq '), 'LI-7KQ');
+  assert.equal(parseJoinLink('https://example.com/promo'), null);
+  assert.equal(parseJoinLink('exp://192.168.1.20:8081'), null);
+  assert.equal(parseJoinLink('lesinterdits://rejoindre/LI-0O1'), null);
+  assert.equal(parseJoinLink('lesinterdits://rejoindre/%E0%A4%A'), null);
 });
 
 test('correspondance tolérante des mots (casse, accents, tirets, articles, pluriels)', () => {

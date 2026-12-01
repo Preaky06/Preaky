@@ -28,7 +28,7 @@ Vérifications :
 
 ```bash
 npm run typecheck   # tsc strict sur l'app + les tests
-npm test            # 15 tests : données, règles, protocole, moteur multijoueur simulé
+npm test            # 16 tests : données, règles, liens d'invitation, protocole, moteur multijoueur simulé
 ```
 
 ## Multijoueur entre téléphones (Supabase)
@@ -42,6 +42,14 @@ npm test            # 15 tests : données, règles, protocole, moteur multijoueu
 
 L'accueil affiche « En ligne : multijoueur entre téléphones via Supabase Realtime » quand la configuration est prise
 en compte.
+
+## Inviter par QR code
+
+Le salon de l'hôte affiche un QR code (touche-le pour l'agrandir). Il contient un lien d'invitation :
+`exp://…/--/rejoindre/LI-7KQ` dans Expo Go, `lesinterdits://rejoindre/LI-7KQ` dans un build, `…#LI-7KQ` sur le
+web. L'appareil photo du téléphone ouvre l'app directement sur l'écran Rejoindre, qui se connecte seul ; un joueur
+sans pseudo passe d'abord par l'onboarding. Dans l'app mobile, « Scanner le QR code » (écran Rejoindre) fait la
+même chose avec la caméra intégrée. Pour la version web hébergée, `EXPO_PUBLIC_WEB_APP_URL` fixe l'adresse encodée.
 
 ## Mode local (sans Supabase)
 

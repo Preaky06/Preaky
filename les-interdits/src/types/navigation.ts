@@ -9,7 +9,8 @@ export type RootStackParamList = {
   Store: { highlightPackId?: TopicPackId } | undefined;
   TopicsLibrary: { mode: TopicsLibraryMode };
   HostLobby: undefined;
-  JoinLobby: { initialCode?: string } | undefined;
+  /** autoJoin : rejoindre immédiatement (invitation par QR code ou lien). */
+  JoinLobby: { initialCode?: string; autoJoin?: boolean } | undefined;
   DuelGame: undefined;
   RoundResult: { roundId: string };
 };
