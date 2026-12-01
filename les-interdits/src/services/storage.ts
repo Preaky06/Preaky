@@ -11,9 +11,43 @@ export const STORAGE_KEYS = {
 
 type Guard<T> = (value: unknown) => value is T;
 
+/**
+ * Copie en mémoire de toutes les écritures. Si le stockage persistant est refusé (navigation privée,
+ * page web intégrée dans un cadre restreint), l'app continue avec cette copie pour la session en cours.
+ */
+const memoryStore = new Map<string, string>();
+let persistentStorageAvailable = true;
+
+function disablePersistentStorage(error: unknown): void {
+  if (!persistentStorageAvailable) return;
+  persistentStorageAvailable = false;
+  console.warn('[storage] Stockage persistant indisponible, données conservées en mémoire pour cette session :', error);
+}
+
+async function getItem(key: string): Promise<string | null> {
+  if (persistentStorageAvailable) {
+    try {
+      return await AsyncStorage.getItem(key);
+    } catch (error) {
+      disablePersistentStorage(error);
+    }
+  }
+  return memoryStore.get(key) ?? null;
+}
+
+async function setItem(key: string, value: string): Promise<void> {
+  memoryStore.set(key, value);
+  if (!persistentStorageAvailable) return;
+  try {
+    await AsyncStorage.setItem(key, value);
+  } catch (error) {
+    disablePersistentStorage(error);
+  }
+}
+
 /** Lit et valide une valeur JSON. Une donnée corrompue est ignorée (et signalée) plutôt que de planter l'app. */
 export async function readJson<T>(key: string, guard: Guard<T>): Promise<T | null> {
-  const raw = await AsyncStorage.getItem(key);
+  const raw = await getItem(key);
   if (raw === null) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -27,7 +61,7 @@ export async function readJson<T>(key: string, guard: Guard<T>): Promise<T | nul
 }
 
 export async function writeJson(key: string, value: unknown): Promise<void> {
-  await AsyncStorage.setItem(key, JSON.stringify(value));
+  await setItem(key, JSON.stringify(value));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

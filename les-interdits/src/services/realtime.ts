@@ -245,12 +245,19 @@ function createLocalTransport({ roomCode, self, handlers }: RoomTransportOptions
     async connect() {
       open = true;
       if (hasCrossTabChannel()) {
-        crossTab = new BroadcastChannel(name);
-        crossTab.onmessage = (event: MessageEvent<unknown>) => {
-          const packet = parseLocalPacket(event.data);
-          if (packet) receive(packet);
-        };
-      } else {
+        try {
+          crossTab = new BroadcastChannel(name);
+          crossTab.onmessage = (event: MessageEvent<unknown>) => {
+            const packet = parseLocalPacket(event.data);
+            if (packet) receive(packet);
+          };
+        } catch (error) {
+          // Cadre restreint (origine opaque) : on reste en solo sur le bus mémoire.
+          console.warn('[realtime] BroadcastChannel indisponible, salon local en solo :', error);
+          crossTab = null;
+        }
+      }
+      if (!crossTab) {
         const endpoints = memoryRooms.get(name) ?? new Set<LocalEndpoint>();
         endpoints.add(endpoint);
         memoryRooms.set(name, endpoints);
