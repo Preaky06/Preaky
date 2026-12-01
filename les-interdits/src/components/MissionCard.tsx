@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radius, spacing, stroke } from '../constants/theme';
-import { isPlacerMissionSuccess } from '../logic/gameRules';
+import { isMissionSuccess, requiredPlacements } from '../logic/gameRules';
 import type { PlacerGoal, PlacerMission } from '../types/game';
 import { Mascot } from './Mascot';
 import { DisplayText } from './typography';
@@ -16,11 +16,13 @@ interface MissionCardProps {
   onPlace: (delta: 1 | -1) => void;
 }
 
-/** Carte secrète du mode « Mot à placer » : le mot surligné, l'objectif et le compteur de placements. */
+/** Carte secrète du joueur : son mot surligné, l'objectif et le compteur de placements. */
 export function MissionCard({ word, goal, mission, caughtByName, busy, onPlace }: MissionCardProps): ReactElement {
   const count = mission?.count ?? 0;
   const caught = mission?.caughtBy != null;
-  const reached = mission !== null && !caught && goal.kind === 'quota' && isPlacerMissionSuccess(goal, mission);
+  const required = requiredPlacements(goal);
+  const reached = mission !== null && isMissionSuccess(goal, mission);
+  const compactPips = required > 6;
 
   return (
     <View style={[styles.card, caught && styles.cardCaught]} testID="mission-card">
@@ -37,7 +39,7 @@ export function MissionCard({ word, goal, mission, caughtByName, busy, onPlace }
 
       <Text style={styles.goal}>
         {goal.kind === 'max'
-          ? 'Place-le le plus de fois possible, sans te faire griller.'
+          ? `Place-le le plus de fois possible (${required} minimum), sans te faire griller.`
           : `Place-le ${goal.times} fois dans la conversation, sans te faire griller.`}
       </Text>
 
@@ -56,15 +58,16 @@ export function MissionCard({ word, goal, mission, caughtByName, busy, onPlace }
         </View>
       ) : (
         <>
-          {goal.kind === 'quota' ? (
-            <View style={styles.pips} accessibilityLabel={`${Math.min(count, goal.times)} placements sur ${goal.times}`}>
-              {Array.from({ length: goal.times }, (_, index) => (
-                <View key={index} style={[styles.pip, index < count && styles.pipDone]}>
-                  {index < count ? <Text style={styles.pipCheck}>✓</Text> : null}
-                </View>
-              ))}
-            </View>
-          ) : null}
+          <View
+            style={[styles.pips, compactPips && styles.pipsCompact]}
+            accessibilityLabel={`${Math.min(count, required)} placements sur ${required} exigés`}
+          >
+            {Array.from({ length: required }, (_, index) => (
+              <View key={index} style={[styles.pip, compactPips && styles.pipCompact, index < count && styles.pipDone]}>
+                {index < count ? <Text style={styles.pipCheck}>✓</Text> : null}
+              </View>
+            ))}
+          </View>
           <View style={styles.counterRow}>
             <RoundButton
               label="Retirer un placement"
@@ -91,7 +94,9 @@ export function MissionCard({ word, goal, mission, caughtByName, busy, onPlace }
           </View>
           <Text style={styles.hint}>
             {reached
-              ? '🎯 Objectif atteint ! Reste discret jusqu’à la fin du chrono.'
+              ? goal.kind === 'max'
+                ? '🎯 Minimum atteint ! Chaque placement de plus rapporte 1 point, si tu restes discret.'
+                : '🎯 Objectif atteint ! Reste discret jusqu’à la fin du chrono.'
               : 'Touche « Je l’ai placé ! » à chaque fois que tu le dis à voix haute. Discrètement.'}
           </Text>
         </>
@@ -128,6 +133,7 @@ const styles = StyleSheet.create({
   },
   goal: { fontFamily: fonts.bodyBold, fontSize: 15, lineHeight: 21, color: colors.textDark, textAlign: 'center' },
   pips: { flexDirection: 'row', justifyContent: 'center', gap: spacing.sm },
+  pipsCompact: { gap: 4 },
   pip: {
     width: 28,
     height: 28,
@@ -138,6 +144,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  pipCompact: { width: 22, height: 22, borderRadius: 11, borderWidth: 2.5 },
   pipDone: { backgroundColor: colors.green },
   pipCheck: { fontFamily: fonts.bodyBlack, fontSize: 15, color: colors.ink },
   counterRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

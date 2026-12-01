@@ -1,21 +1,16 @@
 import { GAME_RULES } from '../constants/game';
-import { PLACER_WORDS } from '../data/placerWords';
 import { getTopicById, TOPICS } from '../data/topics';
 import {
-  computeNextWordAt,
-  computePlacerPoints,
-  computeRevealedCount,
-  computeRoundEndsAt,
   computeRoundPoints,
-  dealForbiddenWords,
   dealPlacerWords,
   generateRoomCode,
-  interditsOutcomes,
-  isPlacerMissionSuccess,
+  isMissionSuccess,
+  isValidGoal,
   normalizeRoomCode,
   pickOne,
-  placerOutcomes,
   randomId,
+  requiredPlacements,
+  roundOutcomes,
   sanitizeNickname,
   toPublicTopic,
   updateStandings,
@@ -23,12 +18,9 @@ import {
 } from '../logic/gameRules';
 import type {
   ActionResult,
-  EscalationIntervalSec,
-  GameVariant,
   GuessFeedback,
   GuessOutcome,
   NoticeTone,
-  PendingAccusation,
   PlacerGoal,
   PlacerMission,
   Player,
@@ -58,11 +50,6 @@ import type { PersistOutcome, RoomPersistence } from './supabase';
 export type ConnectionStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'error' | 'closed';
 export type RoomRole = 'host' | 'guest';
 
-export interface IncomingAccusation {
-  accusation: PendingAccusation;
-  claimedWord: string | null;
-}
-
 export interface RoomViewState {
   status: ConnectionStatus;
   role: RoomRole | null;
@@ -75,7 +62,6 @@ export interface RoomViewState {
   /** Réglages complets (avec le sujet personnalisé) : uniquement côté hôte. */
   hostSettings: RoomSettings | null;
   myHand: PrivateHand | null;
-  incomingAccusation: IncomingAccusation | null;
   lastGuessFeedback: GuessFeedback | null;
   notices: RoomNotice[];
   hostOnline: boolean;
@@ -108,28 +94,18 @@ const HOST_HEARTBEAT_MS = 4_000;
 const BOT_TICK_MS = 1_000;
 const MAX_NOTICES = 6;
 const MAX_CREATE_ATTEMPTS = 5;
-const ACCUSATION_COOLDOWN_MS = 10_000;
 /** Délai avant qu'un invité redemande sa liste si elle est en retard sur l'état public. */
 const HAND_RESYNC_DELAY_MS = 1_500;
 
 const BOT_NAMES = ['Camille', 'Hugo', 'Inès', 'Malik', 'Zoé', 'Léon'];
-/** Probabilité par seconde et par mot actif qu'un joueur simulé craque. */
-const BOT_SLIP_PER_WORD_PER_SEC = 0.006;
-const BOT_GUESS_PER_SEC = 0.02;
+/** Probabilité par seconde qu'un joueur simulé place son mot, ou tente de griller quelqu'un. */
+const BOT_PLACE_PER_SEC = 0.04;
+const BOT_GUESS_PER_SEC = 0.012;
 /** Part de devinettes justes : simule un observateur attentif. */
 const BOT_GUESS_ACCURACY = 0.3;
-const BOT_ACCEPT_ACCUSATION = 0.5;
-/** Mode « Mot à placer » : probabilité par seconde qu'un joueur simulé place son mot ou grille quelqu'un. */
-const BOT_PLACE_PER_SEC = 0.04;
-const BOT_PLACER_GUESS_PER_SEC = 0.012;
 
 const LOCAL_JOIN_HINT =
   "Salon introuvable. En mode local (Supabase non configuré), on ne peut rejoindre qu'un salon ouvert dans un autre onglet du même navigateur. Configure Supabase pour jouer entre téléphones.";
-
-interface HostPendingAccusation extends PendingAccusation {
-  claimedWord: string | null;
-  botRespondAt: number | null;
-}
 
 interface HostRound {
   id: string;
@@ -138,24 +114,16 @@ interface HostRound {
   participantIds: string[];
   starterId: string;
   startedAt: number;
-  intervalSec: EscalationIntervalSec;
-  intervalMs: number;
-  maxWords: number;
   endsAt: number;
-  hands: Map<string, string[]>;
-  revealedCount: number;
-  /** Pour chaque joueur ciblé : liste des découvreurs, par index de mot. */
-  foundBy: Map<string, string[][]>;
-  wordsFoundBy: Map<string, number>;
-  guessErrorsLeft: Map<string, number>;
-  pending: HostPendingAccusation | null;
-  accusationCooldownUntil: Map<string, number>;
-  lowPlayersSince: number | null;
-  variant: GameVariant;
-  /** Mode « Mot à placer » : objectif, compteurs secrets et nombre de joueurs grillés par chacun. */
-  placerGoal: PlacerGoal | null;
+  goal: PlacerGoal;
+  /** Mot secret de chaque joueur (tiré du vocabulaire du sujet). */
+  words: Map<string, string>;
+  /** Compteurs secrets et statut « grillé ». */
   missions: Map<string, PlacerMission>;
+  /** Nombre de joueurs grillés par chacun. */
   catchesBy: Map<string, number>;
+  guessErrorsLeft: Map<string, number>;
+  lowPlayersSince: number | null;
 }
 
 interface HostRuntime {
@@ -207,7 +175,6 @@ function createInitialState(transportKind: TransportKind): RoomViewState {
     room: null,
     hostSettings: null,
     myHand: null,
-    incomingAccusation: null,
     lastGuessFeedback: null,
     notices: [],
     hostOnline: true,
@@ -218,13 +185,7 @@ function createInitialState(transportKind: TransportKind): RoomViewState {
 
 function toPublicSettings(settings: RoomSettings): PublicRoomSettings {
   const choice = settings.topicChoice;
-  const common = {
-    variant: settings.variant,
-    mode: settings.mode,
-    escalationIntervalSec: settings.escalationIntervalSec,
-    placerGoal: settings.placerGoal,
-    placerDurationSec: settings.placerDurationSec,
-  };
+  const common = { mode: settings.mode, goal: settings.goal, durationSec: settings.durationSec };
   if (choice.kind === 'random') return { ...common, topicChoice: choice };
   const topic = choice.kind === 'fixed' ? getTopicById(choice.topicId) : choice.topic;
   return {
@@ -238,10 +199,10 @@ function toPublicSettings(settings: RoomSettings): PublicRoomSettings {
 }
 
 /**
- * Moteur d'un salon "Les Interdits", indépendant de React.
- * L'appareil hôte fait autorité : distribution asymétrique des mots, escalade temporelle,
- * arbitrage des accusations et des devinettes, calcul des scores. Les invités reçoivent l'état
- * public et uniquement leur propre liste de mots.
+ * Moteur d'un salon « Mine de rien », indépendant de React.
+ * L'appareil hôte fait autorité : distribution des mots secrets, compteurs de placements privés,
+ * chrono, arbitrage des devinettes, calcul des scores. Les invités reçoivent l'état public et
+ * uniquement leur propre mot et leur propre compteur.
  */
 export class RoomEngine {
   private state: RoomViewState;
@@ -291,11 +252,9 @@ export class RoomEngine {
     if (this.isActive()) return fail("Tu es déjà dans un salon : quitte-le avant d'en créer un autre.");
     const token = this.beginSession(identity, 'host');
     const settings: RoomSettings = {
-      variant: GAME_RULES.defaultVariant,
       mode: 'duel_1v1',
-      escalationIntervalSec: GAME_RULES.defaultEscalationIntervalSec,
-      placerGoal: GAME_RULES.defaultPlacerGoal,
-      placerDurationSec: GAME_RULES.defaultPlacerDurationSec,
+      goal: GAME_RULES.defaultGoal,
+      durationSec: GAME_RULES.defaultRoundDurationSec,
       topicChoice: { kind: 'random' },
     };
 
@@ -306,8 +265,8 @@ export class RoomEngine {
         hostPlayerId: identity.playerId,
         hostNickname: identity.nickname,
         mode: settings.mode,
-        escalationIntervalSec: settings.escalationIntervalSec,
-        maxWordsPerPlayer: GAME_RULES.maxWordsPerPlayer,
+        goal: settings.goal,
+        durationSec: settings.durationSec,
       });
       if (token !== this.sessionToken) return fail('Création du salon annulée.');
       if (!registration.ok && registration.conflict) continue;
@@ -539,7 +498,6 @@ export class RoomEngine {
       room: null,
       hostSettings: null,
       myHand: null,
-      incomingAccusation: null,
     });
   }
 
@@ -606,11 +564,6 @@ export class RoomEngine {
       case 'private_hand':
         if (msg.to === selfId && msg.hand.playerId === selfId) this.setState({ myHand: msg.hand });
         return;
-      case 'accusation_prompt':
-        if (msg.to === selfId) {
-          this.setState({ incomingAccusation: { accusation: msg.accusation, claimedWord: msg.claimedWord } });
-        }
-        return;
       case 'guess_feedback':
         if (msg.to === selfId) this.setState({ lastGuessFeedback: msg.feedback });
         return;
@@ -641,11 +594,11 @@ export class RoomEngine {
     const { room, myHand, selfId } = this.state;
     const round = room?.phase === 'playing' ? room.round : null;
     if (!round || !selfId || !round.participantIds.includes(selfId)) return false;
-    return !myHand || myHand.roundId !== round.roundId || myHand.words.length < round.revealedCount;
+    return !myHand || myHand.roundId !== round.roundId;
   }
 
   /**
-   * Les messages Broadcast ne sont pas garantis (limitation de débit, réseau mobile) : si la liste privée
+   * Les messages Broadcast ne sont pas garantis (limitation de débit, réseau mobile) : si le mot privé
    * n'a pas rattrapé l'état public après un court délai, l'invité la redemande à l'hôte.
    */
   private scheduleHandResync(): void {
@@ -744,9 +697,6 @@ export class RoomEngine {
       case 'private_hand':
         this.setState({ myHand: msg.hand });
         return;
-      case 'accusation_prompt':
-        this.setState({ incomingAccusation: { accusation: msg.accusation, claimedWord: msg.claimedWord } });
-        return;
       case 'guess_feedback':
         this.setState({ lastGuessFeedback: msg.feedback });
         return;
@@ -796,9 +746,9 @@ export class RoomEngine {
   }
 
   private buildRoundState(round: HostRound): RoundState {
-    const foundCounts: Record<string, number> = {};
-    for (const [targetId, perWord] of round.foundBy) {
-      foundCounts[targetId] = perWord.filter((finders) => finders.length > 0).length;
+    const caughtBy: Record<string, string> = {};
+    for (const [playerId, mission] of round.missions) {
+      if (mission.caughtBy) caughtBy[playerId] = mission.caughtBy;
     }
     return {
       roundId: round.id,
@@ -807,80 +757,31 @@ export class RoomEngine {
       participantIds: [...round.participantIds],
       starterId: round.starterId,
       startedAt: round.startedAt,
-      intervalSec: round.intervalSec,
-      maxWords: round.maxWords,
-      revealedCount: round.revealedCount,
-      nextWordAt: computeNextWordAt(round.startedAt, round.revealedCount, round.intervalMs, round.maxWords),
       endsAt: round.endsAt,
+      goal: round.goal,
       guessErrorsLeft: Object.fromEntries(round.guessErrorsLeft),
-      foundCounts,
-      pendingAccusation: round.pending
-        ? {
-            id: round.pending.id,
-            accuserId: round.pending.accuserId,
-            targetId: round.pending.targetId,
-            createdAt: round.pending.createdAt,
-            expiresAt: round.pending.expiresAt,
-          }
-        : null,
-      variant: round.variant,
-      placer:
-        round.variant === 'mot_a_placer' && round.placerGoal
-          ? {
-              goal: round.placerGoal,
-              caughtBy: Object.fromEntries(
-                [...round.missions].flatMap(([playerId, mission]) =>
-                  mission.caughtBy ? [[playerId, mission.caughtBy]] : [],
-                ),
-              ),
-            }
-          : null,
+      caughtBy,
     };
   }
 
-  private buildHand(round: HostRound, playerId: string): PrivateHand {
-    const words = round.hands.get(playerId) ?? [];
-    const found = round.foundBy.get(playerId) ?? [];
-    return {
-      roundId: round.id,
-      playerId,
-      words: words.slice(0, round.revealedCount).map((word, index) => ({
-        word,
-        index,
-        revealedAt: round.startedAt + index * round.intervalMs,
-        foundBy: [...(found[index] ?? [])],
-      })),
-      mission: round.missions.get(playerId) ?? null,
-    };
+  private buildHand(round: HostRound, playerId: string): PrivateHand | null {
+    const word = round.words.get(playerId);
+    const mission = round.missions.get(playerId);
+    if (word === undefined || !mission) return null;
+    return { roundId: round.id, playerId, word, count: mission.count, caughtBy: mission.caughtBy };
   }
 
   private sendHandTo(playerId: string): void {
     const round = this.host?.round;
     if (!round || !round.participantIds.includes(playerId)) return;
-    this.deliver(playerId, { type: 'private_hand', to: playerId, hand: this.buildHand(round, playerId) });
+    const hand = this.buildHand(round, playerId);
+    if (hand) this.deliver(playerId, { type: 'private_hand', to: playerId, hand });
   }
 
   private sendAllHands(): void {
     const round = this.host?.round;
     if (!round) return;
     round.participantIds.forEach((id) => this.sendHandTo(id));
-  }
-
-  private resendAccusationPrompt(playerId: string): void {
-    const pending = this.host?.round?.pending;
-    if (!pending || pending.targetId !== playerId) return;
-    this.deliver(playerId, {
-      type: 'accusation_prompt',
-      to: playerId,
-      accusation: {
-        id: pending.id,
-        accuserId: pending.accuserId,
-        targetId: pending.targetId,
-        createdAt: pending.createdAt,
-        expiresAt: pending.expiresAt,
-      },
-      claimedWord: pending.claimedWord,
-    });
   }
 
   private persist(task: (roomDbId: string) => Promise<PersistOutcome>): void {
@@ -955,7 +856,6 @@ export class RoomEngine {
     }
     this.publishState();
     this.sendHandTo(playerId);
-    this.resendAccusationPrompt(playerId);
     this.persistPlayers();
   }
 
@@ -1021,13 +921,17 @@ export class RoomEngine {
     if (choice?.kind === 'custom' && !this.topicGate(choice.topic)) {
       return fail('Les sujets personnalisés nécessitent le Pass Hôte VIP actif.');
     }
+    if (patch.goal && !isValidGoal(patch.goal)) {
+      return fail(`Objectif entre ${GAME_RULES.minPlacements} et ${GAME_RULES.maxQuota} fois, ou « le plus possible ».`);
+    }
+    if (patch.durationSec !== undefined && !GAME_RULES.roundDurations.includes(patch.durationSec)) {
+      return fail('Durée de manche invalide.');
+    }
     host.settings = { ...host.settings, ...patch };
     this.publishState();
-    if (patch.mode !== undefined || patch.escalationIntervalSec !== undefined) {
-      const { mode, escalationIntervalSec } = host.settings;
-      this.persist((roomDbId) =>
-        this.deps.persistence.updateRoom(roomDbId, { mode, escalation_interval_sec: escalationIntervalSec }),
-      );
+    if (patch.mode !== undefined || patch.goal !== undefined || patch.durationSec !== undefined) {
+      const { mode, goal, durationSec } = host.settings;
+      this.persist((roomDbId) => this.deps.persistence.updateRoom(roomDbId, { mode, goal, durationSec }));
     }
     return OK;
   }
@@ -1108,7 +1012,7 @@ export class RoomEngine {
     const selfId = this.state.selfId;
     if (!host || !selfId) return fail("Seul l'hôte peut lancer une manche.");
     if (host.phase === 'playing') return fail('Une manche est déjà en cours.');
-    const { mode, escalationIntervalSec, variant, placerGoal, placerDurationSec } = host.settings;
+    const { mode, goal, durationSec } = host.settings;
     const participants = [...host.players.values()]
       .filter((player) => player.connected)
       .sort((a, b) => a.joinedAt - b.joinedAt);
@@ -1128,24 +1032,15 @@ export class RoomEngine {
     if (!resolved.ok) return resolved;
     const { topic } = resolved;
     const ids = participants.map((player) => player.id);
-    const placer = variant === 'mot_a_placer';
-    let hands: Record<string, string[]>;
+    let words: Record<string, string>;
     try {
-      hands = placer
-        ? Object.fromEntries(
-            Object.entries(dealPlacerWords(ids, Math.random, topic.wordPool)).map(([id, word]) => [id, [word]]),
-          )
-        : dealForbiddenWords(topic.wordPool, ids, GAME_RULES.maxWordsPerPlayer, Math.random);
+      words = dealPlacerWords(ids, topic.wordPool, Math.random);
     } catch (error) {
       return fail(errorMessage(error));
     }
 
     host.roundCounter += 1;
     const now = Date.now();
-    // En mode « Mot à placer », un seul mot par joueur et un chrono fixe, sans escalade.
-    const intervalMs = placer ? placerDurationSec * 1000 : escalationIntervalSec * 1000;
-    const maxWords = placer ? 1 : GAME_RULES.maxWordsPerPlayer;
-    const endsAt = placer ? now + placerDurationSec * 1000 : computeRoundEndsAt(now, intervalMs, maxWords);
     const starterId = ids[(host.roundCounter - 1) % ids.length] ?? selfId;
     host.round = {
       id: randomId('round'),
@@ -1154,34 +1049,23 @@ export class RoomEngine {
       participantIds: ids,
       starterId,
       startedAt: now,
-      intervalSec: escalationIntervalSec,
-      intervalMs,
-      maxWords,
-      endsAt,
-      hands: new Map(Object.entries(hands)),
-      revealedCount: 1,
-      foundBy: new Map(ids.map((id) => [id, Array.from({ length: maxWords }, () => [])])),
-      wordsFoundBy: new Map(),
-      guessErrorsLeft: new Map(ids.map((id) => [id, GAME_RULES.guessErrorsPerRound])),
-      pending: null,
-      accusationCooldownUntil: new Map(),
-      lowPlayersSince: null,
-      variant,
-      placerGoal: placer ? placerGoal : null,
-      missions: placer ? new Map(ids.map((id) => [id, { count: 0, caughtBy: null }])) : new Map(),
+      endsAt: now + durationSec * 1000,
+      goal,
+      words: new Map(Object.entries(words)),
+      missions: new Map(ids.map((id) => [id, { count: 0, caughtBy: null }])),
       catchesBy: new Map(),
+      guessErrorsLeft: new Map(ids.map((id) => [id, GAME_RULES.guessErrorsPerRound])),
+      lowPlayersSince: null,
     };
     host.phase = 'playing';
     host.playedTopicIds.add(topic.id);
     host.lastBotTickAt = now;
-    this.setState({ incomingAccusation: null, lastGuessFeedback: null });
+    this.setState({ lastGuessFeedback: null });
     this.publishState();
     this.sendAllHands();
     this.broadcastNotice(
       'info',
-      `Manche ${host.roundCounter} : « ${topic.title} ». ${this.nicknameOf(starterId)} lance la conversation !${
-        placer ? ' Placez vos mots discrètement.' : ''
-      }`,
+      `Manche ${host.roundCounter} : « ${topic.title} ». ${this.nicknameOf(starterId)} lance la conversation ! Placez vos mots discrètement.`,
     );
     this.persist((roomDbId) => this.deps.persistence.updateRoom(roomDbId, { status: 'playing' }));
     return OK;
@@ -1190,7 +1074,7 @@ export class RoomEngine {
   endRoundAsHost(): ActionResult {
     const host = this.host;
     if (!host || host.phase !== 'playing' || !host.round) return fail('Aucune manche en cours.');
-    this.endRound('host_ended', null, null, this.state.selfId);
+    this.endRound('host_ended');
     return OK;
   }
 
@@ -1202,33 +1086,15 @@ export class RoomEngine {
 
     if (host.phase === 'playing' && host.round) {
       const round = host.round;
-      if (round.variant === 'interdits') {
-        const revealed = computeRevealedCount(round.startedAt, now, round.intervalMs, round.maxWords);
-        if (revealed > round.revealedCount) {
-          round.revealedCount = revealed;
-          this.publishState();
-          this.sendAllHands();
-        }
-      }
       if (now >= round.endsAt) {
-        this.endRound(round.variant === 'interdits' ? 'sudden_death' : 'time_up', null, null, null);
+        this.endRound('time_up');
         return;
-      }
-      if (round.pending && now >= round.pending.expiresAt) {
-        const { accuserId, targetId } = round.pending;
-        round.pending = null;
-        this.sendNotice(
-          accuserId,
-          'warning',
-          `${this.nicknameOf(targetId)} n'a pas répondu : accusation annulée. L'hôte peut terminer la manche si besoin.`,
-        );
-        changed = true;
       }
       const connected = round.participantIds.filter((id) => host.players.get(id)?.connected).length;
       if (connected < 2) {
         round.lowPlayersSince ??= now;
         if (now - round.lowPlayersSince >= GAME_RULES.abandonGraceMs) {
-          this.endRound('abandoned', null, null, null);
+          this.endRound('abandoned');
           return;
         }
       } else {
@@ -1252,13 +1118,6 @@ export class RoomEngine {
     if (changed || now - host.lastPublishAt >= HOST_HEARTBEAT_MS) this.publishState();
   };
 
-  private findRevealedWord(round: HostRound, playerId: string, candidate: string): { word: string; index: number } | null {
-    const words = (round.hands.get(playerId) ?? []).slice(0, round.revealedCount);
-    const index = words.findIndex((word) => wordsMatch(candidate, word));
-    const word = words[index];
-    return index >= 0 && word !== undefined ? { word, index } : null;
-  }
-
   /** Point d'entrée unique des actions de jeu (hôte, invités, joueurs simulés). */
   processAction(fromId: string, action: ClientAction): ActionResult {
     const host = this.host;
@@ -1268,18 +1127,7 @@ export class RoomEngine {
       return fail('Cette manche est terminée.');
     }
     if (!round.participantIds.includes(fromId)) return fail('Tu ne participes pas à cette manche.');
-    const interditsOnly = action.type === 'report_self' || action.type === 'accuse' || action.type === 'accusation_response';
-    if (interditsOnly && round.variant !== 'interdits') return fail('Action réservée au mode Interdits.');
     switch (action.type) {
-      case 'report_self': {
-        const match = action.word ? this.findRevealedWord(round, fromId, action.word) : null;
-        this.endRound('self_report', fromId, match?.word ?? null, fromId);
-        return OK;
-      }
-      case 'accuse':
-        return this.handleAccusation(round, fromId, action.targetId, action.word);
-      case 'accusation_response':
-        return this.handleAccusationResponse(round, fromId, action.accusationId, action.accept, action.word);
       case 'guess':
         return this.handleGuess(round, fromId, action.targetId, action.word);
       case 'place':
@@ -1287,9 +1135,8 @@ export class RoomEngine {
     }
   }
 
-  /** « +1 / −1 » du mode « Mot à placer » : compteur privé, jamais diffusé dans l'état public. */
+  /** « +1 / −1 » : compteur privé, jamais diffusé dans l'état public. */
   private handlePlace(round: HostRound, playerId: string, delta: 1 | -1): ActionResult {
-    if (round.variant !== 'mot_a_placer') return fail('Action réservée au mode « Mot à placer ».');
     const mission = round.missions.get(playerId);
     if (!mission) return fail('Aucune mission pour ce joueur.');
     if (mission.caughtBy) return fail('Tu es grillé : ta mission est terminée.');
@@ -1299,21 +1146,22 @@ export class RoomEngine {
     return OK;
   }
 
-  /** Devinette du mode « Mot à placer » : un mot juste grille le joueur ciblé. */
-  private handlePlacerGuess(
-    round: HostRound,
-    guesserId: string,
-    targetId: string,
-    cleaned: string,
-    errorsLeft: number,
-  ): ActionResult {
+  /** « Je l'ai grillé ! » : un mot juste grille le joueur ciblé et fait échouer sa mission. */
+  private handleGuess(round: HostRound, guesserId: string, targetId: string, word: string): ActionResult {
+    if (targetId === guesserId) return fail('Devine le mot des autres, pas le tien !');
+    if (!round.participantIds.includes(targetId)) return fail('Ce joueur ne participe pas à la manche.');
+    const cleaned = word.trim();
+    if (cleaned.length === 0) return fail('Écris le mot que tu penses avoir repéré.');
+    const errorsLeft = round.guessErrorsLeft.get(guesserId) ?? 0;
+    if (errorsLeft <= 0) return fail("Tu n'as plus droit à l'erreur sur cette manche.");
     const mission = round.missions.get(targetId);
-    const targetWord = round.hands.get(targetId)?.[0];
-    if (!mission || targetWord === undefined) return fail('Ce joueur ne joue pas de mot à placer.');
+    const targetWord = round.words.get(targetId);
+    if (!mission || targetWord === undefined) return fail('Ce joueur ne joue pas de mot dans cette manche.');
+
     let outcome: GuessOutcome;
     let remaining = errorsLeft;
     if (mission.caughtBy) {
-      outcome = 'already_found';
+      outcome = 'already_caught';
     } else if (wordsMatch(cleaned, targetWord)) {
       round.missions.set(targetId, { ...mission, caughtBy: guesserId });
       round.catchesBy.set(guesserId, (round.catchesBy.get(guesserId) ?? 0) + 1);
@@ -1336,154 +1184,41 @@ export class RoomEngine {
       this.sendHandTo(targetId);
       this.broadcastNotice(
         'warning',
-        `🚨 ${this.nicknameOf(guesserId)} a grillé ${this.nicknameOf(targetId)} ! Son mot était « ${targetWord} ». (+${GAME_RULES.pointsPlacerCatch})`,
+        `🚨 ${this.nicknameOf(guesserId)} a grillé ${this.nicknameOf(targetId)} ! Son mot était « ${targetWord} ». (+${GAME_RULES.pointsCatch})`,
       );
       const everyoneCaught = round.participantIds.every((id) => round.missions.get(id)?.caughtBy);
-      if (everyoneCaught) this.endRound('all_caught', null, null, null);
+      if (everyoneCaught) this.endRound('all_caught');
     }
     return OK;
   }
 
-  private handleAccusation(round: HostRound, accuserId: string, targetId: string, word: string | null): ActionResult {
-    if (targetId === accuserId) {
-      return fail("Tu ne peux pas t'accuser toi-même : utilise « J'ai dit un mot interdit ».");
-    }
-    if (!round.participantIds.includes(targetId)) return fail('Ce joueur ne participe pas à la manche.');
-    if (round.pending) return fail("Une accusation est déjà en cours d'arbitrage.");
-    const now = Date.now();
-    const cooldownUntil = round.accusationCooldownUntil.get(accuserId) ?? 0;
-    if (cooldownUntil > now) {
-      return fail(`Accusation contestée récemment : attends ${Math.ceil((cooldownUntil - now) / 1000)} s.`);
-    }
-    const claimedWord = word?.trim() ? word.trim() : null;
-    const target = this.host?.players.get(targetId);
-    round.pending = {
-      id: randomId('acc'),
-      accuserId,
-      targetId,
-      createdAt: now,
-      expiresAt: now + GAME_RULES.accusationTimeoutMs,
-      claimedWord,
-      botRespondAt: target?.isBot ? now + 1_500 + Math.random() * 1_500 : null,
-    };
-    this.publishState();
-    this.resendAccusationPrompt(targetId);
-    this.broadcastNotice(
-      'warning',
-      `⚖️ ${this.nicknameOf(accuserId)} accuse ${this.nicknameOf(targetId)} d'avoir dit un mot interdit !`,
-    );
-    return OK;
-  }
-
-  private handleAccusationResponse(
-    round: HostRound,
-    fromId: string,
-    accusationId: string,
-    accept: boolean,
-    word: string | null,
-  ): ActionResult {
-    const pending = round.pending;
-    if (!pending || pending.id !== accusationId) return fail("Cette accusation n'est plus d'actualité.");
-    if (pending.targetId !== fromId) return fail('Seul le joueur accusé peut répondre.');
-    if (accept) {
-      const match = word ? this.findRevealedWord(round, fromId, word) : null;
-      this.endRound('accusation_confirmed', fromId, match?.word ?? null, pending.accuserId);
-      return OK;
-    }
-    round.pending = null;
-    round.accusationCooldownUntil.set(pending.accuserId, Date.now() + ACCUSATION_COOLDOWN_MS);
-    this.publishState();
-    this.broadcastNotice(
-      'info',
-      `${this.nicknameOf(fromId)} conteste l'accusation de ${this.nicknameOf(pending.accuserId)}. La manche continue !`,
-    );
-    return OK;
-  }
-
-  private handleGuess(round: HostRound, guesserId: string, targetId: string, word: string): ActionResult {
-    if (targetId === guesserId) return fail('Devine les mots des autres, pas les tiens !');
-    if (!round.participantIds.includes(targetId)) return fail('Ce joueur ne participe pas à la manche.');
-    const cleaned = word.trim();
-    if (cleaned.length === 0) return fail('Écris le mot que tu penses avoir deviné.');
-    const errorsLeft = round.guessErrorsLeft.get(guesserId) ?? 0;
-    if (errorsLeft <= 0) return fail("Tu n'as plus droit à l'erreur sur cette manche.");
-    if (round.variant === 'mot_a_placer') return this.handlePlacerGuess(round, guesserId, targetId, cleaned, errorsLeft);
-
-    const match = this.findRevealedWord(round, targetId, cleaned);
-    let outcome: GuessOutcome;
-    let remaining = errorsLeft;
-    if (match) {
-      const finders = round.foundBy.get(targetId)?.[match.index];
-      if (finders?.includes(guesserId)) {
-        outcome = 'already_found';
-      } else {
-        finders?.push(guesserId);
-        round.wordsFoundBy.set(guesserId, (round.wordsFoundBy.get(guesserId) ?? 0) + 1);
-        outcome = 'correct';
-      }
-    } else {
-      remaining = errorsLeft - 1;
-      round.guessErrorsLeft.set(guesserId, remaining);
-      outcome = 'wrong';
-    }
-    const feedback: GuessFeedback = {
-      roundId: round.id,
-      targetId,
-      word: match?.word ?? cleaned,
-      outcome,
-      errorsLeft: remaining,
-    };
-    this.deliver(guesserId, { type: 'guess_feedback', to: guesserId, feedback });
-    this.publishState();
-    if (outcome === 'correct') {
-      this.sendHandTo(targetId);
-      this.broadcastNotice(
-        'success',
-        `🔍 ${this.nicknameOf(guesserId)} a percé à jour un mot de ${this.nicknameOf(targetId)} ! (+1)`,
-      );
-    }
-    return OK;
-  }
-
-  private endRound(
-    reason: RoundEndReason,
-    loserId: string | null,
-    triggerWord: string | null,
-    reportedById: string | null,
-  ): void {
+  private endRound(reason: RoundEndReason): void {
     const host = this.host;
     const round = host?.round;
     if (!host || !round) return;
     const now = Date.now();
-    const placerGoal = round.variant === 'mot_a_placer' ? round.placerGoal : null;
+    const { goal } = round;
     const missions = Object.fromEntries(round.missions);
-    // Mode « Mot à placer » : les joueurs grillés comptent comme « mots percés » au classement.
-    const wordsFound = placerGoal ? Object.fromEntries(round.catchesBy) : Object.fromEntries(round.wordsFoundBy);
-    const points = placerGoal
-      ? computePlacerPoints(round.participantIds, placerGoal, missions, wordsFound)
-      : computeRoundPoints(round.participantIds, reason, loserId, wordsFound);
-    const outcomes = placerGoal
-      ? placerOutcomes(round.participantIds, placerGoal, missions)
-      : interditsOutcomes(round.participantIds, reason, loserId);
+    const catches = Object.fromEntries(round.catchesBy);
+    const points = computeRoundPoints(round.participantIds, goal, missions, catches);
+    const outcomes = roundOutcomes(round.participantIds, goal, missions);
     const standings = updateStandings(
       host.standings,
       [...host.players.values()],
       round.participantIds,
       points,
       outcomes,
-      wordsFound,
+      catches,
     );
     const hands: RevealedHand[] = round.participantIds.map((playerId) => {
-      const found = round.foundBy.get(playerId) ?? [];
-      const mission = missions[playerId];
+      const mission = missions[playerId] ?? { count: 0, caughtBy: null };
       return {
         playerId,
         nickname: this.nicknameOf(playerId),
-        words: (round.hands.get(playerId) ?? []).slice(0, round.revealedCount).map((word, index) => ({
-          word,
-          foundBy: mission ? (mission.caughtBy ? [mission.caughtBy] : []) : [...(found[index] ?? [])],
-        })),
-        mission: placerGoal && mission ? { ...mission, success: isPlacerMissionSuccess(placerGoal, mission) } : null,
+        word: round.words.get(playerId) ?? '',
+        count: mission.count,
+        caughtBy: mission.caughtBy,
+        success: isMissionSuccess(goal, mission),
       };
     });
     const result: RoundResult = {
@@ -1494,12 +1229,7 @@ export class RoomEngine {
       endedAt: now,
       durationMs: now - round.startedAt,
       endReason: reason,
-      variant: round.variant,
-      placerGoal,
-      loserId,
-      triggerWord,
-      reportedById,
-      revealedCount: round.revealedCount,
+      goal,
       participantIds: [...round.participantIds],
       hands,
       points,
@@ -1509,7 +1239,6 @@ export class RoomEngine {
     host.phase = 'round_over';
     host.lastResult = result;
     host.standings = standings;
-    this.setState({ incomingAccusation: null });
     this.publishState();
     this.persist((roomDbId) => this.deps.persistence.recordRound(roomDbId, result));
     this.persist((roomDbId) => this.deps.persistence.updateRoom(roomDbId, { status: 'round_over' }));
@@ -1518,87 +1247,40 @@ export class RoomEngine {
 
   // ─── Joueurs simulés ───────────────────────────────────────────────────────────
 
+  /** Chaque joueur simulé place son mot de temps en temps et tente parfois de griller quelqu'un. */
   private runBots(): void {
     const host = this.host;
     const round = host?.round;
     if (!host || !round) return;
-    const now = Date.now();
     for (const botId of round.participantIds) {
       if (!host.players.get(botId)?.isBot) continue;
       if (host.round !== round) return;
-      if (round.variant === 'mot_a_placer') {
-        this.runPlacerBot(round, botId);
-        continue;
-      }
-      const revealed = (round.hands.get(botId) ?? []).slice(0, round.revealedCount);
-
-      const pending = round.pending;
-      if (pending && pending.targetId === botId && pending.botRespondAt !== null) {
-        if (now < pending.botRespondAt) continue;
-        const claimed = pending.claimedWord ? this.findRevealedWord(round, botId, pending.claimedWord) : null;
-        this.processAction(botId, {
-          type: 'accusation_response',
-          roundId: round.id,
-          accusationId: pending.id,
-          accept: Math.random() < BOT_ACCEPT_ACCUSATION,
-          word: claimed?.word ?? pickOne(revealed, Math.random) ?? null,
-        });
-        continue;
-      }
-
-      if (Math.random() < BOT_SLIP_PER_WORD_PER_SEC * round.revealedCount) {
-        this.processAction(botId, {
-          type: 'report_self',
-          roundId: round.id,
-          word: pickOne(revealed, Math.random) ?? null,
-        });
-        return;
-      }
-
-      const errorsLeft = round.guessErrorsLeft.get(botId) ?? 0;
-      if (errorsLeft > 0 && Math.random() < BOT_GUESS_PER_SEC) {
-        const targetId = pickOne(
-          round.participantIds.filter((id) => id !== botId),
-          Math.random,
-        );
-        if (!targetId) continue;
-        const targetWords = (round.hands.get(targetId) ?? []).slice(0, round.revealedCount);
-        const ownWords = round.hands.get(botId) ?? [];
-        const word =
-          Math.random() < BOT_GUESS_ACCURACY
-            ? pickOne(targetWords, Math.random)
-            : pickOne(
-                round.topic.wordPool.filter((candidate) => !ownWords.includes(candidate)),
-                Math.random,
-              );
-        if (word) this.processAction(botId, { type: 'guess', roundId: round.id, targetId, word });
-      }
+      this.runBot(round, botId);
     }
   }
 
-  /** Joueur simulé en mode « Mot à placer » : place son mot de temps en temps et tente de griller les autres. */
-  private runPlacerBot(round: HostRound, botId: string): void {
+  private runBot(round: HostRound, botId: string): void {
     const mission = round.missions.get(botId);
-    const goal = round.placerGoal;
-    if (mission && !mission.caughtBy && goal) {
-      const wantsMore = goal.kind === 'max' || mission.count < goal.times;
+    if (mission && !mission.caughtBy) {
+      // Objectif atteint : il continue un peu en mode « le plus possible », s'arrête sinon.
+      const wantsMore = round.goal.kind === 'max' || mission.count < requiredPlacements(round.goal);
       if (wantsMore && Math.random() < BOT_PLACE_PER_SEC) {
         this.processAction(botId, { type: 'place', roundId: round.id, delta: 1 });
       }
     }
     const errorsLeft = round.guessErrorsLeft.get(botId) ?? 0;
-    if (errorsLeft <= 0 || Math.random() >= BOT_PLACER_GUESS_PER_SEC) return;
+    if (errorsLeft <= 0 || Math.random() >= BOT_GUESS_PER_SEC) return;
     const targetId = pickOne(
       round.participantIds.filter((id) => id !== botId && !round.missions.get(id)?.caughtBy),
       Math.random,
     );
     if (!targetId) return;
-    const ownWord = round.hands.get(botId)?.[0];
+    const ownWord = round.words.get(botId);
     const word =
       Math.random() < BOT_GUESS_ACCURACY
-        ? round.hands.get(targetId)?.[0]
+        ? round.words.get(targetId)
         : pickOne(
-            PLACER_WORDS.filter((candidate) => candidate !== ownWord),
+            round.topic.wordPool.filter((candidate) => candidate !== ownWord),
             Math.random,
           );
     if (word) this.processAction(botId, { type: 'guess', roundId: round.id, targetId, word });

@@ -1,7 +1,7 @@
 /**
  * Lexique du Générateur de Sujets Personnalisés (Pass Hôte VIP).
  * Chaque famille sémantique est activée quand un mot du thème saisi correspond à l'un de ses
- * déclencheurs (forme normalisée, sans accents). Ses mots alimentent le vivier de mots interdits.
+ * déclencheurs (forme normalisée, sans accents). Ses mots alimentent le vivier des mots à placer.
  */
 export interface LexiconFamily {
   id: string;

@@ -1,5 +1,4 @@
 import { GAME_RULES, NICKNAME_MAX_LENGTH, NICKNAME_MIN_LENGTH } from '../constants/game';
-import { PLACER_WORDS } from '../data/placerWords';
 import type {
   PlacerGoal,
   PlacerMission,
@@ -7,7 +6,6 @@ import type {
   PlayerStanding,
   PointsBreakdown,
   PublicTopic,
-  RoundEndReason,
   RoundResult,
   Topic,
 } from '../types/game';
@@ -165,176 +163,36 @@ export function wordsMatch(candidate: string, target: string): boolean {
   return a.length > 0 && a === canonicalWord(target);
 }
 
-/**
- * Distribue `perPlayer` mots distincts à chaque joueur. Les mots sont tirés d'un paquet mélangé :
- * tant que le vivier le permet, aucun mot n'est partagé entre deux joueurs (12 mots couvrent un
- * duel complet de 2 x 5). Au-delà, le paquet est rebattu mais un joueur n'a jamais deux fois le même mot.
- */
-export function dealForbiddenWords(
-  pool: readonly string[],
-  playerIds: readonly string[],
-  perPlayer: number,
-  random: RandomSource,
-): Record<string, string[]> {
-  const uniquePool: string[] = [];
-  const seen = new Set<string>();
-  for (const word of pool) {
-    const key = canonicalWord(word);
-    if (key.length > 0 && !seen.has(key)) {
-      seen.add(key);
-      uniquePool.push(word);
-    }
-  }
-  if (uniquePool.length < perPlayer) {
-    throw new Error(`Vivier insuffisant : ${uniquePool.length} mots pour ${perPlayer} par joueur.`);
-  }
-  const hands: Record<string, string[]> = {};
-  for (const id of playerIds) hands[id] = [];
-  let deck: string[] = [];
-  for (let k = 0; k < perPlayer; k += 1) {
-    for (const id of playerIds) {
-      const hand = hands[id] ?? [];
-      const isFree = (word: string) => !hand.includes(word);
-      let index = deck.findIndex(isFree);
-      if (index === -1) {
-        deck = [...deck, ...shuffle(uniquePool, random)];
-        index = deck.findIndex(isFree);
-      }
-      const [word] = deck.splice(index, 1);
-      if (word !== undefined) hand.push(word);
-      hands[id] = hand;
-    }
-  }
-  return hands;
-}
-
-export function computeRevealedCount(
-  startedAt: number,
-  now: number,
-  intervalMs: number,
-  maxWords: number,
-): number {
-  const elapsed = Math.max(0, now - startedAt);
-  return Math.min(maxWords, 1 + Math.floor(elapsed / intervalMs));
-}
-
-export function computeNextWordAt(
-  startedAt: number,
-  revealedCount: number,
-  intervalMs: number,
-  maxWords: number,
-): number | null {
-  return revealedCount >= maxWords ? null : startedAt + revealedCount * intervalMs;
-}
-
-export function computeRoundEndsAt(startedAt: number, intervalMs: number, maxWords: number): number {
-  return startedAt + (maxWords - 1) * intervalMs + GAME_RULES.suddenDeathSec * 1000;
-}
-
-export function roundHasLoser(reason: RoundEndReason): boolean {
-  return reason === 'self_report' || reason === 'accusation_confirmed';
-}
-
-export function computeRoundPoints(
-  participantIds: readonly string[],
-  reason: RoundEndReason,
-  loserId: string | null,
-  wordsFoundByPlayer: Readonly<Record<string, number>>,
-): Record<string, PointsBreakdown> {
-  const points: Record<string, PointsBreakdown> = {};
-  const hasLoser = roundHasLoser(reason) && loserId !== null;
-  for (const id of participantIds) {
-    let survival = 0;
-    if (hasLoser) survival = id === loserId ? 0 : GAME_RULES.pointsSurvival;
-    else if (reason === 'sudden_death') survival = GAME_RULES.pointsDraw;
-    const observation = (wordsFoundByPlayer[id] ?? 0) * GAME_RULES.pointsPerWordFound;
-    points[id] = { survival, observation, total: survival + observation };
-  }
-  return points;
-}
-
-/** Issue d'une manche pour un joueur : il l'emporte, la perd, ou ni l'un ni l'autre. */
+/** Issue d'une manche pour un joueur : mission réussie, grillé, ou mission ratée sans être grillé. */
 export type RoundOutcome = 'won' | 'lost' | 'draw';
 
-/** Variante Interdits : seul le perdant perd, les autres survivent ; pas de perdant = égalité. */
-export function interditsOutcomes(
-  participantIds: readonly string[],
-  reason: RoundEndReason,
-  loserId: string | null,
-): Record<string, RoundOutcome> {
-  const hasLoser = roundHasLoser(reason) && loserId !== null;
-  return Object.fromEntries(
-    participantIds.map((id) => [id, hasLoser ? (id === loserId ? 'lost' : 'won') : 'draw']),
-  );
+/** Objectif valide : « le plus possible », ou un nombre entier entre minPlacements et maxQuota. */
+export function isValidGoal(goal: PlacerGoal): boolean {
+  if (goal.kind === 'max') return true;
+  return Number.isInteger(goal.times) && goal.times >= GAME_RULES.minPlacements && goal.times <= GAME_RULES.maxQuota;
 }
-
-export function updateStandings(
-  previous: readonly PlayerStanding[],
-  players: readonly Player[],
-  participantIds: readonly string[],
-  points: Readonly<Record<string, PointsBreakdown>>,
-  outcomes: Readonly<Record<string, RoundOutcome>>,
-  wordsFoundByPlayer: Readonly<Record<string, number>>,
-): PlayerStanding[] {
-  const byId = new Map<string, PlayerStanding>(previous.map((s) => [s.playerId, { ...s }]));
-  for (const player of players) {
-    const current = byId.get(player.id);
-    byId.set(
-      player.id,
-      current
-        ? { ...current, nickname: player.nickname }
-        : {
-            playerId: player.id,
-            nickname: player.nickname,
-            points: 0,
-            roundsSurvived: 0,
-            roundsLost: 0,
-            wordsFound: 0,
-          },
-    );
-  }
-  for (const id of participantIds) {
-    const standing = byId.get(id);
-    if (!standing) continue;
-    standing.points += points[id]?.total ?? 0;
-    standing.wordsFound += wordsFoundByPlayer[id] ?? 0;
-    if (outcomes[id] === 'lost') standing.roundsLost += 1;
-    else if (outcomes[id] === 'won') standing.roundsSurvived += 1;
-  }
-  return sortStandings([...byId.values()]);
-}
-
-/** Issue d'une manche terminée pour un joueur (null s'il n'y participait pas). */
-export function roundOutcomeFor(result: RoundResult, playerId: string): RoundOutcome | null {
-  if (!result.participantIds.includes(playerId)) return null;
-  if (result.variant === 'mot_a_placer') {
-    const mission = result.hands.find((hand) => hand.playerId === playerId)?.mission;
-    if (!mission) return 'draw';
-    return mission.caughtBy !== null ? 'lost' : mission.success ? 'won' : 'draw';
-  }
-  if (!roundHasLoser(result.endReason) || result.loserId === null) return 'draw';
-  return result.loserId === playerId ? 'lost' : 'won';
-}
-
-// ─── Mode « Mot à placer » ──────────────────────────────────────────────────────
 
 export function placerGoalLabel(goal: PlacerGoal): string {
   return goal.kind === 'max' ? 'le plus de fois possible' : `${goal.times} fois`;
 }
 
-/** Mission réussie : pas grillé, et objectif atteint (au moins un placement pour « le plus possible »). */
-export function isPlacerMissionSuccess(goal: PlacerGoal, mission: PlacerMission): boolean {
-  if (mission.caughtBy !== null) return false;
-  return goal.kind === 'max' ? mission.count > 0 : mission.count >= goal.times;
+/** Placements exigés pour réussir la mission (3 au minimum, y compris pour « le plus possible »). */
+export function requiredPlacements(goal: PlacerGoal): number {
+  return goal.kind === 'max' ? GAME_RULES.minPlacements : goal.times;
+}
+
+/** Mission réussie : pas grillé, et au moins le nombre de placements exigé. */
+export function isMissionSuccess(goal: PlacerGoal, mission: PlacerMission): boolean {
+  return mission.caughtBy === null && mission.count >= requiredPlacements(goal);
 }
 
 /**
- * Points d'une manche « Mot à placer » :
- * - mission (colonne « survie ») : objectif N fois réussi = +3 ; « le plus possible » = +1 par placement ;
- *   grillé = 0 ;
- * - détective (colonne « observation ») : +2 par joueur grillé.
+ * Points d'une manche :
+ * - mission : si elle est réussie, 1 point par placement compté (plafonné à l'objectif en mode
+ *   « N fois », sans plafond en mode « le plus possible ») ; 0 si grillé ou objectif non atteint ;
+ * - détective : +2 par joueur grillé.
  */
-export function computePlacerPoints(
+export function computeRoundPoints(
   participantIds: readonly string[],
   goal: PlacerGoal,
   missions: Readonly<Record<string, PlacerMission>>,
@@ -343,19 +201,16 @@ export function computePlacerPoints(
   const points: Record<string, PointsBreakdown> = {};
   for (const id of participantIds) {
     const mission = missions[id] ?? { count: 0, caughtBy: null };
-    let survival = 0;
-    if (mission.caughtBy === null) {
-      if (goal.kind === 'max') survival = mission.count * GAME_RULES.pointsPlacerPerPlacement;
-      else if (mission.count >= goal.times) survival = GAME_RULES.pointsPlacerMission;
-    }
-    const observation = (catchesByPlayer[id] ?? 0) * GAME_RULES.pointsPlacerCatch;
-    points[id] = { survival, observation, total: survival + observation };
+    const counted = goal.kind === 'max' ? mission.count : Math.min(mission.count, goal.times);
+    const missionPoints = isMissionSuccess(goal, mission) ? counted * GAME_RULES.pointsPerPlacement : 0;
+    const detective = (catchesByPlayer[id] ?? 0) * GAME_RULES.pointsCatch;
+    points[id] = { mission: missionPoints, detective, total: missionPoints + detective };
   }
   return points;
 }
 
-/** Grillé = manche perdue ; mission réussie = gagnée ; sinon égalité. */
-export function placerOutcomes(
+/** Grillé = perdu ; mission réussie = gagné ; sinon mission ratée (égalité). */
+export function roundOutcomes(
   participantIds: readonly string[],
   goal: PlacerGoal,
   missions: Readonly<Record<string, PlacerMission>>,
@@ -364,33 +219,74 @@ export function placerOutcomes(
     participantIds.map((id) => {
       const mission = missions[id] ?? { count: 0, caughtBy: null };
       const outcome: RoundOutcome =
-        mission.caughtBy !== null ? 'lost' : isPlacerMissionSuccess(goal, mission) ? 'won' : 'draw';
+        mission.caughtBy !== null ? 'lost' : isMissionSuccess(goal, mission) ? 'won' : 'draw';
       return [id, outcome];
     }),
   );
 }
 
+/** Issue d'une manche terminée pour un joueur (null s'il n'y participait pas). */
+export function roundOutcomeFor(result: RoundResult, playerId: string): RoundOutcome | null {
+  if (!result.participantIds.includes(playerId)) return null;
+  const hand = result.hands.find((candidate) => candidate.playerId === playerId);
+  if (!hand) return 'draw';
+  return hand.caughtBy !== null ? 'lost' : hand.success ? 'won' : 'draw';
+}
+
+export function updateStandings(
+  previous: readonly PlayerStanding[],
+  players: readonly Player[],
+  participantIds: readonly string[],
+  points: Readonly<Record<string, PointsBreakdown>>,
+  outcomes: Readonly<Record<string, RoundOutcome>>,
+  catchesByPlayer: Readonly<Record<string, number>>,
+): PlayerStanding[] {
+  const byId = new Map<string, PlayerStanding>(previous.map((s) => [s.playerId, { ...s }]));
+  for (const player of players) {
+    const current = byId.get(player.id);
+    byId.set(
+      player.id,
+      current
+        ? { ...current, nickname: player.nickname }
+        : { playerId: player.id, nickname: player.nickname, points: 0, missionsWon: 0, timesCaught: 0, catches: 0 },
+    );
+  }
+  for (const id of participantIds) {
+    const standing = byId.get(id);
+    if (!standing) continue;
+    standing.points += points[id]?.total ?? 0;
+    standing.catches += catchesByPlayer[id] ?? 0;
+    if (outcomes[id] === 'lost') standing.timesCaught += 1;
+    else if (outcomes[id] === 'won') standing.missionsWon += 1;
+  }
+  return sortStandings([...byId.values()]);
+}
+
 /**
- * Attribue à chaque joueur un mot à placer différent, en excluant les mots déjà présents dans le
- * vivier du sujet (ils se placeraient trop facilement).
+ * Tire pour chaque joueur un mot différent dans le vocabulaire du sujet : le sujet de discussion
+ * donne le contexte pour le placer, et c'est sa répétition qui peut le trahir.
  */
 export function dealPlacerWords(
   playerIds: readonly string[],
+  pool: readonly string[],
   random: RandomSource,
-  excluded: readonly string[] = [],
-  words: readonly string[] = PLACER_WORDS,
 ): Record<string, string> {
-  const blocked = new Set(excluded.map((word) => canonicalWord(word)));
-  const candidates = shuffle(
-    words.filter((word) => !blocked.has(canonicalWord(word))),
-    random,
-  );
-  if (candidates.length < playerIds.length) {
-    throw new Error('Pas assez de mots à placer pour tous les joueurs.');
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const word of pool) {
+    const key = canonicalWord(word);
+    if (key.length > 0 && !seen.has(key)) {
+      seen.add(key);
+      unique.push(word);
+    }
   }
+  if (unique.length < playerIds.length) {
+    throw new Error(`Vocabulaire insuffisant : ${unique.length} mots pour ${playerIds.length} joueurs.`);
+  }
+  const deck = shuffle(unique, random);
   const dealt: Record<string, string> = {};
   playerIds.forEach((id, index) => {
-    const word = candidates[index];
+    const word = deck[index];
     if (word !== undefined) dealt[id] = word;
   });
   return dealt;
@@ -400,8 +296,8 @@ export function sortStandings(standings: PlayerStanding[]): PlayerStanding[] {
   return standings.sort(
     (a, b) =>
       b.points - a.points ||
-      b.wordsFound - a.wordsFound ||
-      a.roundsLost - b.roundsLost ||
+      b.catches - a.catches ||
+      a.timesCaught - b.timesCaught ||
       a.nickname.localeCompare(b.nickname),
   );
 }

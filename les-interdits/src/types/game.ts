@@ -1,5 +1,5 @@
 /**
- * Modèle de domaine du jeu "Les Interdits".
+ * Modèle de domaine du jeu « Mine de rien ».
  * Ces types sont partagés par les données, la logique de jeu, le moteur temps réel et l'UI.
  */
 
@@ -11,18 +11,12 @@ export type TopicOrigin = TopicPackId | 'custom';
 export type GameMode = 'duel_1v1' | 'group_rotation';
 
 /**
- * Variante de jeu :
- * - `mot_a_placer` : chacun glisse son mot secret dans la conversation sans se faire griller ;
- * - `interdits` : chacun évite ses mots interdits, de plus en plus nombreux.
+ * Objectif de la manche : placer son mot un nombre de fois fixé par l'hôte (3 minimum), ou le plus
+ * de fois possible (3 minimum pour marquer).
  */
-export type GameVariant = 'mot_a_placer' | 'interdits';
+export type PlacerGoal = { kind: 'quota'; times: number } | { kind: 'max' };
 
-/** Objectif du mode « Mot à placer » : un nombre de placements imposé, ou le plus possible. */
-export type PlacerGoal = { kind: 'quota'; times: 2 | 3 | 5 } | { kind: 'max' };
-
-export type PlacerDurationSec = 120 | 180 | 300;
-
-export type EscalationIntervalSec = 20 | 25 | 35;
+export type RoundDurationSec = 120 | 180 | 300;
 
 export type TopicDifficulty = 'facile' | 'moyen' | 'difficile' | 'extreme';
 
@@ -32,7 +26,10 @@ export interface Topic {
   title: string;
   description: string;
   difficulty: TopicDifficulty;
-  /** Vivier de mots interdits (>= 8, 12 pour les sujets du catalogue). Jamais diffusé aux invités. */
+  /**
+   * Vocabulaire du sujet (>= 8 mots, 12 pour le catalogue) : chaque joueur y reçoit son mot à placer.
+   * Jamais diffusé aux invités.
+   */
   wordPool: readonly string[];
 }
 
@@ -59,56 +56,31 @@ export type PublicTopicChoice =
   | { kind: 'fixed' | 'custom'; title: string; difficulty: TopicDifficulty };
 
 export interface RoomSettings {
-  variant: GameVariant;
   mode: GameMode;
-  escalationIntervalSec: EscalationIntervalSec;
-  placerGoal: PlacerGoal;
-  placerDurationSec: PlacerDurationSec;
+  goal: PlacerGoal;
+  durationSec: RoundDurationSec;
   topicChoice: TopicChoice;
 }
 
 export interface PublicRoomSettings {
-  variant: GameVariant;
   mode: GameMode;
-  escalationIntervalSec: EscalationIntervalSec;
-  placerGoal: PlacerGoal;
-  placerDurationSec: PlacerDurationSec;
+  goal: PlacerGoal;
+  durationSec: RoundDurationSec;
   topicChoice: PublicTopicChoice;
 }
 
-export interface ForbiddenWord {
-  word: string;
-  /** Position dans l'escalade : 0 = mot initial, 1..4 = mots ajoutés à chaque intervalle. */
-  index: number;
-  /** Horodatage (horloge de l'hôte) d'apparition du mot. */
-  revealedAt: number;
-  /** Identifiants des joueurs ayant percé ce mot à jour. */
-  foundBy: string[];
-}
-
-/** Mission privée du mode « Mot à placer » : compteur secret et statut « grillé ». */
+/** Mission privée d'un joueur : compteur secret de placements et statut « grillé ». */
 export interface PlacerMission {
   count: number;
+  /** Joueur qui a deviné le mot, ou null. */
   caughtBy: string | null;
 }
 
-/**
- * Liste privée d'un joueur : mots interdits déjà révélés (mode Interdits) ou mot à placer
- * (un seul mot, avec sa mission, en mode « Mot à placer »).
- */
-export interface PrivateHand {
+/** Ce que seul le joueur concerné reçoit : son mot à placer et sa mission. */
+export interface PrivateHand extends PlacerMission {
   roundId: string;
   playerId: string;
-  words: ForbiddenWord[];
-  mission: PlacerMission | null;
-}
-
-export interface PendingAccusation {
-  id: string;
-  accuserId: string;
-  targetId: string;
-  createdAt: number;
-  expiresAt: number;
+  word: string;
 }
 
 export type RoomPhase = 'lobby' | 'playing' | 'round_over';
@@ -121,52 +93,39 @@ export interface RoundState {
   /** Joueur qui lance la conversation (tourne à chaque manche). */
   starterId: string;
   startedAt: number;
-  intervalSec: EscalationIntervalSec;
-  maxWords: number;
-  revealedCount: number;
-  /** Prochaine escalade (horloge de l'hôte), null quand le maximum de mots est atteint. */
-  nextWordAt: number | null;
-  /** Fin de la mort subite : la manche se termine sur une égalité à cet instant. */
+  /** Fin du chrono (horloge de l'hôte). */
   endsAt: number;
+  goal: PlacerGoal;
   guessErrorsLeft: Record<string, number>;
-  /** Nombre de mots de chaque joueur percés par les autres. */
-  foundCounts: Record<string, number>;
-  pendingAccusation: PendingAccusation | null;
-  variant: GameVariant;
-  /** Mode « Mot à placer » : objectif et joueurs déjà grillés (joueur → qui l'a grillé). */
-  placer: { goal: PlacerGoal; caughtBy: Record<string, string> } | null;
+  /** Joueurs déjà grillés : joueur → qui l'a grillé. Les mots et compteurs restent privés. */
+  caughtBy: Record<string, string>;
 }
 
-export type RoundEndReason =
-  | 'self_report'
-  | 'accusation_confirmed'
-  | 'sudden_death'
-  | 'time_up'
-  | 'all_caught'
-  | 'host_ended'
-  | 'abandoned';
+export type RoundEndReason = 'time_up' | 'all_caught' | 'host_ended' | 'abandoned';
 
 export interface PointsBreakdown {
-  survival: number;
-  observation: number;
+  /** Points de mission (objectif atteint sans se faire griller). */
+  mission: number;
+  /** Points de détective (joueurs grillés). */
+  detective: number;
   total: number;
 }
 
-export interface RevealedHand {
+/** Bilan public d'un joueur en fin de manche : son mot est révélé à tous. */
+export interface RevealedHand extends PlacerMission {
   playerId: string;
   nickname: string;
-  words: { word: string; foundBy: string[] }[];
-  /** Mode « Mot à placer » : bilan de la mission. */
-  mission: (PlacerMission & { success: boolean }) | null;
+  word: string;
+  success: boolean;
 }
 
 export interface PlayerStanding {
   playerId: string;
   nickname: string;
   points: number;
-  roundsSurvived: number;
-  roundsLost: number;
-  wordsFound: number;
+  missionsWon: number;
+  timesCaught: number;
+  catches: number;
 }
 
 export interface RoundResult {
@@ -177,12 +136,7 @@ export interface RoundResult {
   endedAt: number;
   durationMs: number;
   endReason: RoundEndReason;
-  variant: GameVariant;
-  placerGoal: PlacerGoal | null;
-  loserId: string | null;
-  triggerWord: string | null;
-  reportedById: string | null;
-  revealedCount: number;
+  goal: PlacerGoal;
   participantIds: string[];
   hands: RevealedHand[];
   points: Record<string, PointsBreakdown>;
@@ -213,7 +167,7 @@ export interface RoomNotice {
   createdAt: number;
 }
 
-export type GuessOutcome = 'correct' | 'wrong' | 'already_found';
+export type GuessOutcome = 'correct' | 'wrong' | 'already_caught';
 
 export interface GuessFeedback {
   roundId: string;
@@ -229,6 +183,11 @@ export interface PlayerProfile {
   createdAt: number;
 }
 
+/**
+ * Statistiques locales. Les noms de champs datent de la première version du jeu et sont conservés
+ * pour relire les données déjà enregistrées : roundsSurvived = missions réussies, roundsLost = fois
+ * grillé, wordsFound = joueurs grillés.
+ */
 export interface PlayerStats {
   roundsPlayed: number;
   roundsSurvived: number;

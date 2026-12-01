@@ -1,13 +1,11 @@
 # Mine de rien
 
-Jeu mobile multijoueur de bluff conversationnel (duel 1v1, ou groupe de 3 à 6). Chaque joueur reçoit sur son
-téléphone un mot secret sans rapport avec le sujet de la manche (« girafe », « trampoline »…) et doit le glisser
-dans la conversation, l'air de rien : un nombre de fois fixé par l'hôte (2, 3 ou 5) ou le plus de fois possible,
-avant la fin du chrono (2, 3 ou 5 min). Les autres écoutent : celui qui devine un mot grille son propriétaire
-(+2 points) et fait échouer sa mission.
-
-La variante « Interdits » reste disponible dans le salon : on y évite des mots secrets qui s'ajoutent toutes les
-20, 25 ou 35 s (jusqu'à 5), puis 45 s de mort subite.
+Jeu mobile multijoueur de bluff conversationnel (duel 1v1, ou groupe de 3 à 6). Chaque manche donne un sujet de
+discussion (« Les pires vacances »…) et chaque joueur reçoit sur son téléphone un mot secret tiré de ce sujet
+(« valise », « moustique »…), différent pour chacun. Il doit le glisser dans la conversation, l'air de rien, au moins
+3 fois : l'hôte peut exiger davantage (jusqu'à 10) ou « le plus possible », avant la fin du chrono (2, 3 ou 5 min).
+Les autres écoutent : celui qui devine un mot grille son propriétaire (+2 points) et fait échouer sa mission.
+Mission réussie : 1 point par placement compté.
 
 Stack : Expo SDK 58 · React Native 0.88 · TypeScript strict · React Navigation 7 · Supabase Realtime (Broadcast +
 Presence) ou relais WebSocket · AsyncStorage · expo-haptics.
@@ -37,7 +35,7 @@ Vérifications :
 
 ```bash
 npm run typecheck   # tsc strict sur l'app + les tests
-npm test            # 24 tests : données, règles, liens d'invitation, protocole, moteur (2 variantes) et relais
+npm test            # 20 tests : données, règles, liens d'invitation, protocole, moteur multijoueur et relais
 ```
 
 ## Version en ligne (Render)
@@ -90,14 +88,13 @@ même chose avec la caméra intégrée. Pour la version web hébergée, `EXPO_PU
 
 | Dossier | Rôle |
 | --- | --- |
-| `src/services/roomEngine.ts` | Moteur de salon, autorité hôte : mots secrets, missions et compteurs privés (Mot à placer), escalade (Interdits), arbitrage, scores, joueurs simulés. TypeScript pur, testé. |
+| `src/services/roomEngine.ts` | Moteur de salon, autorité hôte : mots secrets tirés du sujet, compteurs privés, chrono, arbitrage des devinettes, scores, joueurs simulés. TypeScript pur, testé. |
 | `src/services/realtime.ts` | Transport Supabase Realtime ou moteur local de repli (choix automatique). |
 | `src/services/supabase.ts` | Client Supabase, `isSupabaseConfigured()`, persistance des salons/manches. |
 | `src/services/storeService.ts` | Achats Sandbox persistés (packs, Pass Hôte VIP). |
 | `src/hooks/useLesInterditsRoom.ts` | Façade React du moteur (contexte partagé par tous les écrans). |
 | `src/hooks/useAppStore.ts` | Pseudo, droits d'achat, statistiques, classement de session, sujets perso. |
-| `src/data/topics.ts` | 4 packs × 8 sujets × 12 mots + `generateCustomTopic`. |
-| `src/data/placerWords.ts` | Vivier des mots à placer (mots incongrus, hors sujet). |
+| `src/data/topics.ts` | 4 packs × 8 sujets × 12 mots à placer + `generateCustomTopic`. |
 | `server/` | Serveur Node : version web + relais temps réel `/ws` (Render). |
 
 ## Limites connues

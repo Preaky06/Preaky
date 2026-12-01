@@ -9,7 +9,7 @@ interface PlayerListProps {
   selfId: string | null;
   /** Quand fourni (hôte hors manche), un bouton permet de retirer un joueur. */
   onRemove?: (playerId: string) => void;
-  /** Informations additionnelles par joueur (ex. mots actifs, mots percés). */
+  /** Informations additionnelles par joueur (ex. grillé ou non, erreurs restantes). */
   details?: Record<string, string>;
 }
 

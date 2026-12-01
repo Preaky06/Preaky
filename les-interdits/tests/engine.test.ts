@@ -3,29 +3,28 @@
  * Lancement : npm test
  *
  * La partie multijoueur fait dialoguer de vrais RoomEngine (hôte + invités) via un bus mémoire qui
- * sérialise chaque message en JSON, avec une horloge contrôlée pour simuler l'escalade.
+ * sérialise chaque message en JSON, avec une horloge contrôlée pour simuler le chrono.
  */
 import assert from 'node:assert/strict';
-import { generateCustomTopic, getTopicsByPack, TOPIC_PACKS, TOPICS } from '../src/data/topics';
-import { PLACER_WORDS } from '../src/data/placerWords';
+import { generateCustomTopic, getTopicById, getTopicsByPack, TOPIC_PACKS, TOPICS } from '../src/data/topics';
 import {
-  computePlacerPoints,
-  computeRevealedCount,
   computeRoundPoints,
   createSeededRandom,
-  dealForbiddenWords,
   dealPlacerWords,
   generateRoomCode,
+  isValidGoal,
   normalizeRoomCode,
   normalizeText,
   parseJoinLink,
-  placerOutcomes,
+  requiredPlacements,
+  roundOutcomes,
   validateNickname,
   wordsMatch,
 } from '../src/logic/gameRules';
 import type { RoomTransportFactory } from '../src/services/realtime';
 import { RoomEngine } from '../src/services/roomEngine';
 import type { RoomPersistence } from '../src/services/supabase';
+import type { RoundDurationSec } from '../src/types/game';
 import { parseEnvelope, type PresenceMember, type WireEnvelope } from '../src/types/protocol';
 
 let passed = 0;
@@ -66,7 +65,7 @@ test('4 packs, 32 sujets, 8 par pack, identifiants uniques, prix conformes', () 
   );
 });
 
-test('chaque vivier contient au moins 12 mots uniques après normalisation', () => {
+test('chaque vocabulaire de sujet contient au moins 12 mots uniques après normalisation', () => {
   for (const topic of TOPICS) {
     const keys = topic.wordPool.map((word) => normalizeText(word));
     assert.equal(new Set(keys).size, topic.wordPool.length, `doublon dans ${topic.id}`);
@@ -113,46 +112,57 @@ test('correspondance tolérante des mots (casse, accents, tirets, articles, plur
   assert.ok(!wordsMatch('avions de chasse', 'avion'));
 });
 
-test('distribution en duel : 10 mots distincts sur tous les sujets (200 tirages chacun)', () => {
-  for (const topic of TOPICS) {
-    for (let seed = 0; seed < 200; seed += 1) {
-      const hands = dealForbiddenWords(topic.wordPool, ['a', 'b'], 5, createSeededRandom(seed));
-      const a = defined(hands.a, 'main a');
-      const b = defined(hands.b, 'main b');
-      assert.equal(a.length, 5);
-      assert.equal(new Set([...a, ...b]).size, 10, `${topic.id} seed ${seed}`);
-    }
-  }
-});
-
-test('distribution en groupe de 6 : jamais de doublon dans une même main', () => {
+test('mots à placer : tirés du sujet, un mot différent par joueur (6 joueurs, tous les sujets)', () => {
   const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
   for (const topic of TOPICS) {
     for (let seed = 0; seed < 100; seed += 1) {
-      const hands = dealForbiddenWords(topic.wordPool, ids, 5, createSeededRandom(seed));
-      for (const id of ids) assert.equal(new Set(defined(hands[id], id)).size, 5);
+      const dealt = dealPlacerWords(ids, topic.wordPool, createSeededRandom(seed));
+      const words = ids.map((id) => defined(dealt[id], id));
+      assert.equal(new Set(words).size, 6, `${topic.id} seed ${seed}`);
+      assert.ok(words.every((word) => topic.wordPool.includes(word)), 'mots issus du vocabulaire du sujet');
     }
   }
+  assert.throws(() => dealPlacerWords(['a', 'b'], ['seul'], createSeededRandom(1)));
+  assert.throws(() => dealPlacerWords(['a', 'b'], ['avion', 'Avions'], createSeededRandom(1)), 'doublons fusionnés');
 });
 
-test('escalade : 1 mot, puis +1 par intervalle, plafonné à 5', () => {
-  const start = 1_000_000;
-  const interval = 25_000;
-  assert.equal(computeRevealedCount(start, start, interval, 5), 1);
-  assert.equal(computeRevealedCount(start, start + 24_999, interval, 5), 1);
-  assert.equal(computeRevealedCount(start, start + 25_000, interval, 5), 2);
-  assert.equal(computeRevealedCount(start, start + 100_000, interval, 5), 5);
-  assert.equal(computeRevealedCount(start, start + 999_999, interval, 5), 5);
+test('objectif : 3 fois minimum, réglable jusqu’à 10, ou le plus possible (3 minimum)', () => {
+  assert.equal(isValidGoal({ kind: 'quota', times: 2 }), false);
+  assert.equal(isValidGoal({ kind: 'quota', times: 3 }), true);
+  assert.equal(isValidGoal({ kind: 'quota', times: 10 }), true);
+  assert.equal(isValidGoal({ kind: 'quota', times: 11 }), false);
+  assert.equal(isValidGoal({ kind: 'quota', times: 3.5 }), false);
+  assert.equal(isValidGoal({ kind: 'max' }), true);
+  assert.equal(requiredPlacements({ kind: 'max' }), 3);
+  assert.equal(requiredPlacements({ kind: 'quota', times: 6 }), 6);
 });
 
-test('barème des points', () => {
-  const loss = computeRoundPoints(['a', 'b', 'c'], 'self_report', 'b', { a: 2 });
-  assert.deepEqual(loss.a, { survival: 2, observation: 2, total: 4 });
-  assert.deepEqual(loss.b, { survival: 0, observation: 0, total: 0 });
-  assert.equal(computeRoundPoints(['a', 'b'], 'sudden_death', null, {}).a?.total, 1);
-  const stopped = computeRoundPoints(['a', 'b'], 'host_ended', null, { b: 1 });
-  assert.equal(stopped.a?.total, 0);
-  assert.equal(stopped.b?.total, 1);
+test('points et issues : objectif atteint, plafonné, raté, grillé, minimum du « plus possible »', () => {
+  const quota3 = { kind: 'quota', times: 3 } as const;
+  const missions = {
+    a: { count: 5, caughtBy: null },
+    b: { count: 6, caughtBy: 'a' },
+    c: { count: 2, caughtBy: null },
+  };
+  const points = computeRoundPoints(['a', 'b', 'c'], quota3, missions, { a: 1 });
+  assert.deepEqual(points.a, { mission: 3, detective: 2, total: 5 }, 'plafonné à l’objectif + un joueur grillé');
+  assert.deepEqual(points.b, { mission: 0, detective: 0, total: 0 }, 'grillé : rien');
+  assert.deepEqual(points.c, { mission: 0, detective: 0, total: 0 }, 'objectif non atteint');
+  assert.deepEqual(roundOutcomes(['a', 'b', 'c'], quota3, missions), { a: 'won', b: 'lost', c: 'draw' });
+  assert.equal(
+    computeRoundPoints(['a'], { kind: 'quota', times: 6 }, { a: { count: 6, caughtBy: null } }, {}).a?.total,
+    6,
+    'objectif plus exigeant = plus de points',
+  );
+  const max = computeRoundPoints(
+    ['a', 'b', 'c'],
+    { kind: 'max' },
+    { a: { count: 7, caughtBy: null }, b: { count: 2, caughtBy: null }, c: { count: 9, caughtBy: 'a' } },
+    {},
+  );
+  assert.equal(max.a?.total, 7, '1 point par placement');
+  assert.equal(max.b?.total, 0, 'moins de 3 placements : mission ratée');
+  assert.equal(max.c?.total, 0, 'grillé : tout est perdu');
 });
 
 test('validation du pseudo', () => {
@@ -161,42 +171,10 @@ test('validation du pseudo', () => {
   assert.notEqual(validateNickname('!!!'), null);
 });
 
-console.log('Mode « Mot à placer »');
-
-test('mots à placer : liste propre, un mot différent par joueur, jamais un mot du sujet', () => {
-  assert.equal(new Set(PLACER_WORDS.map((word) => normalizeText(word))).size, PLACER_WORDS.length);
-  assert.ok(PLACER_WORDS.length >= 90);
-  const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
-  for (let seed = 0; seed < 300; seed += 1) {
-    const dealt = dealPlacerWords(ids, createSeededRandom(seed), ['girafe', 'Pingouins']);
-    const words = ids.map((id) => defined(dealt[id], id));
-    assert.equal(new Set(words).size, 6);
-    assert.ok(!words.includes('girafe') && !words.includes('pingouin'), 'mots du sujet exclus');
-  }
-  assert.throws(() => dealPlacerWords(['a', 'b'], createSeededRandom(1), [], ['seul']));
-});
-
-test('points et issues : objectif N fois, le plus possible, joueur grillé', () => {
-  const quota = { kind: 'quota', times: 3 } as const;
-  const missions = {
-    a: { count: 3, caughtBy: null },
-    b: { count: 5, caughtBy: 'a' },
-    c: { count: 2, caughtBy: null },
-  };
-  const points = computePlacerPoints(['a', 'b', 'c'], quota, missions, { a: 1 });
-  assert.deepEqual(points.a, { survival: 3, observation: 2, total: 5 }, 'mission réussie + un joueur grillé');
-  assert.deepEqual(points.b, { survival: 0, observation: 0, total: 0 }, 'grillé : rien, même au-delà du quota');
-  assert.deepEqual(points.c, { survival: 0, observation: 0, total: 0 }, 'quota non atteint');
-  assert.deepEqual(placerOutcomes(['a', 'b', 'c'], quota, missions), { a: 'won', b: 'lost', c: 'draw' });
-  const max = computePlacerPoints(['a', 'b'], { kind: 'max' }, { a: { count: 4, caughtBy: null }, b: { count: 6, caughtBy: 'a' } }, {});
-  assert.equal(max.a?.total, 4, '+1 par placement');
-  assert.equal(max.b?.total, 0, 'grillé : tout est perdu');
-});
-
 // ─── Générateur VIP ──────────────────────────────────────────────────────────────
 console.log('Générateur de sujets personnalisés');
 
-test('vivier >= 10 mots, déterministe, compatible avec un duel sans recouvrement', () => {
+test('vivier >= 10 mots, déterministe, assez de mots pour 6 joueurs', () => {
   const themes = ['Road trip en voiture', 'Soirée raclette', 'Mariage de ma cousine', 'Zorglub'];
   for (const theme of themes) {
     const topic = generateCustomTopic(theme);
@@ -204,8 +182,8 @@ test('vivier >= 10 mots, déterministe, compatible avec un duel sans recouvremen
     assert.equal(topic.packId, 'custom');
     assert.ok(topic.wordPool.length >= 10, theme);
     assert.equal(new Set(topic.wordPool.map((word) => normalizeText(word))).size, topic.wordPool.length);
-    const hands = dealForbiddenWords(topic.wordPool, ['x', 'y'], 5, createSeededRandom(3));
-    assert.equal(new Set([...defined(hands.x, 'x'), ...defined(hands.y, 'y')]).size, 10);
+    const dealt = dealPlacerWords(['a', 'b', 'c', 'd', 'e', 'f'], topic.wordPool, createSeededRandom(3));
+    assert.equal(new Set(Object.values(dealt)).size, 6);
   }
   assert.throws(() => generateCustomTopic('  a '));
 });
@@ -215,11 +193,16 @@ console.log('Protocole');
 
 test('les messages invalides ou d’une autre version sont rejetés', () => {
   const base = { room: 'MR-7KQ', from: 'x', sentAt: 1 };
-  assert.equal(parseEnvelope({ ...base, v: 1, msg: { type: 'leave' } }), null, 'ancienne version refusée');
-  assert.equal(parseEnvelope({ ...base, v: 2, msg: { type: 'action', action: { type: 'guess', roundId: 'r' } } }), null);
-  assert.equal(parseEnvelope({ ...base, v: 2, msg: { type: 'action', action: { type: 'place', roundId: 'r', delta: 3 } } }), null);
-  assert.ok(parseEnvelope({ ...base, v: 2, msg: { type: 'action', action: { type: 'place', roundId: 'r', delta: -1 } } }));
-  assert.ok(parseEnvelope({ ...base, v: 2, msg: { type: 'hello', nickname: 'Léa' } }));
+  assert.equal(parseEnvelope({ ...base, v: 2, msg: { type: 'leave' } }), null, 'ancienne version refusée');
+  assert.equal(parseEnvelope({ ...base, v: 3, msg: { type: 'action', action: { type: 'guess', roundId: 'r' } } }), null);
+  assert.equal(parseEnvelope({ ...base, v: 3, msg: { type: 'action', action: { type: 'place', roundId: 'r', delta: 3 } } }), null);
+  assert.equal(
+    parseEnvelope({ ...base, v: 3, msg: { type: 'action', action: { type: 'accuse', roundId: 'r', targetId: 'y', word: null } } }),
+    null,
+    'actions de l’ancienne variante refusées',
+  );
+  assert.ok(parseEnvelope({ ...base, v: 3, msg: { type: 'action', action: { type: 'place', roundId: 'r', delta: -1 } } }));
+  assert.ok(parseEnvelope({ ...base, v: 3, msg: { type: 'hello', nickname: 'Léa' } }));
 });
 
 // ─── Simulation multijoueur ──────────────────────────────────────────────────────
@@ -305,7 +288,7 @@ const allowAll = () => true;
 async function main(): Promise<void> {
   console.log('Moteur multijoueur');
 
-  await asyncTest('duel complet : jonction, mots asymétriques, escalade, devinette, accusations, scores', async () => {
+  await asyncTest('duel complet : sujet verrouillé, objectif réglable, mots du sujet privés, compteurs secrets, devinettes, chrono, scores', async () => {
     const host = newEngine();
     host.setTopicGate(allowAll);
     const guest = newEngine();
@@ -319,121 +302,104 @@ async function main(): Promise<void> {
       host.getSnapshot().room?.players.map((player) => player.nickname),
       ['Léa', 'Max'],
     );
+    assert.deepEqual(guest.getSnapshot().room?.settings.goal, { kind: 'quota', times: 3 }, 'objectif par défaut : 3 fois');
 
     // Seul l'hôte a besoin des packs : un sujet verrouillé est refusé côté hôte.
     host.setTopicGate((topic) => topic.packId === 'essentiels');
     assert.equal(host.updateSettings({ topicChoice: { kind: 'fixed', topicId: 'pop-series' } }).ok, false);
-    assert.ok(
-      host.updateSettings({ variant: 'interdits', topicChoice: { kind: 'fixed', topicId: 'ess-voisins' }, escalationIntervalSec: 20 }).ok,
-    );
+    assert.ok(host.updateSettings({ topicChoice: { kind: 'fixed', topicId: 'ess-voisins' } }).ok);
+    // Objectif : 3 minimum, 10 maximum ; durée parmi 2, 3 ou 5 minutes.
+    assert.equal(host.updateSettings({ goal: { kind: 'quota', times: 2 } }).ok, false);
+    assert.equal(host.updateSettings({ goal: { kind: 'quota', times: 11 } }).ok, false);
+    assert.equal(host.updateSettings({ durationSec: 90 as RoundDurationSec }).ok, false);
+    assert.ok(host.updateSettings({ goal: { kind: 'quota', times: 4 }, durationSec: 120 }).ok);
+    await sleep(30);
+    assert.deepEqual(guest.getSnapshot().room?.settings.goal, { kind: 'quota', times: 4 });
+    assert.ok(persistenceCalls.some((call) => call.startsWith('update:') && call.includes('"times":4')));
 
+    const wireStart = wireLog.length;
     assert.deepEqual(host.startRound(), { ok: true });
     await sleep(30);
     const guestRound = defined(guest.getSnapshot().room?.round, 'manche invité');
     assert.equal(guestRound.topic.title, 'Les voisins');
-    assert.ok(!('wordPool' in guestRound.topic), 'le vivier ne circule jamais');
+    assert.ok(!('wordPool' in guestRound.topic), 'le vocabulaire du sujet ne circule jamais');
+    assert.deepEqual(guestRound.goal, { kind: 'quota', times: 4 });
     const hostHand = defined(host.getSnapshot().myHand, 'main hôte');
     const guestHand = defined(guest.getSnapshot().myHand, 'main invité');
-    assert.equal(hostHand.words.length, 1);
+    const pool = defined(getTopicById('ess-voisins'), 'sujet').wordPool;
+    assert.ok(pool.includes(hostHand.word) && pool.includes(guestHand.word), 'mots tirés du sujet');
+    assert.notEqual(hostHand.word, guestHand.word);
     assert.equal(guestHand.playerId, 'guest');
-    assert.notEqual(hostHand.words[0]?.word, guestHand.words[0]?.word);
+    assert.deepEqual([guestHand.count, guestHand.caughtBy], [0, null]);
+
+    // L'invité place son mot : son compteur bouge, mais rien ne fuit dans l'état public.
+    for (let i = 0; i < 5; i += 1) await guest.submitAction((roundId) => ({ type: 'place', roundId, delta: 1 }));
+    await guest.submitAction((roundId) => ({ type: 'place', roundId, delta: -1 }));
+    await sleep(60);
+    assert.equal(guest.getSnapshot().myHand?.count, 4);
+    const publicTraffic = JSON.stringify(
+      wireLog.slice(wireStart).filter((envelope) => envelope.msg.type === 'room_state' || envelope.msg.type === 'notice'),
+    );
+    assert.ok(!publicTraffic.includes(guestHand.word) && !publicTraffic.includes(hostHand.word), 'mots jamais publics');
+    assert.ok(!publicTraffic.includes('"count"'), 'compteurs jamais publics');
     assert.ok(
-      wireLog.every((envelope) => envelope.msg.type !== 'private_hand' || envelope.msg.hand.words.length <= 1),
-      'aucun mot non révélé ne transite',
+      wireLog.slice(wireStart).every((envelope) => envelope.msg.type !== 'private_hand' || envelope.msg.to === 'guest'),
+      'chaque main ne part que vers son joueur (l’hôte joue en local)',
     );
 
-    clockOffset += 20_000;
-    await sleep(400);
-    assert.equal(guest.getSnapshot().myHand?.words.length, 2);
-    assert.equal(guest.getSnapshot().room?.round?.revealedCount, 2);
-
-    // « J'ai deviné son mot ! »
-    const guestWord = defined(guest.getSnapshot().myHand?.words[1]?.word, 'mot invité');
+    // Devinettes : soi-même refusé, erreur décomptée, puis l'hôte se fait griller.
+    assert.equal((await guest.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'guest', word: 'x' }))).ok, true);
+    await sleep(30);
+    assert.ok(guest.getSnapshot().notices.some((notice) => notice.message.includes('pas le tien')));
     await host.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'guest', word: 'zzzz' }));
     assert.equal(host.getSnapshot().lastGuessFeedback?.outcome, 'wrong');
     assert.equal(host.getSnapshot().lastGuessFeedback?.errorsLeft, 2);
-    await host.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'guest', word: guestWord.toUpperCase() }));
-    assert.equal(host.getSnapshot().lastGuessFeedback?.outcome, 'correct');
-    await sleep(30);
-    assert.deepEqual(guest.getSnapshot().myHand?.words[1]?.foundBy, ['host']);
-    await host.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'guest', word: guestWord }));
-    assert.equal(host.getSnapshot().lastGuessFeedback?.outcome, 'already_found');
-    assert.equal(host.getSnapshot().lastGuessFeedback?.errorsLeft, 2, 'pas de pénalité');
-
-    const hostWord = defined(host.getSnapshot().myHand?.words[0]?.word, 'mot hôte');
-    await guest.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'host', word: hostWord }));
-    await sleep(30);
+    await host.submitAction((roundId) => ({ type: 'place', roundId, delta: 1 }));
+    await guest.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'host', word: hostHand.word.toUpperCase() }));
+    await sleep(60);
     assert.equal(guest.getSnapshot().lastGuessFeedback?.outcome, 'correct');
+    assert.equal(host.getSnapshot().myHand?.caughtBy, 'guest');
+    assert.equal(guest.getSnapshot().room?.round?.caughtBy.host, 'guest');
+    assert.ok(host.getSnapshot().notices.some((notice) => notice.message.includes(hostHand.word)));
+    assert.equal((await host.submitAction((roundId) => ({ type: 'place', roundId, delta: 1 }))).ok, false, 'grillé : plus de placement');
+    await guest.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'host', word: hostHand.word }));
+    await sleep(30);
+    assert.equal(guest.getSnapshot().lastGuessFeedback?.outcome, 'already_caught');
+    assert.equal(guest.getSnapshot().lastGuessFeedback?.errorsLeft, 3, 'pas de pénalité');
 
-    // Accusation contestée : la manche continue et l'accusateur subit un délai.
-    await guest.submitAction((roundId) => ({ type: 'accuse', roundId, targetId: 'host', word: null }));
-    await sleep(30);
-    const firstAccusation = defined(host.getSnapshot().incomingAccusation, 'accusation reçue');
-    await host.submitAction((roundId) => ({
-      type: 'accusation_response',
-      roundId,
-      accusationId: firstAccusation.accusation.id,
-      accept: false,
-      word: null,
-    }));
-    await sleep(30);
-    assert.equal(guest.getSnapshot().room?.phase, 'playing');
-    assert.equal(guest.getSnapshot().room?.round?.pendingAccusation, null);
-    await guest.submitAction((roundId) => ({ type: 'accuse', roundId, targetId: 'host', word: null }));
-    await sleep(30);
-    assert.ok(guest.getSnapshot().notices.some((notice) => notice.message.includes('attends')));
-
-    // Accusation avec le bon mot : l'accusé doit tout de même confirmer.
-    clockOffset += 11_000;
-    await sleep(300);
-    await host.submitAction((roundId) => ({ type: 'accuse', roundId, targetId: 'guest', word: guestWord }));
-    await sleep(30);
-    const prompt = defined(guest.getSnapshot().incomingAccusation, 'accusation invité');
-    assert.equal(prompt.claimedWord, guestWord);
-    assert.equal(guest.getSnapshot().room?.phase, 'playing');
-    await guest.submitAction((roundId) => ({
-      type: 'accusation_response',
-      roundId,
-      accusationId: prompt.accusation.id,
-      accept: true,
-      word: guestWord,
-    }));
-    await sleep(50);
+    // Fin du chrono (2 min) : bilan et scores.
+    clockOffset += 121_000;
+    await sleep(400);
     const result = defined(guest.getSnapshot().room?.lastResult, 'résultat');
     assert.equal(guest.getSnapshot().room?.phase, 'round_over');
-    assert.equal(result.endReason, 'accusation_confirmed');
-    assert.equal(result.loserId, 'guest');
-    assert.equal(result.reportedById, 'host');
-    assert.equal(result.triggerWord, guestWord);
-    assert.deepEqual(result.points.host, { survival: 2, observation: 1, total: 3 });
-    assert.deepEqual(result.points.guest, { survival: 0, observation: 1, total: 1 });
-    assert.equal(result.standings[0]?.playerId, 'host');
-    assert.equal(result.hands.find((hand) => hand.playerId === 'guest')?.words.length, 2);
-    assert.ok(persistenceCalls.includes('round:accusation_confirmed'));
+    assert.equal(result.endReason, 'time_up');
+    assert.deepEqual(result.goal, { kind: 'quota', times: 4 });
+    const guestReveal = defined(result.hands.find((hand) => hand.playerId === 'guest'), 'bilan invité');
+    assert.deepEqual(
+      [guestReveal.word, guestReveal.count, guestReveal.caughtBy, guestReveal.success],
+      [guestHand.word, 4, null, true],
+    );
+    const hostReveal = defined(result.hands.find((hand) => hand.playerId === 'host'), 'bilan hôte');
+    assert.deepEqual([hostReveal.count, hostReveal.caughtBy, hostReveal.success], [1, 'guest', false]);
+    assert.deepEqual(result.points.guest, { mission: 4, detective: 2, total: 6 });
+    assert.deepEqual(result.points.host, { mission: 0, detective: 0, total: 0 });
+    assert.equal(result.standings[0]?.playerId, 'guest');
+    assert.deepEqual(
+      result.standings.map((s) => [s.playerId, s.missionsWon, s.timesCaught, s.catches]),
+      [
+        ['guest', 1, 0, 1],
+        ['host', 0, 1, 0],
+      ],
+    );
+    assert.ok(persistenceCalls.includes('round:time_up'));
 
-    // Manche 2 : le lanceur de conversation tourne ; défaite déclarée.
+    // Manche 2 : le lanceur de conversation tourne ; l'hôte arrête la manche.
     assert.ok(host.startRound().ok);
     await sleep(30);
     assert.equal(guest.getSnapshot().room?.round?.starterId, 'guest');
-    const ownWord = defined(guest.getSnapshot().myHand?.words[0]?.word, 'mot manche 2');
-    await guest.submitAction((roundId) => ({ type: 'report_self', roundId, word: ownWord }));
+    assert.ok(host.endRoundAsHost().ok);
     await sleep(30);
-    const second = defined(host.getSnapshot().room?.lastResult, 'résultat 2');
-    assert.equal(second.endReason, 'self_report');
-    assert.equal(second.triggerWord, ownWord);
-    assert.equal(second.standings.find((standing) => standing.playerId === 'host')?.points, 5);
-
-    // Manche 3 : 5 mots puis mort subite.
-    assert.ok(host.startRound().ok);
-    await sleep(30);
-    clockOffset += 4 * 20_000;
-    await sleep(300);
-    assert.equal(guest.getSnapshot().myHand?.words.length, 5);
-    assert.equal(guest.getSnapshot().room?.round?.nextWordAt, null);
-    clockOffset += 45_000;
-    await sleep(400);
-    assert.equal(guest.getSnapshot().room?.lastResult?.endReason, 'sudden_death');
-    assert.equal(guest.getSnapshot().room?.lastResult?.points.guest?.total, 1);
+    assert.equal(guest.getSnapshot().room?.lastResult?.endReason, 'host_ended');
 
     assert.ok(host.returnToLobby().ok);
     await sleep(30);
@@ -444,7 +410,7 @@ async function main(): Promise<void> {
     assert.ok(persistenceCalls.includes('close'));
   });
 
-  await asyncTest('groupe : rotation, joueur simulé, spectateur tardif, salon plein, expulsion', async () => {
+  await asyncTest('groupe : rotation, joueurs simulés, spectateur tardif, salon plein, expulsion', async () => {
     const host = newEngine();
     host.setTopicGate(allowAll);
     await host.createRoom({ playerId: 'h2', nickname: 'Hôte' });
@@ -459,7 +425,7 @@ async function main(): Promise<void> {
     );
     assert.ok(host.addBot().ok);
     assert.equal(host.startRound().ok, false, 'un duel à 3 est refusé');
-    assert.ok(host.updateSettings({ mode: 'group_rotation', variant: 'interdits' }).ok);
+    assert.ok(host.updateSettings({ mode: 'group_rotation', goal: { kind: 'max' }, durationSec: 120 }).ok);
     assert.ok(host.startRound().ok);
     await sleep(30);
     assert.equal(guest.getSnapshot().room?.round?.participantIds.length, 3);
@@ -470,11 +436,16 @@ async function main(): Promise<void> {
     assert.ok(!late.getSnapshot().room?.round?.participantIds.includes('late'));
     assert.equal(late.getSnapshot().myHand, null);
 
-    for (let i = 0; i < 40 && host.getSnapshot().room?.phase === 'playing'; i += 1) {
-      clockOffset += 5_000;
-      await sleep(1_050);
+    // Le joueur simulé joue pendant quelques secondes, puis le chrono se termine.
+    for (let i = 0; i < 6; i += 1) {
+      clockOffset += 1_100;
+      await sleep(300);
     }
-    assert.equal(host.getSnapshot().room?.phase, 'round_over');
+    clockOffset += 121_000;
+    await sleep(400);
+    const result = defined(host.getSnapshot().room?.lastResult, 'résultat de groupe');
+    assert.ok(result.endReason === 'time_up' || result.endReason === 'all_caught');
+    assert.equal(result.hands.length, 3);
 
     host.returnToLobby();
     assert.ok(host.addBot().ok);
@@ -492,113 +463,35 @@ async function main(): Promise<void> {
     await host.leaveRoom();
   });
 
-  await asyncTest('mot à placer (objectif 2 fois) : compteurs secrets, mauvaise devinette, joueur grillé, fin du chrono', async () => {
-    const host = newEngine();
-    host.setTopicGate(allowAll);
-    const guest = newEngine();
-    await host.createRoom({ playerId: 'hp', nickname: 'Léa' });
-    await guest.joinRoom(defined(host.getSnapshot().code, 'code'), { playerId: 'gp', nickname: 'Max' });
-    await sleep(30);
-    assert.equal(host.getSnapshot().hostSettings?.variant, 'mot_a_placer', 'mode par défaut');
-    assert.ok(host.updateSettings({ placerGoal: { kind: 'quota', times: 2 }, placerDurationSec: 120 }).ok);
-    const wireStart = wireLog.length;
-    assert.ok(host.startRound().ok);
-    await sleep(40);
-    const hostHand = defined(host.getSnapshot().myHand, 'main hôte');
-    const guestHand = defined(guest.getSnapshot().myHand, 'main invité');
-    const hostWord = defined(hostHand.words[0]?.word, 'mot hôte');
-    const guestWord = defined(guestHand.words[0]?.word, 'mot invité');
-    assert.equal(hostHand.words.length, 1);
-    assert.notEqual(hostWord, guestWord);
-    assert.ok(PLACER_WORDS.includes(guestWord));
-    assert.deepEqual(guestHand.mission, { count: 0, caughtBy: null });
-    const round = defined(guest.getSnapshot().room?.round, 'manche');
-    assert.equal(round.variant, 'mot_a_placer');
-    assert.deepEqual(round.placer?.goal, { kind: 'quota', times: 2 });
-    assert.equal(round.nextWordAt, null, 'pas d’escalade');
-
-    // L'invité place son mot : son compteur bouge, mais rien ne fuit dans l'état public.
-    await guest.submitAction((roundId) => ({ type: 'place', roundId, delta: 1 }));
-    await guest.submitAction((roundId) => ({ type: 'place', roundId, delta: 1 }));
-    await guest.submitAction((roundId) => ({ type: 'place', roundId, delta: 1 }));
-    await guest.submitAction((roundId) => ({ type: 'place', roundId, delta: -1 }));
-    await sleep(60);
-    assert.equal(guest.getSnapshot().myHand?.mission?.count, 2);
-    const publicTraffic = JSON.stringify(
-      wireLog.slice(wireStart).filter((envelope) => envelope.msg.type === 'room_state' || envelope.msg.type === 'notice'),
-    );
-    assert.ok(!publicTraffic.includes(guestWord) && !publicTraffic.includes(hostWord), 'les mots ne circulent pas publiquement');
-    assert.ok(!publicTraffic.includes('"count"'), 'les compteurs ne circulent pas publiquement');
-    const guestHandsToHost = wireLog
-      .slice(wireStart)
-      .filter((envelope) => envelope.msg.type === 'private_hand' && envelope.msg.to === 'hp');
-    assert.equal(guestHandsToHost.length, 0, 'l’hôte joue en local : aucune main envoyée sur le réseau pour lui');
-
-    // Actions du mode Interdits refusées.
-    assert.equal((await host.submitAction((roundId) => ({ type: 'report_self', roundId, word: null }))).ok, false);
-
-    // Mauvaise devinette puis devinette juste : l'invité est grillé, son mot est révélé.
-    await host.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'gp', word: 'zzz' }));
-    assert.equal(host.getSnapshot().lastGuessFeedback?.outcome, 'wrong');
-    assert.equal(host.getSnapshot().lastGuessFeedback?.errorsLeft, 2);
-    await host.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'gp', word: guestWord.toUpperCase() }));
-    assert.equal(host.getSnapshot().lastGuessFeedback?.outcome, 'correct');
-    await sleep(60);
-    assert.equal(guest.getSnapshot().myHand?.mission?.caughtBy, 'hp');
-    assert.equal(guest.getSnapshot().room?.round?.placer?.caughtBy.gp, 'hp');
-    assert.ok(guest.getSnapshot().notices.some((notice) => notice.message.includes(guestWord)));
-    await guest.submitAction((roundId) => ({ type: 'place', roundId, delta: 1 }));
-    await sleep(40);
-    assert.equal(guest.getSnapshot().myHand?.mission?.count, 2, 'un joueur grillé ne place plus');
-    await host.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'gp', word: guestWord }));
-    assert.equal(host.getSnapshot().lastGuessFeedback?.outcome, 'already_found');
-
-    // L'hôte place une seule fois (objectif 2 non atteint), puis le chrono se termine.
-    await host.submitAction((roundId) => ({ type: 'place', roundId, delta: 1 }));
-    clockOffset += 121_000;
-    await sleep(400);
-    const result = defined(guest.getSnapshot().room?.lastResult, 'résultat');
-    assert.equal(result.endReason, 'time_up');
-    assert.equal(result.variant, 'mot_a_placer');
-    assert.deepEqual(result.placerGoal, { kind: 'quota', times: 2 });
-    const guestReveal = defined(result.hands.find((hand) => hand.playerId === 'gp'), 'bilan invité');
-    assert.equal(guestReveal.words[0]?.word, guestWord);
-    assert.deepEqual(guestReveal.mission, { count: 2, caughtBy: 'hp', success: false });
-    assert.deepEqual(result.points.hp, { survival: 0, observation: 2, total: 2 });
-    assert.deepEqual(result.points.gp, { survival: 0, observation: 0, total: 0 });
-    assert.equal(result.standings.find((standing) => standing.playerId === 'gp')?.roundsLost, 1);
-    await host.leaveRoom();
-  });
-
-  await asyncTest('mot à placer (le plus possible) : points par placement, fin dès que tout le monde est grillé', async () => {
+  await asyncTest('le plus possible : 3 placements minimum, puis 1 point chacun ; fin dès que tout le monde est grillé', async () => {
     const host = newEngine();
     host.setTopicGate(allowAll);
     const guest = newEngine();
     await host.createRoom({ playerId: 'hm', nickname: 'Léa' });
     await guest.joinRoom(defined(host.getSnapshot().code, 'code'), { playerId: 'gm', nickname: 'Max' });
     await sleep(30);
-    assert.ok(host.updateSettings({ placerGoal: { kind: 'max' } }).ok);
+    assert.ok(host.updateSettings({ goal: { kind: 'max' } }).ok);
     assert.ok(host.startRound().ok);
     await sleep(40);
-    for (let i = 0; i < 4; i += 1) await guest.submitAction((roundId) => ({ type: 'place', roundId, delta: 1 }));
-    await host.submitAction((roundId) => ({ type: 'place', roundId, delta: 1 }));
+    for (let i = 0; i < 5; i += 1) await guest.submitAction((roundId) => ({ type: 'place', roundId, delta: 1 }));
+    for (let i = 0; i < 2; i += 1) await host.submitAction((roundId) => ({ type: 'place', roundId, delta: 1 }));
     await sleep(60);
     clockOffset += 200_000;
     await sleep(400);
     const first = defined(host.getSnapshot().room?.lastResult, 'résultat 1');
     assert.equal(first.endReason, 'time_up');
-    assert.equal(first.points.gm?.total, 4);
-    assert.equal(first.points.hm?.total, 1);
+    assert.equal(first.points.gm?.total, 5);
+    assert.equal(first.points.hm?.total, 0, '2 placements : sous le minimum de 3');
 
     // Manche 2 : chacun grille l'autre, la manche s'arrête aussitôt.
     assert.ok(host.startRound().ok);
     await sleep(40);
-    const hostWord2 = defined(host.getSnapshot().myHand?.words[0]?.word, 'mot hôte 2');
-    const guestWord2 = defined(guest.getSnapshot().myHand?.words[0]?.word, 'mot invité 2');
-    await guest.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'hm', word: hostWord2 }));
+    const hostWord = defined(host.getSnapshot().myHand?.word, 'mot hôte 2');
+    const guestWord = defined(guest.getSnapshot().myHand?.word, 'mot invité 2');
+    await guest.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'hm', word: hostWord }));
     await sleep(40);
     assert.equal(host.getSnapshot().room?.phase, 'playing', 'un seul joueur grillé : la manche continue');
-    await host.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'gm', word: guestWord2 }));
+    await host.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'gm', word: guestWord }));
     await sleep(60);
     const second = defined(guest.getSnapshot().room?.lastResult, 'résultat 2');
     assert.equal(second.endReason, 'all_caught');
@@ -607,23 +500,20 @@ async function main(): Promise<void> {
     await host.leaveRoom();
   });
 
-  await asyncTest('message perdu : la liste privée est redemandée et rattrapée', async () => {
+  await asyncTest('message perdu : le mot secret est redemandé et rattrapé', async () => {
     const host = newEngine();
     host.setTopicGate(allowAll);
     const guest = newEngine();
     await host.createRoom({ playerId: 'h3', nickname: 'Hôte' });
     await guest.joinRoom(defined(host.getSnapshot().code, 'code'), { playerId: 'g3', nickname: 'Invité' });
     await sleep(30);
-    host.updateSettings({ variant: 'interdits' });
-    host.startRound();
-    await sleep(30);
     dropNextHandTo = 'g3';
-    clockOffset += 25_000;
-    await sleep(350);
-    assert.equal(guest.getSnapshot().room?.round?.revealedCount, 2);
-    assert.equal(guest.getSnapshot().myHand?.words.length, 1, 'message perdu');
+    host.startRound();
+    await sleep(300);
+    assert.ok(guest.getSnapshot().room?.round, 'manche reçue');
+    assert.equal(guest.getSnapshot().myHand, null, 'message perdu');
     await sleep(1_800);
-    assert.equal(guest.getSnapshot().myHand?.words.length, 2, 'rattrapé');
+    assert.ok(guest.getSnapshot().myHand?.word, 'rattrapé');
     await host.leaveRoom();
   });
 

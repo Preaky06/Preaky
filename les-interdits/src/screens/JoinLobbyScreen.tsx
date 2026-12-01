@@ -8,7 +8,7 @@ import { PlayerList } from '../components/PlayerList';
 import { QrScannerSheet } from '../components/QrScannerSheet';
 import { DisplayText, textStyles } from '../components/typography';
 import { AppButton, Banner, Card, ConfirmDialog, LoadingView, SectionTitle, Screen, TextField, uiStyles } from '../components/ui';
-import { MODE_LABELS, VARIANT_LABELS } from '../constants/game';
+import { GAME_RULES, MODE_LABELS } from '../constants/game';
 import { colors, difficultyMeta, spacing } from '../constants/theme';
 import { useLesInterditsRoom } from '../hooks/useLesInterditsRoom';
 import { useRoomExitGuard } from '../hooks/useRoomExitGuard';
@@ -201,19 +201,14 @@ export function JoinLobbyScreen({ navigation, route }: RootStackScreenProps<'Joi
         {settings ? (
           <Card>
             <SectionTitle title="Réglages de l'hôte" />
-            <Text style={textStyles.bodyStrong} testID="join-settings-variant">
-              Variante : {VARIANT_LABELS[settings.variant].title}
-            </Text>
             <Text style={textStyles.bodyStrong}>Joueurs : {MODE_LABELS[settings.mode].title}</Text>
-            {settings.variant === 'mot_a_placer' ? (
-              <Text style={textStyles.bodyStrong}>
-                Objectif : placer ton mot{' '}
-                {settings.placerGoal.kind === 'max' ? 'le plus de fois possible' : `${settings.placerGoal.times} fois`} en{' '}
-                {settings.placerDurationSec / 60} min
-              </Text>
-            ) : (
-              <Text style={textStyles.bodyStrong}>Escalade : un nouveau mot toutes les {settings.escalationIntervalSec} s</Text>
-            )}
+            <Text style={textStyles.bodyStrong} testID="join-settings-goal">
+              Objectif : placer ton mot{' '}
+              {settings.goal.kind === 'max'
+                ? `le plus de fois possible (${GAME_RULES.minPlacements} minimum)`
+                : `${settings.goal.times} fois`}{' '}
+              en {settings.durationSec / 60} min
+            </Text>
             <Text style={textStyles.bodyStrong}>
               Sujet :{' '}
               {topicChoice && topicChoice.kind !== 'random'

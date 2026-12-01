@@ -8,7 +8,7 @@ export const TOPIC_PACKS: readonly TopicPack[] = [
     id: 'essentiels',
     shortName: 'Essentiels',
     name: 'Essentiels du Quotidien',
-    tagline: 'Les sujets de tous les jours pour apprendre à tourner autour du pot.',
+    tagline: 'Les sujets de tous les jours pour apprendre à glisser son mot l’air de rien.',
     priceEur: 0,
     priceLabel: 'Gratuit',
     isFree: true,
@@ -35,7 +35,7 @@ export const TOPIC_PACKS: readonly TopicPack[] = [
     id: 'pack_piege_absolu',
     shortName: 'Piège absolu',
     name: 'Piège Absolu (Mots Ultra-Courants)',
-    tagline: 'Des mots que tout le monde dit sans y penser. Escalade sous haute tension.',
+    tagline: 'Des mots que tout le monde dit sans y penser : faciles à placer, durs à repérer.',
     priceEur: 3.99,
     priceLabel: '3,99 €',
     isFree: false,
@@ -302,7 +302,7 @@ export const TOPICS: readonly Topic[] = [
     id: 'abs-avis-sur-tout',
     packId: 'pack_piege_absolu',
     title: 'Ton avis sur tout et rien',
-    description: 'Débat libre. Les mots interdits sont ceux qu’on utilise dans chaque phrase. Bon courage.',
+    description: 'Débat libre. Les mots à placer sont ceux qu’on utilise dans chaque phrase : bonne chance pour repérer qui triche.',
     difficulty: 'extreme',
     wordPool: ['oui', 'non', 'penser', 'trouver', 'genre', 'chose', 'truc', 'normal', 'sûr', 'savoir', 'dire', 'bien'],
   },
@@ -365,10 +365,9 @@ function capitalize(text: string): string {
  * Génère un sujet complet à partir d'un thème libre (ex. « Road trip en voiture », « Soirée raclette »).
  * Déterministe : un même thème produit toujours le même sujet.
  *
- * Le vivier contient d'abord les mots-clés du thème (les pièges les plus naturels), puis les mots des
- * familles sémantiques détectées, complétés si besoin par des mots de conversation ultra-courants.
- * Chaque joueur reçoit ensuite 5 mots progressifs tirés de ce vivier (1 mot initial + 4 mots
- * d'escalade), différents de ceux de son adversaire.
+ * Le vivier contient d'abord les mots-clés du thème, puis les mots des familles sémantiques détectées,
+ * complétés si besoin par des mots de conversation ultra-courants. Chaque joueur y reçoit ensuite
+ * son mot à placer, différent de celui des autres.
  */
 export function generateCustomTopic(customTheme: string): Topic {
   const theme = sanitizeTheme(customTheme);

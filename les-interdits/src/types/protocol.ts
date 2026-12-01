@@ -1,28 +1,13 @@
-import type {
-  GuessFeedback,
-  NoticeTone,
-  PendingAccusation,
-  PrivateHand,
-  PublicRoomState,
-} from './game';
+import type { GuessFeedback, NoticeTone, PrivateHand, PublicRoomState } from './game';
 
 /**
- * Protocole d'échange temps réel (Supabase Broadcast ou moteur local).
- * L'hôte est l'autorité : il distribue les mots, fait avancer l'escalade et arbitre les actions.
+ * Protocole d'échange temps réel (Supabase Broadcast, relais WebSocket ou moteur local).
+ * L'hôte est l'autorité : il distribue les mots, tient les compteurs secrets et arbitre les devinettes.
+ * v3 : « Mine de rien » seul (mot à placer, missions privées), sans la variante Interdits.
  */
-/** v2 : mode « Mot à placer » (action `place`, missions privées). */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 export type ClientAction =
-  | { type: 'report_self'; roundId: string; word: string | null }
-  | { type: 'accuse'; roundId: string; targetId: string; word: string | null }
-  | {
-      type: 'accusation_response';
-      roundId: string;
-      accusationId: string;
-      accept: boolean;
-      word: string | null;
-    }
   | { type: 'guess'; roundId: string; targetId: string; word: string }
   | { type: 'place'; roundId: string; delta: 1 | -1 };
 
@@ -34,12 +19,6 @@ export type WireMessage =
   | { type: 'action'; action: ClientAction }
   | { type: 'room_state'; state: PublicRoomState }
   | { type: 'private_hand'; to: string; hand: PrivateHand }
-  | {
-      type: 'accusation_prompt';
-      to: string;
-      accusation: PendingAccusation;
-      claimedWord: string | null;
-    }
   | { type: 'guess_feedback'; to: string; feedback: GuessFeedback }
   | { type: 'notice'; to: string | null; tone: NoticeTone; message: string }
   | { type: 'join_rejected'; to: string; reason: JoinRejectReason }
@@ -116,39 +95,14 @@ function isPublicRoomState(value: unknown): value is PublicRoomState {
   );
 }
 
-function isPlacerMission(value: unknown): boolean {
-  return (
-    value === null ||
-    (isRecord(value) && typeof value.count === 'number' && isNullableString(value.caughtBy))
-  );
-}
-
 function isPrivateHand(value: unknown): value is PrivateHand {
   return (
     isRecord(value) &&
     typeof value.roundId === 'string' &&
     typeof value.playerId === 'string' &&
-    isPlacerMission(value.mission) &&
-    Array.isArray(value.words) &&
-    value.words.every(
-      (word) =>
-        isRecord(word) &&
-        typeof word.word === 'string' &&
-        typeof word.index === 'number' &&
-        typeof word.revealedAt === 'number' &&
-        Array.isArray(word.foundBy),
-    )
-  );
-}
-
-function isPendingAccusation(value: unknown): value is PendingAccusation {
-  return (
-    isRecord(value) &&
-    typeof value.id === 'string' &&
-    typeof value.accuserId === 'string' &&
-    typeof value.targetId === 'string' &&
-    typeof value.createdAt === 'number' &&
-    typeof value.expiresAt === 'number'
+    typeof value.word === 'string' &&
+    typeof value.count === 'number' &&
+    isNullableString(value.caughtBy)
   );
 }
 
@@ -158,7 +112,7 @@ function isGuessFeedback(value: unknown): value is GuessFeedback {
     typeof value.roundId === 'string' &&
     typeof value.targetId === 'string' &&
     typeof value.word === 'string' &&
-    (value.outcome === 'correct' || value.outcome === 'wrong' || value.outcome === 'already_found') &&
+    (value.outcome === 'correct' || value.outcome === 'wrong' || value.outcome === 'already_caught') &&
     typeof value.errorsLeft === 'number'
   );
 }
@@ -167,24 +121,6 @@ function parseClientAction(value: unknown): ClientAction | null {
   if (!isRecord(value) || typeof value.roundId !== 'string') return null;
   const { roundId } = value;
   switch (value.type) {
-    case 'report_self':
-      return isNullableString(value.word) ? { type: 'report_self', roundId, word: value.word } : null;
-    case 'accuse':
-      return typeof value.targetId === 'string' && isNullableString(value.word)
-        ? { type: 'accuse', roundId, targetId: value.targetId, word: value.word }
-        : null;
-    case 'accusation_response':
-      return typeof value.accusationId === 'string' &&
-        typeof value.accept === 'boolean' &&
-        isNullableString(value.word)
-        ? {
-            type: 'accusation_response',
-            roundId,
-            accusationId: value.accusationId,
-            accept: value.accept,
-            word: value.word,
-          }
-        : null;
     case 'guess':
       return typeof value.targetId === 'string' && typeof value.word === 'string'
         ? { type: 'guess', roundId, targetId: value.targetId, word: value.word }
@@ -212,17 +148,6 @@ function parseWireMessage(value: unknown): WireMessage | null {
     case 'private_hand':
       return typeof value.to === 'string' && isPrivateHand(value.hand)
         ? { type: 'private_hand', to: value.to, hand: value.hand }
-        : null;
-    case 'accusation_prompt':
-      return typeof value.to === 'string' &&
-        isPendingAccusation(value.accusation) &&
-        isNullableString(value.claimedWord)
-        ? {
-            type: 'accusation_prompt',
-            to: value.to,
-            accusation: value.accusation,
-            claimedWord: value.claimedWord,
-          }
         : null;
     case 'guess_feedback':
       return typeof value.to === 'string' && isGuessFeedback(value.feedback)

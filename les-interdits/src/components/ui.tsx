@@ -204,6 +204,7 @@ export function RoundButton({
   onPress,
   variant = 'secondary',
   size = 44,
+  disabled = false,
   testID,
 }: {
   label: string;
@@ -212,11 +213,21 @@ export function RoundButton({
   onPress: () => void;
   variant?: ButtonVariant;
   size?: number;
+  disabled?: boolean;
   testID?: string;
 }): ReactElement {
   const palette = BUTTON_PALETTE[variant];
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} hitSlop={6}>
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      testID={testID}
+      hitSlop={6}
+      style={disabled ? styles.disabled : undefined}
+    >
       {({ pressed }) => (
         <View
           style={[

@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { GAME_RULES } from '../constants/game';
 import type { PlayerProfile, PlayerStats, Topic, TopicDifficulty } from '../types/game';
 
 export const STORAGE_KEYS = {
@@ -103,6 +102,9 @@ export const EMPTY_STATS: PlayerStats = {
   bestStreak: 0,
 };
 
+/** Un sujet personnalisé enregistré compte au moins ce nombre de mots de vocabulaire. */
+const MIN_CUSTOM_TOPIC_WORDS = 5;
+
 const DIFFICULTIES: readonly TopicDifficulty[] = ['facile', 'moyen', 'difficile', 'extreme'];
 
 export function isCustomTopic(value: unknown): value is Topic {
@@ -115,7 +117,7 @@ export function isCustomTopic(value: unknown): value is Topic {
     typeof value.difficulty === 'string' &&
     (DIFFICULTIES as readonly string[]).includes(value.difficulty) &&
     Array.isArray(value.wordPool) &&
-    value.wordPool.length >= GAME_RULES.maxWordsPerPlayer &&
+    value.wordPool.length >= MIN_CUSTOM_TOPIC_WORDS &&
     value.wordPool.every((word) => typeof word === 'string')
   );
 }

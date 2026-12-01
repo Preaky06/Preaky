@@ -12,12 +12,12 @@ function fire(effect: () => Promise<void>): void {
   });
 }
 
-/** Nouveau mot interdit ajouté à l'écran. */
-export function triggerNewWordHaptic(): void {
+/** Mot secret reçu en début de manche, ou alerte importante. */
+export function triggerAlertHaptic(): void {
   fire(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning));
 }
 
-/** Dernières secondes avant l'escalade : intensité croissante à l'approche du nouveau mot. */
+/** Dernières secondes du chrono : intensité croissante à l'approche de la fin. */
 export function triggerTickWarningHaptic(secondsLeft: number): void {
   const style = secondsLeft <= 1 ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Light;
   fire(() => Haptics.impactAsync(style));
@@ -35,7 +35,7 @@ export function triggerRoundEndHaptic(outcome: RoundEndOutcome): void {
   fire(() => Haptics.notificationAsync(type));
 }
 
-/** Mot de l'adversaire deviné, achat réussi, action validée. */
+/** Mot d'un adversaire deviné, achat réussi, action validée. */
 export function triggerSuccessHaptic(): void {
   fire(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
 }

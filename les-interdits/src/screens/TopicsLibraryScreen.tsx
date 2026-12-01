@@ -52,7 +52,7 @@ function TopicRow({
       </View>
       <Text style={textStyles.muted}>{topic.description}</Text>
       <Text style={textStyles.tiny}>
-        {topic.wordPool.length} mots possibles · tirage différent pour chaque joueur
+        {topic.wordPool.length} mots à placer possibles · un mot différent par joueur
         {selected ? ' · ✔ sélectionné' : ''}
       </Text>
     </Pressable>
@@ -148,7 +148,7 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
             returnKeyType="done"
             onSubmitEditing={() => void generate()}
             error={generationError}
-            hint="Le thème lance la conversation. En variante Interdits, chacun reçoit jusqu'à 5 mots tirés du vivier généré."
+            hint="Le thème devient le sujet de discussion, et chaque joueur reçoit un mot à placer tiré de son vivier."
             testID="custom-theme-input"
           />
           <AppButton
@@ -217,8 +217,8 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
       ) : (
         <Card tone="vip">
           <Text style={textStyles.body}>
-            Entre un thème libre (« Road trip en voiture », « Soirée raclette »…) et obtiens un sujet de conversation complet,
-            avec son vivier de mots pour la variante Interdits.
+            Entre un thème libre (« Road trip en voiture », « Soirée raclette »…) et obtiens un sujet de discussion complet,
+            avec son vivier de mots à placer.
           </Text>
           <AppButton label="Débloquer avec le Pass VIP" variant="vip" onPress={() => navigation.navigate('Store')} />
         </Card>

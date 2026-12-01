@@ -1,11 +1,12 @@
 import 'react-native-url-polyfill/auto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type {
-  EscalationIntervalSec,
   GameMode,
+  PlacerGoal,
   Player,
   PlayerStanding,
   RoomPhase,
+  RoundDurationSec,
   RoundEndReason,
   RoundResult,
 } from '../types/game';
@@ -28,14 +29,21 @@ export function isSupabaseConfigured(): boolean {
 
 type RoomStatus = RoomPhase | 'closed';
 
+/** Objectif stocké en base : '3' à '10', ou 'max'. */
+type GoalColumn = string;
+
+function goalToColumn(goal: PlacerGoal): GoalColumn {
+  return goal.kind === 'max' ? 'max' : String(goal.times);
+}
+
 type RoomRow = {
   id: string;
   code: string;
   host_player_id: string;
   host_nickname: string;
   mode: GameMode;
-  escalation_interval_sec: EscalationIntervalSec;
-  max_words_per_player: number;
+  placer_goal: GoalColumn;
+  round_duration_sec: RoundDurationSec;
   status: RoomStatus;
   created_at: string;
   updated_at: string;
@@ -47,16 +55,25 @@ type RoomInsert = {
   host_player_id: string;
   host_nickname: string;
   mode: GameMode;
-  escalation_interval_sec: EscalationIntervalSec;
-  max_words_per_player: number;
+  placer_goal: GoalColumn;
+  round_duration_sec: RoundDurationSec;
   status?: RoomStatus;
 };
 
-export type RoomUpdate = {
+type RoomRowUpdate = {
   mode?: GameMode;
-  escalation_interval_sec?: EscalationIntervalSec;
+  placer_goal?: GoalColumn;
+  round_duration_sec?: RoundDurationSec;
   status?: RoomStatus;
   closed_at?: string | null;
+};
+
+/** Modification d'un salon demandée par le moteur. */
+export type RoomUpdate = {
+  mode?: GameMode;
+  goal?: PlacerGoal;
+  durationSec?: RoundDurationSec;
+  status?: RoomStatus;
 };
 
 type RoomPlayerRow = {
@@ -94,9 +111,7 @@ type GameRoundRow = {
   topic_title: string;
   topic_pack_id: string;
   end_reason: RoundEndReason;
-  loser_player_id: string | null;
-  trigger_word: string | null;
-  words_revealed: number;
+  placer_goal: GoalColumn;
   started_at: string;
   ended_at: string;
   duration_ms: number;
@@ -110,13 +125,13 @@ type GameRoundInsert = Omit<GameRoundRow, 'id' | 'created_at' | 'updated_at'>;
 type RoundResultJson = {
   participants: string[];
   points: Record<string, number>;
-  hands: { playerId: string; nickname: string; words: string[] }[];
+  hands: { playerId: string; nickname: string; word: string; count: number; caughtBy: string | null; success: boolean }[];
 };
 
 export type Database = {
   public: {
     Tables: {
-      rooms: { Row: RoomRow; Insert: RoomInsert; Update: RoomUpdate; Relationships: [] };
+      rooms: { Row: RoomRow; Insert: RoomInsert; Update: RoomRowUpdate; Relationships: [] };
       room_players: {
         Row: RoomPlayerRow;
         Insert: RoomPlayerInsert;
@@ -165,7 +180,7 @@ export function getSupabaseClient(): LesInterditsSupabaseClient | null {
   if (!client) {
     client = createClient<Database>(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-      // Une escalade en groupe émet jusqu'à 7 messages d'un coup (état public + 6 listes privées).
+      // Un lancement de manche en groupe émet jusqu'à 7 messages d'un coup (état public + 6 mots privés).
       realtime: { params: { eventsPerSecond: 40 } },
     });
   }
@@ -184,8 +199,8 @@ export interface RegisterRoomInput {
   hostPlayerId: string;
   hostNickname: string;
   mode: GameMode;
-  escalationIntervalSec: EscalationIntervalSec;
-  maxWordsPerPlayer: number;
+  goal: PlacerGoal;
+  durationSec: RoundDurationSec;
 }
 
 export interface RoomPersistence {
@@ -214,8 +229,8 @@ function createSupabasePersistence(db: LesInterditsSupabaseClient): RoomPersiste
           host_player_id: input.hostPlayerId,
           host_nickname: input.hostNickname,
           mode: input.mode,
-          escalation_interval_sec: input.escalationIntervalSec,
-          max_words_per_player: input.maxWordsPerPlayer,
+          placer_goal: goalToColumn(input.goal),
+          round_duration_sec: input.durationSec,
           status: 'lobby',
         })
         .select('id')
@@ -230,7 +245,12 @@ function createSupabasePersistence(db: LesInterditsSupabaseClient): RoomPersiste
       return { ok: true, roomDbId: data.id };
     },
     async updateRoom(roomDbId, patch) {
-      const { error } = await db.from('rooms').update(patch).eq('id', roomDbId);
+      const row: RoomRowUpdate = {};
+      if (patch.mode !== undefined) row.mode = patch.mode;
+      if (patch.goal !== undefined) row.placer_goal = goalToColumn(patch.goal);
+      if (patch.durationSec !== undefined) row.round_duration_sec = patch.durationSec;
+      if (patch.status !== undefined) row.status = patch.status;
+      const { error } = await db.from('rooms').update(row).eq('id', roomDbId);
       return error ? failure('Mise à jour du salon', error.message) : { ok: true };
     },
     async syncPlayers(roomDbId, players, standings) {
@@ -260,9 +280,7 @@ function createSupabasePersistence(db: LesInterditsSupabaseClient): RoomPersiste
         topic_title: result.topic.title,
         topic_pack_id: result.topic.packId,
         end_reason: result.endReason,
-        loser_player_id: result.loserId,
-        trigger_word: result.triggerWord,
-        words_revealed: result.revealedCount,
+        placer_goal: goalToColumn(result.goal),
         started_at: new Date(result.startedAt).toISOString(),
         ended_at: new Date(result.endedAt).toISOString(),
         duration_ms: Math.max(0, Math.round(result.durationMs)),
@@ -274,7 +292,10 @@ function createSupabasePersistence(db: LesInterditsSupabaseClient): RoomPersiste
           hands: result.hands.map((hand) => ({
             playerId: hand.playerId,
             nickname: hand.nickname,
-            words: hand.words.map((entry) => entry.word),
+            word: hand.word,
+            count: hand.count,
+            caughtBy: hand.caughtBy,
+            success: hand.success,
           })),
         },
       };

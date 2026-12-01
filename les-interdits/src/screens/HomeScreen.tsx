@@ -217,11 +217,11 @@ export function HomeScreen({ navigation }: RootStackScreenProps<'Home'>): ReactE
         <SectionTitle title="Mes statistiques" />
         <View style={styles.statsRow}>
           <StatTile label="Manches" value={stats.roundsPlayed} color={colors.white} />
-          <StatTile label="Survies" value={stats.roundsSurvived} color={colors.green} />
-          <StatTile label="Défaites" value={stats.roundsLost} color={colors.danger} />
+          <StatTile label="Missions réussies" value={stats.roundsSurvived} color={colors.green} />
+          <StatTile label="Fois grillé" value={stats.roundsLost} color={colors.danger} />
         </View>
         <View style={styles.statsRow}>
-          <StatTile label="Mots percés" value={stats.wordsFound} color={colors.orange} />
+          <StatTile label="Joueurs grillés" value={stats.wordsFound} color={colors.orange} />
           <StatTile label="Points" value={stats.totalPoints} color={colors.gold} />
           <StatTile label="Record série" value={stats.bestStreak} color={colors.cream} />
         </View>
@@ -251,7 +251,7 @@ export function HomeScreen({ navigation }: RootStackScreenProps<'Home'>): ReactE
       <ConfirmDialog
         visible={confirmResetStats}
         title="Remettre à zéro ?"
-        message="Tes compteurs de manches, survies et points seront effacés de cet appareil."
+        message="Tes compteurs de manches, missions et points seront effacés de cet appareil."
         confirmLabel="Effacer"
         tone="danger"
         onCancel={() => setConfirmResetStats(false)}

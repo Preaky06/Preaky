@@ -102,11 +102,10 @@ async function main(): Promise<void> {
     assert.deepEqual(await guest.joinRoom(code, { playerId: 'guest', nickname: 'Max' }), { ok: true });
     await waitFor(() => host.getSnapshot().room?.players.length === 2, 'invité visible chez l’hôte');
 
-    assert.ok(host.updateSettings({ variant: 'interdits' }).ok);
     assert.ok(host.startRound().ok);
-    await waitFor(() => guest.getSnapshot().myHand?.words.length === 1, 'main de l’invité');
-    const hostWord = defined(host.getSnapshot().myHand?.words[0]?.word, 'mot hôte');
-    const guestWord = defined(guest.getSnapshot().myHand?.words[0]?.word, 'mot invité');
+    await waitFor(() => guest.getSnapshot().myHand !== null, 'mot secret de l’invité');
+    const hostWord = defined(host.getSnapshot().myHand?.word, 'mot hôte');
+    const guestWord = defined(guest.getSnapshot().myHand?.word, 'mot invité');
     assert.notEqual(hostWord, guestWord);
     assert.equal(guest.getSnapshot().myHand?.playerId, 'guest');
 
@@ -124,10 +123,14 @@ async function main(): Promise<void> {
       'invité de nouveau connecté chez l’hôte',
     );
 
-    // La partie continue : l'invité déclare un mot, l'hôte gagne la manche.
-    await guest.submitAction((roundId) => ({ type: 'report_self', roundId, word: guestWord }));
+    // La partie continue : l'invité place son mot (compteur privé), puis chacun grille l'autre.
+    await guest.submitAction((roundId) => ({ type: 'place', roundId, delta: 1 }));
+    await waitFor(() => guest.getSnapshot().myHand?.count === 1, 'compteur de l’invité');
+    await guest.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'host', word: hostWord }));
+    await waitFor(() => host.getSnapshot().myHand?.caughtBy === 'guest', 'hôte grillé');
+    await host.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'guest', word: guestWord }));
     await waitFor(() => guest.getSnapshot().room?.phase === 'round_over', 'fin de manche reçue');
-    assert.equal(guest.getSnapshot().room?.lastResult?.loserId, 'guest');
+    assert.equal(guest.getSnapshot().room?.lastResult?.endReason, 'all_caught');
 
     // L'hôte ferme le salon : l'invité est prévenu et le serveur libère le salon.
     await host.leaveRoom();
