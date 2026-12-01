@@ -4,8 +4,10 @@ import { StyleSheet, Text, View } from 'react-native';
 import { EscalationTimerBar } from '../components/EscalationTimerBar';
 import { ForbiddenWordCard } from '../components/ForbiddenWordCard';
 import { Mascot } from '../components/Mascot';
+import { MissionCard } from '../components/MissionCard';
 import { NoticeToast } from '../components/NoticeToast';
 import { PlayerList } from '../components/PlayerList';
+import { RoundTimer } from '../components/RoundTimer';
 import { DisplayText, textStyles } from '../components/typography';
 import {
   AppButton,
@@ -28,12 +30,32 @@ import { useNow } from '../hooks/useNow';
 import { useRoomExitGuard } from '../hooks/useRoomExitGuard';
 import { wordsMatch } from '../logic/gameRules';
 import { triggerFailureHaptic, triggerTickWarningHaptic } from '../services/hapticsService';
-import type { ActionResult, GuessFeedback } from '../types/game';
+import type { ActionResult, GameVariant, GuessFeedback } from '../types/game';
 import type { RootStackScreenProps } from '../types/navigation';
 
 type ActionSheet = 'guess' | 'accuse' | 'self';
 
-function feedbackMessage(feedback: GuessFeedback, targetName: string): { tone: 'success' | 'danger' | 'info'; text: string } {
+function feedbackMessage(
+  feedback: GuessFeedback,
+  targetName: string,
+  variant: GameVariant,
+): { tone: 'success' | 'danger' | 'info'; text: string } {
+  if (variant === 'mot_a_placer') {
+    switch (feedback.outcome) {
+      case 'correct':
+        return {
+          tone: 'success',
+          text: `🚨 Grillé ! ${targetName} devait placer « ${feedback.word} ». +${GAME_RULES.pointsPlacerCatch} points.`,
+        };
+      case 'already_found':
+        return { tone: 'info', text: `${targetName} était déjà grillé(e). Concentre-toi sur les autres !` };
+      case 'wrong':
+        return {
+          tone: 'danger',
+          text: `❌ Raté : « ${feedback.word} » n'est pas le mot de ${targetName}. Erreurs restantes : ${feedback.errorsLeft}.`,
+        };
+    }
+  }
   switch (feedback.outcome) {
     case 'correct':
       return { tone: 'success', text: `✅ Bien vu ! « ${feedback.word} » est un mot interdit de ${targetName}. +1 point.` };
@@ -61,6 +83,8 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
   const [sheetError, setSheetError] = useState<string | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [dismissedFeedback, setDismissedFeedback] = useState<string | null>(null);
+  const [placing, setPlacing] = useState(false);
+  const [placeError, setPlaceError] = useState<string | null>(null);
 
   const round = room.round;
   const hostNow = now + room.clockOffsetMs;
@@ -97,7 +121,6 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
   }, [accusationId, claimedWord, myWords]);
 
   const opponents = room.opponents;
-  const effectiveTargetId = targetId && opponents.some((p) => p.id === targetId) ? targetId : (opponents[0]?.id ?? null);
   const orderedWords = useMemo(() => [...myWords].sort((a, b) => b.index - a.index), [myWords]);
 
   if (room.status === 'closed' || room.status === 'error' || room.status === 'idle') {
@@ -120,6 +143,26 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
   const feedbackKey = feedback ? `${feedback.roundId}:${feedback.word}:${feedback.errorsLeft}:${feedback.outcome}` : null;
   const isDuel = round.participantIds.length === 2;
   const opponentLabel = isDuel ? (opponents[0]?.nickname ?? 'ton adversaire') : 'un adversaire';
+  const placer = round.variant === 'mot_a_placer' ? round.placer : null;
+  // En mode « Mot à placer », on ne peut griller que les joueurs encore en jeu.
+  const guessTargets = placer ? opponents.filter((player) => !placer.caughtBy[player.id]) : opponents;
+  const effectiveTargetId =
+    targetId && guessTargets.some((p) => p.id === targetId) ? targetId : (guessTargets[0]?.id ?? null);
+  const stillInGame = placer ? round.participantIds.filter((id) => !placer.caughtBy[id]).length : 0;
+  const myCaughtBy = room.myMission?.caughtBy ?? null;
+
+  const place = async (delta: 1 | -1) => {
+    setPlacing(true);
+    const result = await room.placeWord(delta);
+    setPlacing(false);
+    // Pas de vibration en cas de succès : elle pourrait trahir le placement.
+    if (!result.ok) {
+      setPlaceError(result.error);
+      triggerFailureHaptic();
+      return;
+    }
+    setPlaceError(null);
+  };
 
   const openSheet = (kind: ActionSheet) => {
     setSheet(kind);
@@ -149,20 +192,22 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
   };
 
   const opponentDetails = Object.fromEntries(
-    opponents.map((player) => [
-      player.id,
-      `${round.revealedCount} mot(s) actif(s) · ${round.foundCounts[player.id] ?? 0} percé(s) · ${
-        round.guessErrorsLeft[player.id] ?? 0
-      } erreur(s) restante(s)`,
-    ]),
+    opponents.map((player) => {
+      const caughtBy = placer?.caughtBy[player.id];
+      const errors = `${round.guessErrorsLeft[player.id] ?? 0} erreur(s) restante(s)`;
+      const detail = placer
+        ? `${caughtBy ? `🚨 Grillé par ${room.playerName(caughtBy)}` : '🤐 Pas encore grillé'} · ${errors}`
+        : `${round.revealedCount} mot(s) actif(s) · ${round.foundCounts[player.id] ?? 0} percé(s) · ${errors}`;
+      return [player.id, detail];
+    }),
   );
 
   const targetPicker =
-    opponents.length > 1 ? (
+    guessTargets.length > 1 ? (
       <View style={styles.targetPicker}>
         <Text style={textStyles.label}>QUI ?</Text>
         <View style={uiStyles.wrapRow}>
-          {opponents.map((player) => (
+          {guessTargets.map((player) => (
             <Chip
               key={player.id}
               label={player.nickname}
@@ -182,7 +227,17 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
     <View style={uiStyles.flex}>
       <Screen
         footer={
-          isParticipant ? (
+          isParticipant && placer ? (
+            <AppButton
+              label={isDuel ? "Je l'ai grillé !" : "J'en ai grillé un !"}
+              icon="🚨"
+              variant="vip"
+              size="lg"
+              disabled={myErrorsLeft <= 0 || guessTargets.length === 0}
+              onPress={() => openSheet('guess')}
+              testID="game-guess"
+            />
+          ) : isParticipant ? (
             <>
               <AppButton
                 label={isDuel ? "J'ai deviné son mot !" : "J'ai deviné un mot !"}
@@ -234,14 +289,23 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
           <Text style={styles.starter}>🎤 {room.playerName(round.starterId)} lance la conversation</Text>
         </Card>
 
-        <EscalationTimerBar
-          elapsedMs={Math.max(0, hostNow - round.startedAt)}
-          msUntilNextWord={msUntilNextWord}
-          intervalMs={round.intervalSec * 1000}
-          activeWords={round.revealedCount}
-          maxWords={round.maxWords}
-          suddenDeathRemainingMs={suddenDeathRemainingMs}
-        />
+        {placer ? (
+          <RoundTimer
+            remainingMs={suddenDeathRemainingMs}
+            totalMs={round.endsAt - round.startedAt}
+            activePlayers={stillInGame}
+            totalPlayers={round.participantIds.length}
+          />
+        ) : (
+          <EscalationTimerBar
+            elapsedMs={Math.max(0, hostNow - round.startedAt)}
+            msUntilNextWord={msUntilNextWord}
+            intervalMs={round.intervalSec * 1000}
+            activeWords={round.revealedCount}
+            maxWords={round.maxWords}
+            suddenDeathRemainingMs={suddenDeathRemainingMs}
+          />
+        )}
 
         {!room.hostOnline ? <Banner tone="warning" message="Connexion à l'hôte perdue : en attente de son retour…" /> : null}
         {room.status === 'reconnecting' ? <Banner tone="warning" message="Reconnexion en cours…" /> : null}
@@ -256,15 +320,28 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
         ) : null}
         {feedback && feedbackKey !== dismissedFeedback ? (
           <Banner
-            tone={feedbackMessage(feedback, room.playerName(feedback.targetId)).tone}
-            message={feedbackMessage(feedback, room.playerName(feedback.targetId)).text}
+            tone={feedbackMessage(feedback, room.playerName(feedback.targetId), round.variant).tone}
+            message={feedbackMessage(feedback, room.playerName(feedback.targetId), round.variant).text}
             actionLabel="OK"
             onAction={() => setDismissedFeedback(feedbackKey)}
             testID="game-guess-feedback"
           />
         ) : null}
 
-        {isParticipant ? (
+        {placeError ? (
+          <Banner tone="danger" message={placeError} actionLabel="OK" onAction={() => setPlaceError(null)} />
+        ) : null}
+
+        {isParticipant && placer ? (
+          <MissionCard
+            word={myWords[0]?.word ?? null}
+            goal={placer.goal}
+            mission={room.myMission}
+            caughtByName={myCaughtBy ? room.playerName(myCaughtBy) : null}
+            busy={placing}
+            onPlace={(delta) => void place(delta)}
+          />
+        ) : isParticipant ? (
           <View style={styles.words}>
             <SectionTitle
               title={`Tes mots interdits ${myWords.length}/${round.maxWords}`}
@@ -292,7 +369,9 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
               <View style={uiStyles.flex}>
                 <DisplayText size={18}>Manche en cours</DisplayText>
                 <Text style={textStyles.muted}>
-                  Tu as rejoint pendant la manche : tu joueras à la suivante. Écoute bien et repère les mots évités !
+                  {placer
+                    ? 'Tu as rejoint pendant la manche : tu joueras à la suivante. Écoute bien et repère les mots glissés !'
+                    : 'Tu as rejoint pendant la manche : tu joueras à la suivante. Écoute bien et repère les mots évités !'}
                 </Text>
               </View>
             </View>
@@ -304,14 +383,15 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
           <PlayerList players={opponents} selfId={room.selfId} details={opponentDetails} />
           {isParticipant ? (
             <Text style={textStyles.muted}>
-              Erreurs autorisées pour « J'ai deviné son mot ! » : {myErrorsLeft}/{GAME_RULES.guessErrorsPerRound}
+              Erreurs autorisées pour « {placer ? "Je l'ai grillé !" : "J'ai deviné son mot !"} » : {myErrorsLeft}/
+              {GAME_RULES.guessErrorsPerRound}
             </Text>
           ) : null}
         </Card>
 
         {room.isHost ? (
           <AppButton
-            label="Terminer la manche (égalité)"
+            label={placer ? 'Terminer la manche maintenant' : 'Terminer la manche (égalité)'}
             variant="ghost"
             size="sm"
             onPress={() => setConfirmEnd(true)}
@@ -322,20 +402,26 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
 
       {isFocused ? <NoticeToast notices={room.notices} onDismiss={room.dismissNotice} /> : null}
 
-      <Sheet visible={sheet === 'guess'} title="J'ai deviné son mot !" onClose={closeSheet} testID="sheet-guess">
+      <Sheet
+        visible={sheet === 'guess'}
+        title={placer ? "Je l'ai grillé !" : "J'ai deviné son mot !"}
+        onClose={closeSheet}
+        testID="sheet-guess"
+      >
         <Text style={textStyles.muted}>
-          Tape un mot que {targetName} évite et qui est déjà affiché sur son écran. Bonne réponse : +1 point. Erreurs
-          restantes : {myErrorsLeft}.
+          {placer
+            ? `Tu as repéré le mot que ${targetName} essaie de caser ? Tape-le. Juste : +${GAME_RULES.pointsPlacerCatch} points et ${targetName} est grillé(e). Erreurs restantes : ${myErrorsLeft}.`
+            : `Tape un mot que ${targetName} évite et qui est déjà affiché sur son écran. Bonne réponse : +1 point. Erreurs restantes : ${myErrorsLeft}.`}
         </Text>
         {targetPicker}
         <TextField
-          label="Son mot interdit"
+          label={placer ? 'Son mot à placer' : 'Son mot interdit'}
           value={wordInput}
           onChangeText={(value) => {
             setWordInput(value);
             setSheetError(null);
           }}
-          placeholder="Ex. valise"
+          placeholder={placer ? 'Ex. girafe' : 'Ex. valise'}
           autoCapitalize="none"
           autoCorrect={false}
           autoFocus
@@ -400,7 +486,7 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
                 <Chip
                   key={entry.index}
                   label={entry.word}
-                  color={colors.red}
+                  color={colors.danger}
                   selected={selectedWord === entry.word}
                   onPress={() => setSelectedWord(selectedWord === entry.word ? null : entry.word)}
                   testID={`self-word-${entry.index}`}
@@ -458,7 +544,7 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
                     <Chip
                       key={entry.index}
                       label={entry.word}
-                      color={colors.red}
+                      color={colors.danger}
                       selected={selectedWord === entry.word}
                       onPress={() => setSelectedWord(selectedWord === entry.word ? null : entry.word)}
                     />
@@ -501,7 +587,11 @@ export function DuelGameScreen({ navigation }: RootStackScreenProps<'DuelGame'>)
       <ConfirmDialog
         visible={confirmEnd}
         title="Terminer la manche ?"
-        message="La manche s'arrête sans perdant. Les points d'observation déjà gagnés sont conservés."
+        message={
+          placer
+            ? 'La manche s’arrête maintenant : les missions sont comptées telles quelles.'
+            : "La manche s'arrête sans perdant. Les points d'observation déjà gagnés sont conservés."
+        }
         confirmLabel="Terminer"
         tone="warning"
         onCancel={() => setConfirmEnd(false)}
@@ -547,7 +637,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   topicCard: { transform: [{ rotate: '-1deg' }] },
-  starter: { ...textStyles.small, color: colors.red },
+  starter: { ...textStyles.small, color: colors.lavender },
   words: { gap: spacing.md },
   targetPicker: {
     gap: spacing.xs,
@@ -557,5 +647,5 @@ const styles = StyleSheet.create({
     borderWidth: stroke.border,
     borderColor: colors.ink,
   },
-  error: { ...textStyles.small, color: colors.red },
+  error: { ...textStyles.small, color: colors.danger },
 });

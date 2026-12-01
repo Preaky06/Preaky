@@ -59,7 +59,13 @@ function RootNavigator(): ReactElement {
   if (!hydrated) return <LoadingView label="Chargement…" />;
   const bump = () => setNavigationTick((tick) => tick + 1);
   return (
-    <NavigationContainer ref={navigationRef} theme={navigationTheme} onReady={bump} onStateChange={bump}>
+    <NavigationContainer
+      ref={navigationRef}
+      theme={navigationTheme}
+      documentTitle={{ formatter: () => 'Mine de rien' }}
+      onReady={bump}
+      onStateChange={bump}
+    >
       <Stack.Navigator
         initialRouteName={profile ? 'Home' : 'Onboarding'}
         screenOptions={{

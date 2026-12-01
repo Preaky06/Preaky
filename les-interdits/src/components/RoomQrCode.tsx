@@ -7,7 +7,7 @@ import { colors } from '../constants/theme';
 const QUIET_ZONE = 3;
 
 /**
- * QR code dessiné en SVG, modules noirs sur papier, avec un mini panneau sens interdit au centre.
+ * QR code dessiné en SVG, modules noirs sur papier, avec une bulle « … » jaune au centre.
  * Le niveau de correction H (30 %) garantit la lecture malgré le logo (moins de 5 % de la surface).
  */
 export function RoomQrCode({ value, size, testID }: { value: string; size: number; testID?: string }): ReactElement {
@@ -45,15 +45,10 @@ export function RoomQrCode({ value, size, testID }: { value: string; size: numbe
       <Rect x={0} y={0} width={total} height={total} fill={colors.white} />
       <Path d={path} fill={colors.ink} />
       <Circle cx={center} cy={center} r={logo + 0.9} fill={colors.white} />
-      <Circle cx={center} cy={center} r={logo} fill={colors.red} stroke={colors.ink} strokeWidth={0.45} />
-      <Rect
-        x={center - logo * 0.62}
-        y={center - logo * 0.2}
-        width={logo * 1.24}
-        height={logo * 0.4}
-        rx={0.2}
-        fill={colors.white}
-      />
+      <Circle cx={center} cy={center} r={logo} fill={colors.primary} stroke={colors.ink} strokeWidth={0.45} />
+      <Circle cx={center - logo * 0.45} cy={center} r={logo * 0.16} fill={colors.ink} />
+      <Circle cx={center} cy={center} r={logo * 0.16} fill={colors.ink} />
+      <Circle cx={center + logo * 0.45} cy={center} r={logo * 0.16} fill={colors.ink} />
     </Svg>
   );
 }

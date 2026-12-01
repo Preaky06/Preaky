@@ -30,7 +30,7 @@ export function EscalationTimerBar({
   const progress = Math.min(1, Math.max(0, 1 - remainingMs / totalMs));
   const secondsLeft = Math.ceil(remainingMs / 1000);
   const urgent = secondsLeft <= GAME_RULES.tickWarningSeconds;
-  const accent = suddenDeath ? colors.red : urgent ? colors.orange : colors.cream;
+  const accent = suddenDeath ? colors.danger : urgent ? colors.orange : colors.cream;
 
   return (
     <View style={styles.container} accessibilityRole="timer" accessibilityLiveRegion="polite">
@@ -83,12 +83,12 @@ const styles = StyleSheet.create({
     borderWidth: 2.5,
     borderColor: colors.ink,
   },
-  slotActive: { backgroundColor: colors.red },
+  slotActive: { backgroundColor: colors.danger },
   count: { fontFamily: fonts.display, fontSize: 15, paddingTop: 3, color: colors.text, marginLeft: 4 },
   track: {
     height: 22,
     borderRadius: radius.pill,
-    backgroundColor: '#050102',
+    backgroundColor: colors.bgDeep,
     borderWidth: stroke.border,
     borderColor: colors.ink,
     overflow: 'hidden',

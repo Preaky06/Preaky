@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Serveur des Interdits : sert la version web de l'app (dossier `dist/`) et relaie le temps réel
+ * Serveur de Mine de rien : sert la version web de l'app (dossier `dist/`) et relaie le temps réel
  * des salons sur WebSocket (`/ws`). Il ne connaît rien des règles du jeu : l'appareil de l'hôte
  * reste l'autorité, le serveur se contente de diffuser les messages d'un salon à ses autres
  * membres et de tenir la liste de présence (qui est connecté).
@@ -16,8 +16,8 @@ import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { WebSocketServer } from 'ws';
 
-/** Même alphabet que l'app (src/logic/gameRules.ts) : LI- + 3 caractères sans ambiguïté. */
-const ROOM_CODE = /^LI-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{3}$/;
+/** Même alphabet que l'app (src/logic/gameRules.ts) : MR- + 3 caractères sans ambiguïté. */
+const ROOM_CODE = /^MR-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{3}$/;
 const MAX_PAYLOAD_BYTES = 64 * 1024;
 const MAX_MEMBERS_PER_ROOM = 16;
 const MAX_ROOMS_PER_SOCKET = 3;

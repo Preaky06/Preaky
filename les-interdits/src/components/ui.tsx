@@ -15,6 +15,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 import { colors, fonts, fontSize, panelBackground, radius, spacing, stroke } from '../constants/theme';
 import { GameBackground } from './GameBackground';
 import { Mascot } from './Mascot';
@@ -68,13 +69,13 @@ export function Screen({
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'vip' | 'warning' | 'success';
 
-/** Rouge plein pour l'action principale ; plaque blanche à texte rouge pour les actions risquées. */
+/** Jaune surligneur pour l'action principale ; plaque claire à texte rose pour les actions risquées. */
 const BUTTON_PALETTE: Record<ButtonVariant, { face: string; depth: string; text: string; outline: boolean }> = {
-  primary: { face: colors.red, depth: colors.redShade, text: colors.white, outline: true },
+  primary: { face: colors.primary, depth: colors.primaryShade, text: colors.textDark, outline: false },
   success: { face: colors.green, depth: colors.greenShade, text: colors.white, outline: true },
   secondary: { face: colors.cream, depth: colors.creamShade, text: colors.textDark, outline: false },
-  ghost: { face: colors.panelRaised, depth: '#050102', text: colors.text, outline: false },
-  danger: { face: colors.paper, depth: colors.creamShade, text: colors.red, outline: false },
+  ghost: { face: colors.panelRaised, depth: colors.bgDeep, text: colors.text, outline: false },
+  danger: { face: colors.paper, depth: colors.creamShade, text: colors.dangerShade, outline: false },
   vip: { face: colors.gold, depth: colors.goldShade, text: colors.textDark, outline: false },
   warning: { face: colors.orange, depth: colors.orangeShade, text: colors.white, outline: true },
 };
@@ -96,6 +97,31 @@ interface AppButtonProps {
   style?: StyleProp<ViewStyle>;
   testID?: string;
   accessibilityHint?: string;
+  /** Queue de bulle de dialogue sous le bouton, côté gauche ou droit. */
+  tail?: 'left' | 'right';
+}
+
+const TAIL_WIDTH = 32;
+const TAIL_HEIGHT = 24;
+
+/** Queue de bulle : triangle cerné d'encre, dont le haut passe sous la bordure du bouton. */
+function BubbleTail({ side, fill }: { side: 'left' | 'right'; fill: string }): ReactElement {
+  const tip = side === 'left' ? 2 : TAIL_WIDTH - 2;
+  return (
+    <View style={[styles.tail, side === 'left' ? styles.tailLeft : styles.tailRight]} pointerEvents="none">
+      <Svg width={TAIL_WIDTH} height={TAIL_HEIGHT} viewBox={`0 0 ${TAIL_WIDTH} ${TAIL_HEIGHT}`}>
+        <Path d={`M 3 0 L ${tip} ${TAIL_HEIGHT - 2} L ${TAIL_WIDTH - 3} 0 Z`} fill={fill} />
+        <Path
+          d={`M 3 0 L ${tip} ${TAIL_HEIGHT - 2} L ${TAIL_WIDTH - 3} 0`}
+          fill="none"
+          stroke={colors.ink}
+          strokeWidth={stroke.border}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+      </Svg>
+    </View>
+  );
 }
 
 export function AppButton({
@@ -109,6 +135,7 @@ export function AppButton({
   style,
   testID,
   accessibilityHint,
+  tail,
 }: AppButtonProps): ReactElement {
   const palette = BUTTON_PALETTE[variant];
   const dims = BUTTON_SIZES[size];
@@ -122,44 +149,47 @@ export function AppButton({
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
       onPress={onPress}
-      style={[inactive && styles.disabled, style]}
+      style={[inactive && styles.disabled, tail && styles.withTail, style]}
     >
       {({ pressed }) => (
-        <View
-          style={[
-            styles.buttonOuter,
-            {
-              backgroundColor: palette.depth,
-              borderRadius: dims.radius,
-              paddingBottom: pressed ? 2 : stroke.depth,
-            },
-          ]}
-        >
+        <View>
+          {tail ? <BubbleTail side={tail} fill={palette.depth} /> : null}
           <View
             style={[
-              styles.buttonFace,
+              styles.buttonOuter,
               {
-                backgroundColor: palette.face,
-                borderRadius: dims.radius - 3,
-                minHeight: dims.minHeight - stroke.depth,
-                paddingHorizontal: dims.paddingX,
-                marginTop: pressed ? stroke.depth - 2 : 0,
+                backgroundColor: palette.depth,
+                borderRadius: dims.radius,
+                paddingBottom: pressed ? 2 : stroke.depth,
               },
             ]}
           >
-            {loading ? (
-              <ActivityIndicator color={palette.text} />
-            ) : (
-              <DisplayText
-                size={dims.font}
-                color={palette.text}
-                outline={palette.outline}
-                align="center"
-                numberOfLines={2}
-              >
-                {icon ? `${icon} ${label}` : label}
-              </DisplayText>
-            )}
+            <View
+              style={[
+                styles.buttonFace,
+                {
+                  backgroundColor: palette.face,
+                  borderRadius: dims.radius - 3,
+                  minHeight: dims.minHeight - stroke.depth,
+                  paddingHorizontal: dims.paddingX,
+                  marginTop: pressed ? stroke.depth - 2 : 0,
+                },
+              ]}
+            >
+              {loading ? (
+                <ActivityIndicator color={palette.text} />
+              ) : (
+                <DisplayText
+                  size={dims.font}
+                  color={palette.text}
+                  outline={palette.outline}
+                  align="center"
+                  numberOfLines={2}
+                >
+                  {icon ? `${icon} ${label}` : label}
+                </DisplayText>
+              )}
+            </View>
           </View>
         </View>
       )}
@@ -228,8 +258,8 @@ export type CardTone = 'default' | 'vip' | 'primary' | 'danger' | 'success' | 'p
 
 const TONE_RING: Record<Exclude<CardTone, 'default' | 'paper'>, string> = {
   vip: colors.gold,
-  primary: colors.red,
-  danger: colors.red,
+  primary: colors.primary,
+  danger: colors.danger,
   success: colors.green,
 };
 
@@ -281,7 +311,7 @@ export function Chip({
   label,
   selected = false,
   onPress,
-  color = colors.red,
+  color = colors.primary,
   testID,
 }: {
   label: string;
@@ -317,7 +347,7 @@ const BANNER_COLORS: Record<BannerTone, { bg: string; text: string }> = {
   info: { bg: colors.cream, text: colors.textDark },
   success: { bg: colors.green, text: colors.textDark },
   warning: { bg: colors.gold, text: colors.textDark },
-  danger: { bg: colors.red, text: colors.white },
+  danger: { bg: colors.danger, text: colors.textDark },
 };
 
 export function Banner({
@@ -370,8 +400,8 @@ export function TextField({ label, error, hint, ...inputProps }: TextFieldProps)
     <View style={styles.field}>
       <Text style={textStyles.label}>{label.toUpperCase()}</Text>
       <TextInput
-        placeholderTextColor="#8E8478"
-        selectionColor={colors.red}
+        placeholderTextColor="#8A84A8"
+        selectionColor={colors.primary}
         style={[styles.input, error ? styles.inputError : null]}
         accessibilityLabel={label}
         {...inputProps}
@@ -479,7 +509,7 @@ export function LoadingView({ label }: { label: string }): ReactElement {
       <GameBackground />
       <View style={styles.loading}>
         <Mascot size={150} mood="suspicious" />
-        <ActivityIndicator color={colors.red} size="large" />
+        <ActivityIndicator color={colors.primary} size="large" />
         <DisplayText size={18} shadow align="center">
           {label}
         </DisplayText>
@@ -510,6 +540,10 @@ const styles = StyleSheet.create({
     borderTopColor: colors.ink,
   },
   disabled: { opacity: 0.45 },
+  withTail: { marginBottom: TAIL_HEIGHT - 6 },
+  tail: { position: 'absolute', bottom: -(TAIL_HEIGHT - 6) },
+  tailLeft: { left: 22 },
+  tailRight: { right: 22 },
   buttonOuter: {
     borderWidth: stroke.border,
     borderColor: colors.ink,
@@ -597,8 +631,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     minHeight: 54,
   },
-  inputError: { backgroundColor: '#FFE1DF' },
-  fieldError: { fontFamily: fonts.bodyBlack, fontSize: fontSize.small, color: '#FF6B70' },
+  inputError: { backgroundColor: '#FFE3EF' },
+  fieldError: { fontFamily: fonts.bodyBlack, fontSize: fontSize.small, color: colors.danger },
   sheetOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
   sheet: {
     backgroundColor: colors.panel,

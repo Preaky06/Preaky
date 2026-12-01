@@ -10,7 +10,8 @@ import type {
  * Protocole d'échange temps réel (Supabase Broadcast ou moteur local).
  * L'hôte est l'autorité : il distribue les mots, fait avancer l'escalade et arbitre les actions.
  */
-export const PROTOCOL_VERSION = 1;
+/** v2 : mode « Mot à placer » (action `place`, missions privées). */
+export const PROTOCOL_VERSION = 2;
 
 export type ClientAction =
   | { type: 'report_self'; roundId: string; word: string | null }
@@ -22,7 +23,8 @@ export type ClientAction =
       accept: boolean;
       word: string | null;
     }
-  | { type: 'guess'; roundId: string; targetId: string; word: string };
+  | { type: 'guess'; roundId: string; targetId: string; word: string }
+  | { type: 'place'; roundId: string; delta: 1 | -1 };
 
 export type JoinRejectReason = 'room_full' | 'kicked';
 
@@ -114,11 +116,19 @@ function isPublicRoomState(value: unknown): value is PublicRoomState {
   );
 }
 
+function isPlacerMission(value: unknown): boolean {
+  return (
+    value === null ||
+    (isRecord(value) && typeof value.count === 'number' && isNullableString(value.caughtBy))
+  );
+}
+
 function isPrivateHand(value: unknown): value is PrivateHand {
   return (
     isRecord(value) &&
     typeof value.roundId === 'string' &&
     typeof value.playerId === 'string' &&
+    isPlacerMission(value.mission) &&
     Array.isArray(value.words) &&
     value.words.every(
       (word) =>
@@ -179,6 +189,8 @@ function parseClientAction(value: unknown): ClientAction | null {
       return typeof value.targetId === 'string' && typeof value.word === 'string'
         ? { type: 'guess', roundId, targetId: value.targetId, word: value.word }
         : null;
+    case 'place':
+      return value.delta === 1 || value.delta === -1 ? { type: 'place', roundId, delta: value.delta } : null;
     default:
       return null;
   }

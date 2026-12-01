@@ -18,10 +18,8 @@ import type { TopicOrigin } from '../types/game';
 import type { RootStackScreenProps } from '../types/navigation';
 import type { PackOwnership } from '../types/store';
 
-const MASCOT_SIZE = 150;
-/** Largeur du poteau dessiné dans la mascotte (20 unités sur 200), prolongé derrière les panonceaux. */
-const POLE_WIDTH = Math.round((MASCOT_SIZE * 20) / 200);
-const PLATES_WIDTH = 270;
+const MASCOT_SIZE = 132;
+const THREAD_WIDTH = 330;
 
 function StatTile({ label, value, color }: { label: string; value: number; color: string }): ReactElement {
   return (
@@ -115,37 +113,50 @@ export function HomeScreen({ navigation }: RootStackScreenProps<'Home'>): ReactE
             <Banner tone="info" message={`Tu es dans le salon ${room.code}.`} actionLabel="Y retourner" onAction={backToRoom} />
           ) : null}
 
-          {/* Le panneau-mascotte est planté au centre ; les actions sont des panonceaux fixés à son poteau. */}
-          <View style={styles.signpost}>
-            <View style={styles.mascot} pointerEvents="none">
+          {/* La mascotte siffle l'air de rien ; les actions s'enchaînent comme un fil de discussion. */}
+          <View style={styles.hero}>
+            <View pointerEvents="none">
               <Mascot size={MASCOT_SIZE} mood="suspicious" testID="home-mascot" />
             </View>
-            <View style={styles.plates}>
-              <View style={styles.pole} pointerEvents="none" />
-              <AppButton
-                label="Créer un salon"
-                size="lg"
-                variant="primary"
-                onPress={() => navigation.navigate('HostLobby')}
-                disabled={inRoom}
-                testID="home-create-room"
-              />
-              <AppButton
-                label="Rejoindre"
-                size="lg"
-                variant="secondary"
-                onPress={() => navigation.navigate('JoinLobby')}
-                disabled={inRoom}
-                testID="home-join-room"
-              />
-              <AppButton
-                label="Boutique"
-                size="lg"
-                variant="secondary"
-                onPress={() => navigation.navigate('Store')}
-                testID="home-store"
-              />
+            <View style={styles.pitch}>
+              <Text style={styles.pitchText}>
+                Un mot secret s'affiche. Glisse-le dans la conversation…{' '}
+                <Text style={styles.pitchStrong}>sans te faire griller.</Text>
+              </Text>
             </View>
+          </View>
+
+          <View style={styles.thread}>
+            <AppButton
+              label="Créer un salon"
+              size="lg"
+              variant="primary"
+              tail="left"
+              onPress={() => navigation.navigate('HostLobby')}
+              disabled={inRoom}
+              style={styles.bubbleLeft}
+              testID="home-create-room"
+            />
+            <AppButton
+              label="Rejoindre"
+              size="lg"
+              variant="secondary"
+              tail="right"
+              onPress={() => navigation.navigate('JoinLobby')}
+              disabled={inRoom}
+              style={styles.bubbleRight}
+              testID="home-join-room"
+            />
+            <AppButton
+              label="Boutique"
+              icon="🛍️"
+              size="md"
+              variant="vip"
+              tail="left"
+              onPress={() => navigation.navigate('Store')}
+              style={styles.bubbleSmall}
+              testID="home-store"
+            />
           </View>
 
           <View>
@@ -171,7 +182,7 @@ export function HomeScreen({ navigation }: RootStackScreenProps<'Home'>): ReactE
         <Text style={textStyles.body}>
           {online
             ? room.transportKind === 'relay'
-              ? 'Connecté au serveur des Interdits : tes amis rejoignent ton salon depuis leur téléphone en scannant le QR code ou avec le code.'
+              ? 'Connecté au serveur Mine de rien : tes amis rejoignent ton salon depuis leur téléphone en scannant le QR code ou avec le code.'
               : 'Supabase Realtime est configuré : tes amis rejoignent ton salon depuis leur téléphone avec le code.'
             : hasCrossTabChannel()
               ? "Supabase n'est pas configuré. Tu peux jouer contre des joueurs simulés, ou ouvrir un 2e onglet de ce navigateur pour rejoindre ton salon."
@@ -207,7 +218,7 @@ export function HomeScreen({ navigation }: RootStackScreenProps<'Home'>): ReactE
         <View style={styles.statsRow}>
           <StatTile label="Manches" value={stats.roundsPlayed} color={colors.white} />
           <StatTile label="Survies" value={stats.roundsSurvived} color={colors.green} />
-          <StatTile label="Défaites" value={stats.roundsLost} color={colors.red} />
+          <StatTile label="Défaites" value={stats.roundsLost} color={colors.danger} />
         </View>
         <View style={styles.statsRow}>
           <StatTile label="Mots percés" value={stats.wordsFound} color={colors.orange} />
@@ -263,7 +274,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: 'rgba(8, 1, 2, 0.6)',
+    backgroundColor: 'rgba(7, 6, 28, 0.6)',
     borderWidth: 2.5,
     borderColor: colors.ink,
     borderRadius: radius.pill,
@@ -288,20 +299,22 @@ const styles = StyleSheet.create({
   },
   statusDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.ink },
   statusText: { fontFamily: fonts.display, fontSize: 12, paddingTop: 2, color: colors.textDark },
-  signpost: { alignItems: 'center' },
-  mascot: { alignItems: 'center', marginBottom: -56, zIndex: 0 },
-  plates: { width: PLATES_WIDTH, gap: 16, zIndex: 1 },
-  pole: {
-    position: 'absolute',
-    top: -24,
-    bottom: -20,
-    left: PLATES_WIDTH / 2 - POLE_WIDTH / 2,
-    width: POLE_WIDTH,
-    backgroundColor: colors.steel,
-    borderWidth: 3,
-    borderColor: colors.ink,
-    borderRadius: 3,
+  hero: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, alignSelf: 'center', maxWidth: THREAD_WIDTH + 20 },
+  pitch: {
+    flex: 1,
+    backgroundColor: 'rgba(7, 6, 28, 0.55)',
+    borderWidth: 2,
+    borderColor: colors.lavender,
+    borderStyle: 'dashed',
+    borderRadius: radius.md,
+    padding: spacing.md,
   },
+  pitchText: { fontFamily: fonts.bodyBold, fontSize: 15, lineHeight: 21, color: colors.text },
+  pitchStrong: { fontFamily: fonts.bodyBlack, color: colors.primary },
+  thread: { width: '100%', maxWidth: THREAD_WIDTH, alignSelf: 'center', gap: spacing.md },
+  bubbleLeft: { alignSelf: 'flex-start', width: '84%' },
+  bubbleRight: { alignSelf: 'flex-end', width: '72%' },
+  bubbleSmall: { alignSelf: 'flex-start', width: '58%' },
   strip: { marginHorizontal: -spacing.lg },
   statsRow: { flexDirection: 'row', gap: spacing.sm },
   statTile: {

@@ -12,7 +12,7 @@ import { getSupabaseClient, type LesInterditsSupabaseClient } from './supabase';
 /**
  * Transport temps réel d'un salon, choisi automatiquement dans cet ordre :
  * - `supabase` : Realtime Channels (Broadcast pour les messages, Presence pour les connexions) ;
- * - `relay` : serveur WebSocket des Interdits (server/relay.mjs), par exemple hébergé sur Render ;
+ * - `relay` : serveur WebSocket de Mine de rien (server/relay.mjs), par exemple hébergé sur Render ;
  * - `local` : moteur de repli sans serveur. Sur le web, il relie les onglets du même navigateur via
  *   BroadcastChannel ; sur mobile, il fonctionne en solo (hôte + joueurs simulés).
  */
@@ -53,7 +53,7 @@ export function hasCrossTabChannel(): boolean {
 
 /**
  * Adresse du serveur relais :
- * - `EXPO_PUBLIC_RELAY_URL` (ex. wss://les-interdits.onrender.com/ws), pour l'app mobile ;
+ * - `EXPO_PUBLIC_RELAY_URL` (ex. wss://mine-de-rien.onrender.com/ws), pour l'app mobile ;
  * - sinon, pour la version web servie par le relais lui-même (`EXPO_PUBLIC_RELAY_SAME_ORIGIN=1`),
  *   l'adresse /ws du site courant.
  */

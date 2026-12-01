@@ -18,7 +18,7 @@ export function Avatar({ id, nickname, connected = true }: { id: string; nicknam
     <View style={[styles.avatar, { backgroundColor: avatarColor(id) }]}>
       <Text style={styles.avatarLetter}>{(nickname.trim().charAt(0) || '?').toUpperCase()}</Text>
       <View
-        style={[styles.status, { backgroundColor: connected ? colors.green : colors.red }]}
+        style={[styles.status, { backgroundColor: connected ? colors.green : colors.danger }]}
         accessibilityLabel={connected ? 'connecté' : 'déconnecté'}
       />
     </View>
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.sm,
   },
-  rowSelf: { backgroundColor: '#3A1418' },
+  rowSelf: { backgroundColor: '#322C82' },
   avatar: {
     width: 42,
     height: 42,
@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   name: { fontFamily: fonts.bodyBlack, fontSize: 16, color: colors.text, flexShrink: 1 },
   detail: { fontFamily: fonts.body, fontSize: 12, color: colors.textMuted },
-  offline: { fontFamily: fonts.bodyBlack, fontSize: 12, color: colors.red },
+  offline: { fontFamily: fonts.bodyBlack, fontSize: 12, color: colors.danger },
   remove: {
     width: 32,
     height: 32,

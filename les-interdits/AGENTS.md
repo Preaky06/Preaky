@@ -31,7 +31,8 @@ Run `npm run typecheck` and `npm test` before declaring any task done.
 
 ## Project map
 
-- `src/services/roomEngine.ts`: host-authoritative game engine (pure TS, no React). Covered by `npm test`.
+- `src/services/roomEngine.ts`: host-authoritative game engine (pure TS, no React), two variants: `mot_a_placer` (default, « Mine de rien ») and `interdits`. Covered by `npm test`.
+- The user-facing name is « Mine de rien »; internal identifiers (`les-interdits` folder, storage keys, `useLesInterditsRoom`) are kept on purpose to preserve saved data.
 - `src/services/realtime.ts`: Supabase Realtime transport, with an automatic local fallback when env vars are missing.
 - `src/data/topics.ts`: 32 topics (4 packs) + `generateCustomTopic`.
 - `supabase/schema.sql`: tables, triggers and dev RLS policies.

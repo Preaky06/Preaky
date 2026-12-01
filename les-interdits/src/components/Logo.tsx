@@ -3,17 +3,16 @@ import { StyleSheet, View } from 'react-native';
 import { colors, stroke } from '../constants/theme';
 import { DisplayText } from './typography';
 
-/** Logo « LES INTERDITS » : le mot principal posé sur une barre rouge de panneau, cernée d'encre. */
+/** Logo « MINE DE RIEN » : « DE RIEN » surligné au feutre jaune, comme le mot qu'on glisse en douce. */
 export function Logo({ size = 44 }: { size?: number }): ReactElement {
   return (
-    <View style={styles.logo} accessibilityRole="header" accessibilityLabel="Les Interdits">
-      <DisplayText size={Math.round(size * 0.45)} color={colors.white} outline align="center">
-        Les
+    <View style={styles.logo} accessibilityRole="header" accessibilityLabel="Mine de rien">
+      <DisplayText size={Math.round(size * 0.95)} color={colors.white} outline shadow align="center">
+        Mine
       </DisplayText>
-      <View style={styles.wordWrap}>
-        <View style={[styles.bar, { height: size * 0.95, top: size * 0.1 }]} />
-        <DisplayText size={size} color={colors.white} outline shadow align="center">
-          Interdits
+      <View style={styles.highlight}>
+        <DisplayText size={Math.round(size * 0.82)} color={colors.textDark} align="center">
+          de rien
         </DisplayText>
       </View>
     </View>
@@ -22,16 +21,15 @@ export function Logo({ size = 44 }: { size?: number }): ReactElement {
 
 const styles = StyleSheet.create({
   logo: { alignItems: 'center' },
-  wordWrap: { alignItems: 'center', justifyContent: 'center', marginTop: -4, paddingHorizontal: 18 },
-  bar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    backgroundColor: colors.red,
+  highlight: {
+    marginTop: -6,
+    backgroundColor: colors.primary,
     borderWidth: stroke.border,
     borderBottomWidth: 7,
     borderColor: colors.ink,
     borderRadius: 10,
+    paddingHorizontal: 16,
+    paddingBottom: 2,
     transform: [{ rotate: '-3deg' }],
   },
 });

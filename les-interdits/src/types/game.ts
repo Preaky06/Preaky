@@ -10,6 +10,18 @@ export type TopicOrigin = TopicPackId | 'custom';
 
 export type GameMode = 'duel_1v1' | 'group_rotation';
 
+/**
+ * Variante de jeu :
+ * - `mot_a_placer` : chacun glisse son mot secret dans la conversation sans se faire griller ;
+ * - `interdits` : chacun évite ses mots interdits, de plus en plus nombreux.
+ */
+export type GameVariant = 'mot_a_placer' | 'interdits';
+
+/** Objectif du mode « Mot à placer » : un nombre de placements imposé, ou le plus possible. */
+export type PlacerGoal = { kind: 'quota'; times: 2 | 3 | 5 } | { kind: 'max' };
+
+export type PlacerDurationSec = 120 | 180 | 300;
+
 export type EscalationIntervalSec = 20 | 25 | 35;
 
 export type TopicDifficulty = 'facile' | 'moyen' | 'difficile' | 'extreme';
@@ -47,14 +59,20 @@ export type PublicTopicChoice =
   | { kind: 'fixed' | 'custom'; title: string; difficulty: TopicDifficulty };
 
 export interface RoomSettings {
+  variant: GameVariant;
   mode: GameMode;
   escalationIntervalSec: EscalationIntervalSec;
+  placerGoal: PlacerGoal;
+  placerDurationSec: PlacerDurationSec;
   topicChoice: TopicChoice;
 }
 
 export interface PublicRoomSettings {
+  variant: GameVariant;
   mode: GameMode;
   escalationIntervalSec: EscalationIntervalSec;
+  placerGoal: PlacerGoal;
+  placerDurationSec: PlacerDurationSec;
   topicChoice: PublicTopicChoice;
 }
 
@@ -68,11 +86,21 @@ export interface ForbiddenWord {
   foundBy: string[];
 }
 
-/** Liste privée d'un joueur : seuls les mots déjà révélés sont transmis. */
+/** Mission privée du mode « Mot à placer » : compteur secret et statut « grillé ». */
+export interface PlacerMission {
+  count: number;
+  caughtBy: string | null;
+}
+
+/**
+ * Liste privée d'un joueur : mots interdits déjà révélés (mode Interdits) ou mot à placer
+ * (un seul mot, avec sa mission, en mode « Mot à placer »).
+ */
 export interface PrivateHand {
   roundId: string;
   playerId: string;
   words: ForbiddenWord[];
+  mission: PlacerMission | null;
 }
 
 export interface PendingAccusation {
@@ -104,12 +132,17 @@ export interface RoundState {
   /** Nombre de mots de chaque joueur percés par les autres. */
   foundCounts: Record<string, number>;
   pendingAccusation: PendingAccusation | null;
+  variant: GameVariant;
+  /** Mode « Mot à placer » : objectif et joueurs déjà grillés (joueur → qui l'a grillé). */
+  placer: { goal: PlacerGoal; caughtBy: Record<string, string> } | null;
 }
 
 export type RoundEndReason =
   | 'self_report'
   | 'accusation_confirmed'
   | 'sudden_death'
+  | 'time_up'
+  | 'all_caught'
   | 'host_ended'
   | 'abandoned';
 
@@ -123,6 +156,8 @@ export interface RevealedHand {
   playerId: string;
   nickname: string;
   words: { word: string; foundBy: string[] }[];
+  /** Mode « Mot à placer » : bilan de la mission. */
+  mission: (PlacerMission & { success: boolean }) | null;
 }
 
 export interface PlayerStanding {
@@ -142,6 +177,8 @@ export interface RoundResult {
   endedAt: number;
   durationMs: number;
   endReason: RoundEndReason;
+  variant: GameVariant;
+  placerGoal: PlacerGoal | null;
   loserId: string | null;
   triggerWord: string | null;
   reportedById: string | null;

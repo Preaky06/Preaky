@@ -148,7 +148,7 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
             returnKeyType="done"
             onSubmitEditing={() => void generate()}
             error={generationError}
-            hint="Chaque joueur recevra 5 mots progressifs tirés du vivier généré (1 initial + 4 d'escalade)."
+            hint="Le thème lance la conversation. En variante Interdits, chacun reçoit jusqu'à 5 mots tirés du vivier généré."
             testID="custom-theme-input"
           />
           <AppButton
@@ -182,7 +182,7 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
               {revealWords ? (
                 <View style={uiStyles.wrapRow}>
                   {generated.wordPool.map((word) => (
-                    <Chip key={word} label={word} color={colors.red} />
+                    <Chip key={word} label={word} color={colors.danger} />
                   ))}
                 </View>
               ) : null}
@@ -217,8 +217,8 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
       ) : (
         <Card tone="vip">
           <Text style={textStyles.body}>
-            Entre un thème libre (« Road trip en voiture », « Soirée raclette »…) et obtiens un sujet complet avec ses mots
-            interdits progressifs.
+            Entre un thème libre (« Road trip en voiture », « Soirée raclette »…) et obtiens un sujet de conversation complet,
+            avec son vivier de mots pour la variante Interdits.
           </Text>
           <AppButton label="Débloquer avec le Pass VIP" variant="vip" onPress={() => navigation.navigate('Store')} />
         </Card>
@@ -230,7 +230,7 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
         return (
           <View key={pack.id} style={styles.packSection}>
             <View style={styles.packHeader}>
-              <Polaroid caption={pack.shortName} width={96} rotate={index % 2 === 0 ? 3 : -3} fastenerColor={colors.red}>
+              <Polaroid caption={pack.shortName} width={96} rotate={index % 2 === 0 ? 3 : -3} fastenerColor={colors.danger}>
                 <PackArt origin={pack.id} width={69} locked={!unlocked} />
               </Polaroid>
               <View style={styles.packInfo}>
@@ -273,7 +273,7 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
           </View>
         );
       })}
-      <Text style={[textStyles.tiny, styles.center]}>Les mots interdits restent secrets : chacun découvre les siens en jeu.</Text>
+      <Text style={[textStyles.tiny, styles.center]}>Les mots restent secrets : chacun découvre le sien en jeu.</Text>
     </Screen>
   );
 }
@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.xs,
   },
-  topicRowSelected: { backgroundColor: '#3A1418', borderColor: colors.ink },
+  topicRowSelected: { backgroundColor: '#322C82', borderColor: colors.ink },
   topicRowLocked: { opacity: 0.6 },
   topicHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   generated: {

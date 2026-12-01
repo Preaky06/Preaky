@@ -8,7 +8,7 @@ import { PlayerList } from '../components/PlayerList';
 import { QrScannerSheet } from '../components/QrScannerSheet';
 import { DisplayText, textStyles } from '../components/typography';
 import { AppButton, Banner, Card, ConfirmDialog, LoadingView, SectionTitle, Screen, TextField, uiStyles } from '../components/ui';
-import { MODE_LABELS } from '../constants/game';
+import { MODE_LABELS, VARIANT_LABELS } from '../constants/game';
 import { colors, difficultyMeta, spacing } from '../constants/theme';
 import { useLesInterditsRoom } from '../hooks/useLesInterditsRoom';
 import { useRoomExitGuard } from '../hooks/useRoomExitGuard';
@@ -115,8 +115,8 @@ export function JoinLobbyScreen({ navigation, route }: RootStackScreenProps<'Joi
         <View style={styles.center}>
           <Mascot size={140} mood="suspicious" />
           <Text style={[textStyles.muted, styles.centerText]}>
-            Scanne le QR code du salon de l'hôte ou tape son code. Rejoindre est toujours gratuit : tu verras uniquement
-            tes propres mots interdits.
+            Scanne le QR code du salon de l'hôte ou tape son code. Rejoindre est toujours gratuit, et ton mot secret
+            n'apparaît que sur ton écran.
           </Text>
         </View>
         <TextField
@@ -133,7 +133,7 @@ export function JoinLobbyScreen({ navigation, route }: RootStackScreenProps<'Joi
           returnKeyType="go"
           onSubmitEditing={() => void join()}
           error={joinError ?? (isGuest && room.status === 'error' ? room.error : null)}
-          hint="Format : LI- suivi de 3 caractères (le préfixe LI- est facultatif)."
+          hint="Format : MR- suivi de 3 caractères (le préfixe MR- est facultatif)."
           testID="join-code-input"
         />
         {Platform.OS !== 'web' ? (
@@ -201,8 +201,19 @@ export function JoinLobbyScreen({ navigation, route }: RootStackScreenProps<'Joi
         {settings ? (
           <Card>
             <SectionTitle title="Réglages de l'hôte" />
-            <Text style={textStyles.bodyStrong}>Mode : {MODE_LABELS[settings.mode].title}</Text>
-            <Text style={textStyles.bodyStrong}>Escalade : un nouveau mot toutes les {settings.escalationIntervalSec} s</Text>
+            <Text style={textStyles.bodyStrong} testID="join-settings-variant">
+              Variante : {VARIANT_LABELS[settings.variant].title}
+            </Text>
+            <Text style={textStyles.bodyStrong}>Joueurs : {MODE_LABELS[settings.mode].title}</Text>
+            {settings.variant === 'mot_a_placer' ? (
+              <Text style={textStyles.bodyStrong}>
+                Objectif : placer ton mot{' '}
+                {settings.placerGoal.kind === 'max' ? 'le plus de fois possible' : `${settings.placerGoal.times} fois`} en{' '}
+                {settings.placerDurationSec / 60} min
+              </Text>
+            ) : (
+              <Text style={textStyles.bodyStrong}>Escalade : un nouveau mot toutes les {settings.escalationIntervalSec} s</Text>
+            )}
             <Text style={textStyles.bodyStrong}>
               Sujet :{' '}
               {topicChoice && topicChoice.kind !== 'random'

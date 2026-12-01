@@ -63,7 +63,7 @@ export function PackCard({
           caption={priceLabel}
           width={POLAROID_WIDTH}
           rotate={rotate}
-          fastenerColor={isVipCard ? colors.gold : highlighted ? colors.red : colors.ink}
+          fastenerColor={isVipCard ? colors.gold : highlighted ? colors.primary : colors.danger}
         >
           <PackArt origin={origin} width={POLAROID_WIDTH - 27} locked={status === 'locked'} />
         </Polaroid>

@@ -10,7 +10,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { randomId, roundHasLoser, sanitizeNickname, validateNickname } from '../logic/gameRules';
+import { randomId, roundOutcomeFor, sanitizeNickname, validateNickname } from '../logic/gameRules';
 import { triggerFailureHaptic, triggerSuccessHaptic } from '../services/hapticsService';
 import {
   EMPTY_STATS,
@@ -92,15 +92,14 @@ function applyRoundToStats(stats: PlayerStats, result: RoundResult, selfId: stri
     wordsFound: stats.wordsFound + wordsFound,
     totalPoints: stats.totalPoints + (result.points[selfId]?.total ?? 0),
   };
-  if (roundHasLoser(result.endReason) && result.loserId !== null) {
-    if (result.loserId === selfId) {
-      next.roundsLost += 1;
-      next.currentStreak = 0;
-    } else {
-      next.roundsSurvived += 1;
-      next.currentStreak += 1;
-      next.bestStreak = Math.max(next.bestStreak, next.currentStreak);
-    }
+  const outcome = roundOutcomeFor(result, selfId);
+  if (outcome === 'lost') {
+    next.roundsLost += 1;
+    next.currentStreak = 0;
+  } else if (outcome === 'won') {
+    next.roundsSurvived += 1;
+    next.currentStreak += 1;
+    next.bestStreak = Math.max(next.bestStreak, next.currentStreak);
   } else {
     next.draws += 1;
   }

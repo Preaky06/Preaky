@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from 'react';
 import { AppState, Platform } from 'react-native';
-import { roundHasLoser } from '../logic/gameRules';
+import { roundOutcomeFor } from '../logic/gameRules';
 import {
   triggerFailureHaptic,
   triggerNewWordHaptic,
@@ -28,7 +28,11 @@ import type {
   EscalationIntervalSec,
   ForbiddenWord,
   GameMode,
+  GameVariant,
   GuessFeedback,
+  PlacerDurationSec,
+  PlacerGoal,
+  PlacerMission,
   Player,
   RoomSettings,
   RoundResult,
@@ -56,8 +60,10 @@ export interface RoomContextValue extends RoomViewState {
   isParticipant: boolean;
   /** Autres participants de la manche en cours (ou autres joueurs du salon hors manche). */
   opponents: Player[];
-  /** Mots interdits visibles du joueur local pour la manche en cours. */
+  /** Mots interdits visibles (mode Interdits) ou mot à placer (mode « Mot à placer ») du joueur local. */
   myWords: ForbiddenWord[];
+  /** Mode « Mot à placer » : compteur secret et statut « grillé » du joueur local. */
+  myMission: PlacerMission | null;
   activeAccusation: IncomingAccusation | null;
   currentFeedback: GuessFeedback | null;
   lastResult: RoundResult | null;
@@ -68,8 +74,11 @@ export interface RoomContextValue extends RoomViewState {
   joinRoom(code: string): Promise<ActionResult>;
   leaveRoom(): Promise<void>;
   resetIfInactive(): void;
+  setVariant(variant: GameVariant): ActionResult;
   setMode(mode: GameMode): ActionResult;
   setEscalationInterval(seconds: EscalationIntervalSec): ActionResult;
+  setPlacerGoal(goal: PlacerGoal): ActionResult;
+  setPlacerDuration(seconds: PlacerDurationSec): ActionResult;
   setTopicChoice(choice: TopicChoice): ActionResult;
   addBot(): ActionResult;
   removePlayer(playerId: string): ActionResult;
@@ -81,6 +90,8 @@ export interface RoomContextValue extends RoomViewState {
   respondToAccusation(accept: boolean, word: string | null): Promise<ActionResult>;
   /** « J'ai deviné son mot ! » : point bonus d'observation si le mot est bien dans sa liste affichée. */
   declareGuess(targetId: string, word: string): Promise<ActionResult>;
+  /** Mode « Mot à placer » : +1 quand le joueur a placé son mot, −1 pour corriger. */
+  placeWord(delta: 1 | -1): Promise<ActionResult>;
   endRoundAsDraw(): ActionResult;
   returnToLobby(): ActionResult;
   dismissNotice(noticeId: string): void;
@@ -89,8 +100,8 @@ export interface RoomContextValue extends RoomViewState {
 const RoomContext = createContext<RoomContextValue | null>(null);
 
 function computeOutcome(result: RoundResult, selfId: string): RoundEndOutcome {
-  if (!roundHasLoser(result.endReason) || result.loserId === null) return 'draw';
-  return result.loserId === selfId ? 'defeat' : 'victory';
+  const outcome = roundOutcomeFor(result, selfId);
+  return outcome === 'lost' ? 'defeat' : outcome === 'won' ? 'victory' : 'draw';
 }
 
 export function RoomProvider({ children }: { children: ReactNode }): ReactElement {
@@ -133,6 +144,8 @@ export function RoomProvider({ children }: { children: ReactNode }): ReactElemen
     () => (round && state.myHand && state.myHand.roundId === round.roundId ? state.myHand.words : []),
     [round, state.myHand],
   );
+  const myMission =
+    round && state.myHand && state.myHand.roundId === round.roundId ? state.myHand.mission : null;
   const opponents = useMemo(
     () =>
       round
@@ -222,6 +235,7 @@ export function RoomProvider({ children }: { children: ReactNode }): ReactElemen
       isParticipant,
       opponents,
       myWords,
+      myMission,
       activeAccusation,
       currentFeedback,
       lastResult,
@@ -239,8 +253,11 @@ export function RoomProvider({ children }: { children: ReactNode }): ReactElemen
       joinRoom,
       leaveRoom: () => engine.leaveRoom(),
       resetIfInactive: () => engine.resetIfInactive(),
+      setVariant: (variant) => updateSettings({ variant }),
       setMode: (mode) => updateSettings({ mode }),
       setEscalationInterval: (seconds) => updateSettings({ escalationIntervalSec: seconds }),
+      setPlacerGoal: (placerGoal) => updateSettings({ placerGoal }),
+      setPlacerDuration: (placerDurationSec) => updateSettings({ placerDurationSec }),
       setTopicChoice: (topicChoice) => updateSettings({ topicChoice }),
       addBot: () => engine.addBot(),
       removePlayer: (playerId) => engine.removePlayer(playerId),
@@ -262,6 +279,7 @@ export function RoomProvider({ children }: { children: ReactNode }): ReactElemen
       },
       declareGuess: (targetId, word) =>
         engine.submitAction((roundId) => ({ type: 'guess', roundId, targetId, word })),
+      placeWord: (delta) => engine.submitAction((roundId) => ({ type: 'place', roundId, delta })),
       endRoundAsDraw: () => engine.endRoundAsHost(),
       returnToLobby: () => engine.returnToLobby(),
       dismissNotice,
@@ -274,6 +292,7 @@ export function RoomProvider({ children }: { children: ReactNode }): ReactElemen
       isParticipant,
       opponents,
       myWords,
+      myMission,
       activeAccusation,
       currentFeedback,
       lastResult,

@@ -12,12 +12,12 @@ interface ArtSpec {
   accessory: MascotAccessory;
 }
 
-/** Fonds volontairement non rouges pour que le panneau-mascotte ressorte. */
+/** Fonds contrastés pour que la mascotte (bulle claire) ressorte. */
 const ART: Record<TopicOrigin, ArtSpec> = {
-  essentiels: { background: '#EADBC4', mood: 'happy', accessory: 'none' },
+  essentiels: { background: colors.sky, mood: 'happy', accessory: 'none' },
   pack_entre_potes: { background: colors.purple, mood: 'happy', accessory: 'party' },
   pack_culture_pop: { background: colors.navy, mood: 'shocked', accessory: 'glasses' },
-  pack_piege_absolu: { background: '#1A1A1A', mood: 'shocked', accessory: 'sweat' },
+  pack_piege_absolu: { background: '#2A2A3A', mood: 'shocked', accessory: 'sweat' },
   custom: { background: '#E6A91C', mood: 'happy', accessory: 'crown' },
 };
 
@@ -27,7 +27,7 @@ function CoffeeMug(): ReactElement {
       <Path d="M 8 -6 Q 2 -14 8 -22 M 18 -6 Q 12 -14 18 -22" stroke={colors.steelShade} strokeWidth={3} fill="none" strokeLinecap="round" />
       <Path d="M 28 8 Q 40 8 40 20 Q 40 30 28 30" stroke={INK} strokeWidth={4} fill="none" />
       <Rect x={0} y={0} width={30} height={36} rx={5} fill={colors.white} stroke={INK} strokeWidth={3.5} />
-      <Rect x={0} y={12} width={30} height={7} fill={colors.red} />
+      <Rect x={0} y={12} width={30} height={7} fill={colors.danger} />
       <Rect x={0} y={0} width={30} height={36} rx={5} fill="none" stroke={INK} strokeWidth={3.5} />
     </G>
   );
@@ -37,7 +37,7 @@ function Confetti(): ReactElement {
   const bits = [
     { x: 14, y: 16, c: colors.gold, r: 20 },
     { x: 30, y: 44, c: colors.green, r: -30 },
-    { x: 128, y: 14, c: colors.red, r: 40 },
+    { x: 128, y: 14, c: colors.danger, r: 40 },
     { x: 146, y: 46, c: colors.gold, r: -10 },
     { x: 18, y: 78, c: colors.sky, r: 60 },
     { x: 140, y: 86, c: colors.green, r: 15 },
@@ -68,7 +68,7 @@ function Popcorn(): ReactElement {
       <Circle cx={20} cy={-4} r={8} fill="#FFF3C4" stroke={INK} strokeWidth={2.5} />
       <Circle cx={32} cy={2} r={8} fill="#FFF3C4" stroke={INK} strokeWidth={2.5} />
       <Path d="M 0 6 L 40 6 L 34 54 L 6 54 Z" fill={colors.white} stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />
-      <Path d="M 10 6 L 13 54 M 20 6 L 20 54 M 30 6 L 27 54" stroke={colors.red} strokeWidth={5} />
+      <Path d="M 10 6 L 13 54 M 20 6 L 20 54 M 30 6 L 27 54" stroke={colors.danger} strokeWidth={5} />
       <Path d="M 0 6 L 40 6 L 34 54 L 6 54 Z" fill="none" stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />
     </G>
   );
@@ -144,14 +144,14 @@ function Decor({ origin }: { origin: TopicOrigin }): ReactElement {
   }
 }
 
-/** Illustration d'un pack (photo du polaroïd) : le panneau-mascotte mis en scène selon le thème. */
+/** Illustration d'un pack (photo du polaroïd) : la mascotte mise en scène selon le thème. */
 export function PackArt({ origin, width, locked = false }: { origin: TopicOrigin; width: number; locked?: boolean }): ReactElement {
   const spec = ART[origin];
   return (
     <Svg width={width} height={(width * 120) / 160} viewBox="0 0 160 120">
       <Rect x={0} y={0} width={160} height={120} fill={spec.background} />
       <Decor origin={origin} />
-      <G transform="translate(37 10) scale(0.43)">
+      <G transform="translate(32 15) scale(0.48)">
         <MascotShapes mood={spec.mood} accessory={spec.accessory} />
       </G>
       {locked ? (

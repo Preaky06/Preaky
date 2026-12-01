@@ -2,7 +2,7 @@ import { parseEnvelope, parsePresenceMember, type PresenceMember } from '../type
 import type { RoomTransport, RoomTransportOptions } from './realtime';
 
 /**
- * Transport « relais » : WebSocket vers le serveur des Interdits (server/relay.mjs), qui diffuse les
+ * Transport « relais » : WebSocket vers le serveur de Mine de rien (server/relay.mjs), qui diffuse les
  * messages d'un salon à ses autres membres et tient la liste de présence. Protocole relais v1 :
  * - client → serveur : `join` (salon + présence), `msg` (enveloppe à diffuser), `leave` ;
  * - serveur → client : `joined`, `presence` (membres du salon), `msg`, `error`.

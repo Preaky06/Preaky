@@ -60,7 +60,7 @@ async function main(): Promise<void> {
     const home = await fetch(`${http}/`);
     assert.equal(home.status, 200);
     assert.match(home.headers.get('content-type') ?? '', /text\/html/);
-    assert.equal((await fetch(`${http}/rejoindre/LI-7KQ`)).status, 200, 'route de l’app servie par index.html');
+    assert.equal((await fetch(`${http}/rejoindre/MR-7KQ`)).status, 200, 'route de l’app servie par index.html');
     const asset = await fetch(`${http}/assets/app.js`);
     assert.equal(asset.status, 200);
     assert.match(asset.headers.get('cache-control') ?? '', /immutable/);
@@ -78,7 +78,7 @@ async function main(): Promise<void> {
     const socket = new WebSocket(relayUrl);
     const reply = await new Promise<string>((resolve, reject) => {
       socket.onopen = () =>
-        socket.send(JSON.stringify({ t: 'join', room: 'LI-0O0', member: { playerId: 'x', nickname: 'X', isHost: false, onlineAt: 1 } }));
+        socket.send(JSON.stringify({ t: 'join', room: 'MR-0O0', member: { playerId: 'x', nickname: 'X', isHost: false, onlineAt: 1 } }));
       socket.onmessage = (event: MessageEvent) => resolve(String(event.data));
       socket.onerror = () => reject(new Error('socket'));
     });
@@ -102,6 +102,7 @@ async function main(): Promise<void> {
     assert.deepEqual(await guest.joinRoom(code, { playerId: 'guest', nickname: 'Max' }), { ok: true });
     await waitFor(() => host.getSnapshot().room?.players.length === 2, 'invité visible chez l’hôte');
 
+    assert.ok(host.updateSettings({ variant: 'interdits' }).ok);
     assert.ok(host.startRound().ok);
     await waitFor(() => guest.getSnapshot().myHand?.words.length === 1, 'main de l’invité');
     const hostWord = defined(host.getSnapshot().myHand?.words[0]?.word, 'mot hôte');
@@ -137,7 +138,7 @@ async function main(): Promise<void> {
 
   await test('un code de salon inexistant échoue proprement', async () => {
     const lonely = newEngine();
-    const outcome = await lonely.joinRoom('LI-ZZZ', { playerId: 'x', nickname: 'Seul' });
+    const outcome = await lonely.joinRoom('MR-ZZZ', { playerId: 'x', nickname: 'Seul' });
     assert.equal(outcome.ok, false);
     assert.equal(lonely.getSnapshot().status, 'error');
   });

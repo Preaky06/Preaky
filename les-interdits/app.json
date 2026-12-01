@@ -1,21 +1,21 @@
 {
   "expo": {
-    "name": "Les Interdits",
-    "slug": "les-interdits",
+    "name": "Mine de rien",
+    "slug": "mine-de-rien",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "scheme": "lesinterdits",
+    "scheme": ["minederien", "lesinterdits"],
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#0B0B12",
+    "backgroundColor": "#0E0C33",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.lesinterdits.app"
+      "bundleIdentifier": "com.minederien.app"
     },
     "android": {
-      "package": "com.lesinterdits.app",
+      "package": "com.minederien.app",
       "adaptiveIcon": {
-        "backgroundColor": "#0B0B12",
+        "backgroundColor": "#0E0C33",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -29,7 +29,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Les Interdits utilise la caméra pour scanner le QR code d'invitation d'un salon.",
+          "cameraPermission": "Mine de rien utilise la caméra pour scanner le QR code d'invitation d'un salon.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }

@@ -1,10 +1,10 @@
 -- ════════════════════════════════════════════════════════════════════════════
--- Les Interdits — schéma Supabase
+-- Mine de rien — schéma Supabase
 -- À exécuter dans Supabase > SQL Editor (idempotent : peut être relancé).
 --
 -- Le temps réel (salon, mots interdits, escalade) passe par Realtime Broadcast
 -- et Presence, qui ne nécessitent aucune table. Ces tables conservent :
---   • rooms        : salons et réservation des codes LI-XXX actifs
+--   • rooms        : salons et réservation des codes MR-XXX actifs
 --   • room_players : joueurs ayant rejoint chaque salon
 --   • game_rounds  : historique des manches (sujet, perdant, points, listes révélées)
 --
@@ -30,7 +30,7 @@ $$;
 create table if not exists public.rooms (
   id                       uuid primary key default gen_random_uuid(),
   code                     text not null
-                           check (code ~ '^LI-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{3}$'),
+                           check (code ~ '^(MR|LI)-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{3}$'),
   host_player_id           text not null check (char_length(host_player_id) between 1 and 64),
   host_nickname            text not null check (char_length(host_nickname) between 1 and 24),
   mode                     text not null default 'duel_1v1'
@@ -96,7 +96,7 @@ create table if not exists public.game_rounds (
                                             'pack_piege_absolu', 'custom')),
   end_reason       text not null
                    check (end_reason in ('self_report', 'accusation_confirmed', 'sudden_death',
-                                         'host_ended', 'abandoned')),
+                                         'time_up', 'all_caught', 'host_ended', 'abandoned')),
   loser_player_id  text,
   trigger_word     text,
   words_revealed   smallint not null check (words_revealed between 1 and 5),
@@ -111,6 +111,16 @@ create table if not exists public.game_rounds (
     (end_reason in ('self_report', 'accusation_confirmed')) = (loser_player_id is not null)
   )
 );
+
+-- Bases créées avec une version antérieure du schéma : mise à jour idempotente des contraintes
+-- (mode « Mot à placer » : fins time_up / all_caught ; codes MR-XXX, les anciens LI-XXX restent valides).
+alter table public.game_rounds drop constraint if exists game_rounds_end_reason_check;
+alter table public.game_rounds add constraint game_rounds_end_reason_check
+  check (end_reason in ('self_report', 'accusation_confirmed', 'sudden_death',
+                        'time_up', 'all_caught', 'host_ended', 'abandoned'));
+alter table public.rooms drop constraint if exists rooms_code_check;
+alter table public.rooms add constraint rooms_code_check
+  check (code ~ '^(MR|LI)-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{3}$');
 
 create index if not exists game_rounds_room_idx on public.game_rounds (room_id, round_number);
 create index if not exists game_rounds_loser_idx on public.game_rounds (loser_player_id)

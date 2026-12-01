@@ -68,7 +68,7 @@ export function PackStrip({
             width={ITEM_WIDTH}
             rotate={TILTS[index % TILTS.length] ?? 0}
             fastener="clip"
-            fastenerColor={index % 2 === 0 ? colors.red : colors.ink}
+            fastenerColor={index % 2 === 0 ? colors.primary : colors.danger}
             onPress={() => onOpen(item.origin)}
             accessibilityLabel={`Pack ${item.caption}, ${item.status}. Voir les sujets`}
             testID={`pack-strip-${item.origin}`}

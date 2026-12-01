@@ -1,10 +1,14 @@
 import { GAME_RULES, NICKNAME_MAX_LENGTH, NICKNAME_MIN_LENGTH } from '../constants/game';
+import { PLACER_WORDS } from '../data/placerWords';
 import type {
+  PlacerGoal,
+  PlacerMission,
   Player,
   PlayerStanding,
   PointsBreakdown,
   PublicTopic,
   RoundEndReason,
+  RoundResult,
   Topic,
 } from '../types/game';
 
@@ -58,7 +62,9 @@ export function randomId(prefix: string, random: RandomSource = Math.random): st
   return `${prefix}_${body}`;
 }
 
-export const ROOM_CODE_PREFIX = 'LI-';
+export const ROOM_CODE_PREFIX = 'MR-';
+/** Préfixes acceptés à la saisie : MR (Mine de rien) et LI (anciens codes « Les Interdits »). */
+const ROOM_CODE_INPUT_PREFIXES = ['MR', 'LI'];
 /** Alphabet sans caractères ambigus (0/O, 1/I/L) : 31^3 = 29 791 codes possibles. */
 export const ROOM_CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 const ROOM_CODE_SUFFIX_LENGTH = 3;
@@ -71,10 +77,11 @@ export function generateRoomCode(random: RandomSource = Math.random): string {
   return `${ROOM_CODE_PREFIX}${suffix}`;
 }
 
-/** Accepte "LI-7KQ", "li7kq", "7kq", "li 7kq" et renvoie "LI-7KQ" (ou null si invalide). */
+/** Accepte "MR-7KQ", "mr7kq", "7kq", "mr 7kq" et renvoie "MR-7KQ" (ou null si invalide). */
 export function normalizeRoomCode(input: string): string | null {
   const compact = input.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const suffix = compact.startsWith('LI') && compact.length === 5 ? compact.slice(2) : compact;
+  const prefixed = compact.length === 5 && ROOM_CODE_INPUT_PREFIXES.some((prefix) => compact.startsWith(prefix));
+  const suffix = prefixed ? compact.slice(2) : compact;
   if (suffix.length !== ROOM_CODE_SUFFIX_LENGTH) return null;
   for (const char of suffix) {
     if (!ROOM_CODE_ALPHABET.includes(char)) return null;
@@ -82,14 +89,14 @@ export function normalizeRoomCode(input: string): string | null {
   return `${ROOM_CODE_PREFIX}${suffix}`;
 }
 
-/** Segment de chemin des liens d'invitation : `<schéma>://rejoindre/LI-7KQ`. */
+/** Segment de chemin des liens d'invitation : `<schéma>://rejoindre/MR-7KQ`. */
 export const JOIN_LINK_PATH = 'rejoindre';
 
 /**
  * Extrait le code d'un lien d'invitation (QR code, lien partagé) :
- * - `…/rejoindre/LI-7KQ` (application mobile, Expo Go compris) ;
- * - `…#LI-7KQ` (version web, où seul le fragment survit à l'hébergement statique) ;
- * - un code seul (`LI-7KQ`, `7kq`).
+ * - `…/rejoindre/MR-7KQ` (application mobile, Expo Go compris) ;
+ * - `…#MR-7KQ` (version web, où seul le fragment survit à l'hébergement statique) ;
+ * - un code seul (`MR-7KQ`, `7kq`).
  * Renvoie null pour tout autre contenu.
  */
 export function parseJoinLink(text: string): string | null {
@@ -246,17 +253,30 @@ export function computeRoundPoints(
   return points;
 }
 
+/** Issue d'une manche pour un joueur : il l'emporte, la perd, ou ni l'un ni l'autre. */
+export type RoundOutcome = 'won' | 'lost' | 'draw';
+
+/** Variante Interdits : seul le perdant perd, les autres survivent ; pas de perdant = égalité. */
+export function interditsOutcomes(
+  participantIds: readonly string[],
+  reason: RoundEndReason,
+  loserId: string | null,
+): Record<string, RoundOutcome> {
+  const hasLoser = roundHasLoser(reason) && loserId !== null;
+  return Object.fromEntries(
+    participantIds.map((id) => [id, hasLoser ? (id === loserId ? 'lost' : 'won') : 'draw']),
+  );
+}
+
 export function updateStandings(
   previous: readonly PlayerStanding[],
   players: readonly Player[],
   participantIds: readonly string[],
   points: Readonly<Record<string, PointsBreakdown>>,
-  reason: RoundEndReason,
-  loserId: string | null,
+  outcomes: Readonly<Record<string, RoundOutcome>>,
   wordsFoundByPlayer: Readonly<Record<string, number>>,
 ): PlayerStanding[] {
   const byId = new Map<string, PlayerStanding>(previous.map((s) => [s.playerId, { ...s }]));
-  const hasLoser = roundHasLoser(reason) && loserId !== null;
   for (const player of players) {
     const current = byId.get(player.id);
     byId.set(
@@ -278,12 +298,102 @@ export function updateStandings(
     if (!standing) continue;
     standing.points += points[id]?.total ?? 0;
     standing.wordsFound += wordsFoundByPlayer[id] ?? 0;
-    if (hasLoser) {
-      if (id === loserId) standing.roundsLost += 1;
-      else standing.roundsSurvived += 1;
-    }
+    if (outcomes[id] === 'lost') standing.roundsLost += 1;
+    else if (outcomes[id] === 'won') standing.roundsSurvived += 1;
   }
   return sortStandings([...byId.values()]);
+}
+
+/** Issue d'une manche terminée pour un joueur (null s'il n'y participait pas). */
+export function roundOutcomeFor(result: RoundResult, playerId: string): RoundOutcome | null {
+  if (!result.participantIds.includes(playerId)) return null;
+  if (result.variant === 'mot_a_placer') {
+    const mission = result.hands.find((hand) => hand.playerId === playerId)?.mission;
+    if (!mission) return 'draw';
+    return mission.caughtBy !== null ? 'lost' : mission.success ? 'won' : 'draw';
+  }
+  if (!roundHasLoser(result.endReason) || result.loserId === null) return 'draw';
+  return result.loserId === playerId ? 'lost' : 'won';
+}
+
+// ─── Mode « Mot à placer » ──────────────────────────────────────────────────────
+
+export function placerGoalLabel(goal: PlacerGoal): string {
+  return goal.kind === 'max' ? 'le plus de fois possible' : `${goal.times} fois`;
+}
+
+/** Mission réussie : pas grillé, et objectif atteint (au moins un placement pour « le plus possible »). */
+export function isPlacerMissionSuccess(goal: PlacerGoal, mission: PlacerMission): boolean {
+  if (mission.caughtBy !== null) return false;
+  return goal.kind === 'max' ? mission.count > 0 : mission.count >= goal.times;
+}
+
+/**
+ * Points d'une manche « Mot à placer » :
+ * - mission (colonne « survie ») : objectif N fois réussi = +3 ; « le plus possible » = +1 par placement ;
+ *   grillé = 0 ;
+ * - détective (colonne « observation ») : +2 par joueur grillé.
+ */
+export function computePlacerPoints(
+  participantIds: readonly string[],
+  goal: PlacerGoal,
+  missions: Readonly<Record<string, PlacerMission>>,
+  catchesByPlayer: Readonly<Record<string, number>>,
+): Record<string, PointsBreakdown> {
+  const points: Record<string, PointsBreakdown> = {};
+  for (const id of participantIds) {
+    const mission = missions[id] ?? { count: 0, caughtBy: null };
+    let survival = 0;
+    if (mission.caughtBy === null) {
+      if (goal.kind === 'max') survival = mission.count * GAME_RULES.pointsPlacerPerPlacement;
+      else if (mission.count >= goal.times) survival = GAME_RULES.pointsPlacerMission;
+    }
+    const observation = (catchesByPlayer[id] ?? 0) * GAME_RULES.pointsPlacerCatch;
+    points[id] = { survival, observation, total: survival + observation };
+  }
+  return points;
+}
+
+/** Grillé = manche perdue ; mission réussie = gagnée ; sinon égalité. */
+export function placerOutcomes(
+  participantIds: readonly string[],
+  goal: PlacerGoal,
+  missions: Readonly<Record<string, PlacerMission>>,
+): Record<string, RoundOutcome> {
+  return Object.fromEntries(
+    participantIds.map((id) => {
+      const mission = missions[id] ?? { count: 0, caughtBy: null };
+      const outcome: RoundOutcome =
+        mission.caughtBy !== null ? 'lost' : isPlacerMissionSuccess(goal, mission) ? 'won' : 'draw';
+      return [id, outcome];
+    }),
+  );
+}
+
+/**
+ * Attribue à chaque joueur un mot à placer différent, en excluant les mots déjà présents dans le
+ * vivier du sujet (ils se placeraient trop facilement).
+ */
+export function dealPlacerWords(
+  playerIds: readonly string[],
+  random: RandomSource,
+  excluded: readonly string[] = [],
+  words: readonly string[] = PLACER_WORDS,
+): Record<string, string> {
+  const blocked = new Set(excluded.map((word) => canonicalWord(word)));
+  const candidates = shuffle(
+    words.filter((word) => !blocked.has(canonicalWord(word))),
+    random,
+  );
+  if (candidates.length < playerIds.length) {
+    throw new Error('Pas assez de mots à placer pour tous les joueurs.');
+  }
+  const dealt: Record<string, string> = {};
+  playerIds.forEach((id, index) => {
+    const word = candidates[index];
+    if (word !== undefined) dealt[id] = word;
+  });
+  return dealt;
 }
 
 export function sortStandings(standings: PlayerStanding[]): PlayerStanding[] {

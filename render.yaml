@@ -1,9 +1,9 @@
-# Déploiement Render (Blueprint) du jeu « Les Interdits ».
+# Déploiement Render (Blueprint) du jeu « Mine de rien ».
 # Un seul service web Node : il sert la version web de l'app et le relais temps réel (WebSocket /ws)
 # qui permet de jouer entre plusieurs téléphones, sans base de données ni Supabase.
 services:
   - type: web
-    name: les-interdits
+    name: mine-de-rien
     runtime: node
     plan: free
     region: frankfurt

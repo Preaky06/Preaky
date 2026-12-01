@@ -40,7 +40,7 @@ export function QrScannerSheet({
       onCode(code);
       return;
     }
-    setError("Ce QR code n'est pas une invitation des Interdits.");
+    setError("Ce QR code n'est pas une invitation Mine de rien.");
     retryTimer.current = setTimeout(() => {
       locked.current = false;
     }, RETRY_DELAY_MS);
@@ -48,7 +48,7 @@ export function QrScannerSheet({
 
   let content: ReactElement;
   if (!permission) {
-    content = <ActivityIndicator color={colors.red} size="large" />;
+    content = <ActivityIndicator color={colors.primary} size="large" />;
   } else if (!permission.granted) {
     content = (
       <View style={styles.permission}>
@@ -59,7 +59,7 @@ export function QrScannerSheet({
           <AppButton label="Autoriser la caméra" onPress={() => void requestPermission()} testID="scanner-allow" />
         ) : (
           <Text style={textStyles.muted}>
-            L'accès a été refusé : active la caméra pour Les Interdits dans les réglages du téléphone, ou tape le code.
+            L'accès a été refusé : active la caméra pour Mine de rien dans les réglages du téléphone, ou tape le code.
           </Text>
         )}
       </View>
@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
     height: 190,
     borderRadius: radius.md,
     borderWidth: 4,
-    borderColor: colors.red,
+    borderColor: colors.primary,
   },
   error: { ...textStyles.small, color: colors.gold, textAlign: 'center' },
 });

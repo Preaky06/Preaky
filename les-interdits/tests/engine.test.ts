@@ -7,15 +7,19 @@
  */
 import assert from 'node:assert/strict';
 import { generateCustomTopic, getTopicsByPack, TOPIC_PACKS, TOPICS } from '../src/data/topics';
+import { PLACER_WORDS } from '../src/data/placerWords';
 import {
+  computePlacerPoints,
   computeRevealedCount,
   computeRoundPoints,
   createSeededRandom,
   dealForbiddenWords,
+  dealPlacerWords,
   generateRoomCode,
   normalizeRoomCode,
   normalizeText,
   parseJoinLink,
+  placerOutcomes,
   validateNickname,
   wordsMatch,
 } from '../src/logic/gameRules';
@@ -74,25 +78,27 @@ test('chaque vivier contient au moins 12 mots uniques après normalisation', () 
 console.log('Règles');
 
 test('codes de salon', () => {
-  assert.equal(normalizeRoomCode('li-7kq'), 'LI-7KQ');
-  assert.equal(normalizeRoomCode('7kq'), 'LI-7KQ');
-  assert.equal(normalizeRoomCode('LI 7KQ'), 'LI-7KQ');
-  assert.equal(normalizeRoomCode('LI-0OQ'), null);
-  assert.equal(normalizeRoomCode('LI-7KQZ'), null);
+  assert.equal(normalizeRoomCode('mr-7kq'), 'MR-7KQ');
+  assert.equal(normalizeRoomCode('7kq'), 'MR-7KQ');
+  assert.equal(normalizeRoomCode('MR 7KQ'), 'MR-7KQ');
+  assert.equal(normalizeRoomCode('MR-0OQ'), null);
+  assert.equal(normalizeRoomCode('MR-7KQZ'), null);
+  assert.equal(normalizeRoomCode('LI-7KQ'), 'MR-7KQ', 'anciens codes « Les Interdits » acceptés');
   for (let i = 0; i < 200; i += 1) {
-    assert.match(generateRoomCode(), /^LI-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{3}$/);
+    assert.match(generateRoomCode(), /^MR-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{3}$/);
   }
 });
 
 test("liens d'invitation (QR code) : mobile, Expo Go, web et code seul", () => {
-  assert.equal(parseJoinLink('lesinterdits://rejoindre/LI-7KQ'), 'LI-7KQ');
-  assert.equal(parseJoinLink('exp://192.168.1.20:8081/--/rejoindre/LI-7KQ'), 'LI-7KQ');
-  assert.equal(parseJoinLink('https://claude.ai/artifact/D6W7aNVGV3fufcH9xM9FYS#LI-7KQ'), 'LI-7KQ');
-  assert.equal(parseJoinLink('lesinterdits://rejoindre/li-7kq?source=qr'), 'LI-7KQ');
-  assert.equal(parseJoinLink('  7kq '), 'LI-7KQ');
+  assert.equal(parseJoinLink('minederien://rejoindre/MR-7KQ'), 'MR-7KQ');
+  assert.equal(parseJoinLink('exp://192.168.1.20:8081/--/rejoindre/MR-7KQ'), 'MR-7KQ');
+  assert.equal(parseJoinLink('https://claude.ai/artifact/D6W7aNVGV3fufcH9xM9FYS#MR-7KQ'), 'MR-7KQ');
+  assert.equal(parseJoinLink('minederien://rejoindre/mr-7kq?source=qr'), 'MR-7KQ');
+  assert.equal(parseJoinLink('  7kq '), 'MR-7KQ');
+  assert.equal(parseJoinLink('lesinterdits://rejoindre/LI-7KQ'), 'MR-7KQ');
   assert.equal(parseJoinLink('https://example.com/promo'), null);
   assert.equal(parseJoinLink('exp://192.168.1.20:8081'), null);
-  assert.equal(parseJoinLink('lesinterdits://rejoindre/LI-0O1'), null);
+  assert.equal(parseJoinLink('minederien://rejoindre/MR-0O1'), null);
   assert.equal(parseJoinLink('lesinterdits://rejoindre/%E0%A4%A'), null);
 });
 
@@ -155,6 +161,38 @@ test('validation du pseudo', () => {
   assert.notEqual(validateNickname('!!!'), null);
 });
 
+console.log('Mode « Mot à placer »');
+
+test('mots à placer : liste propre, un mot différent par joueur, jamais un mot du sujet', () => {
+  assert.equal(new Set(PLACER_WORDS.map((word) => normalizeText(word))).size, PLACER_WORDS.length);
+  assert.ok(PLACER_WORDS.length >= 90);
+  const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
+  for (let seed = 0; seed < 300; seed += 1) {
+    const dealt = dealPlacerWords(ids, createSeededRandom(seed), ['girafe', 'Pingouins']);
+    const words = ids.map((id) => defined(dealt[id], id));
+    assert.equal(new Set(words).size, 6);
+    assert.ok(!words.includes('girafe') && !words.includes('pingouin'), 'mots du sujet exclus');
+  }
+  assert.throws(() => dealPlacerWords(['a', 'b'], createSeededRandom(1), [], ['seul']));
+});
+
+test('points et issues : objectif N fois, le plus possible, joueur grillé', () => {
+  const quota = { kind: 'quota', times: 3 } as const;
+  const missions = {
+    a: { count: 3, caughtBy: null },
+    b: { count: 5, caughtBy: 'a' },
+    c: { count: 2, caughtBy: null },
+  };
+  const points = computePlacerPoints(['a', 'b', 'c'], quota, missions, { a: 1 });
+  assert.deepEqual(points.a, { survival: 3, observation: 2, total: 5 }, 'mission réussie + un joueur grillé');
+  assert.deepEqual(points.b, { survival: 0, observation: 0, total: 0 }, 'grillé : rien, même au-delà du quota');
+  assert.deepEqual(points.c, { survival: 0, observation: 0, total: 0 }, 'quota non atteint');
+  assert.deepEqual(placerOutcomes(['a', 'b', 'c'], quota, missions), { a: 'won', b: 'lost', c: 'draw' });
+  const max = computePlacerPoints(['a', 'b'], { kind: 'max' }, { a: { count: 4, caughtBy: null }, b: { count: 6, caughtBy: 'a' } }, {});
+  assert.equal(max.a?.total, 4, '+1 par placement');
+  assert.equal(max.b?.total, 0, 'grillé : tout est perdu');
+});
+
 // ─── Générateur VIP ──────────────────────────────────────────────────────────────
 console.log('Générateur de sujets personnalisés');
 
@@ -176,10 +214,12 @@ test('vivier >= 10 mots, déterministe, compatible avec un duel sans recouvremen
 console.log('Protocole');
 
 test('les messages invalides ou d’une autre version sont rejetés', () => {
-  const base = { room: 'LI-7KQ', from: 'x', sentAt: 1 };
-  assert.equal(parseEnvelope({ ...base, v: 2, msg: { type: 'leave' } }), null);
-  assert.equal(parseEnvelope({ ...base, v: 1, msg: { type: 'action', action: { type: 'guess', roundId: 'r' } } }), null);
-  assert.ok(parseEnvelope({ ...base, v: 1, msg: { type: 'hello', nickname: 'Léa' } }));
+  const base = { room: 'MR-7KQ', from: 'x', sentAt: 1 };
+  assert.equal(parseEnvelope({ ...base, v: 1, msg: { type: 'leave' } }), null, 'ancienne version refusée');
+  assert.equal(parseEnvelope({ ...base, v: 2, msg: { type: 'action', action: { type: 'guess', roundId: 'r' } } }), null);
+  assert.equal(parseEnvelope({ ...base, v: 2, msg: { type: 'action', action: { type: 'place', roundId: 'r', delta: 3 } } }), null);
+  assert.ok(parseEnvelope({ ...base, v: 2, msg: { type: 'action', action: { type: 'place', roundId: 'r', delta: -1 } } }));
+  assert.ok(parseEnvelope({ ...base, v: 2, msg: { type: 'hello', nickname: 'Léa' } }));
 });
 
 // ─── Simulation multijoueur ──────────────────────────────────────────────────────
@@ -283,7 +323,9 @@ async function main(): Promise<void> {
     // Seul l'hôte a besoin des packs : un sujet verrouillé est refusé côté hôte.
     host.setTopicGate((topic) => topic.packId === 'essentiels');
     assert.equal(host.updateSettings({ topicChoice: { kind: 'fixed', topicId: 'pop-series' } }).ok, false);
-    assert.ok(host.updateSettings({ topicChoice: { kind: 'fixed', topicId: 'ess-voisins' }, escalationIntervalSec: 20 }).ok);
+    assert.ok(
+      host.updateSettings({ variant: 'interdits', topicChoice: { kind: 'fixed', topicId: 'ess-voisins' }, escalationIntervalSec: 20 }).ok,
+    );
 
     assert.deepEqual(host.startRound(), { ok: true });
     await sleep(30);
@@ -417,7 +459,7 @@ async function main(): Promise<void> {
     );
     assert.ok(host.addBot().ok);
     assert.equal(host.startRound().ok, false, 'un duel à 3 est refusé');
-    assert.ok(host.updateSettings({ mode: 'group_rotation' }).ok);
+    assert.ok(host.updateSettings({ mode: 'group_rotation', variant: 'interdits' }).ok);
     assert.ok(host.startRound().ok);
     await sleep(30);
     assert.equal(guest.getSnapshot().room?.round?.participantIds.length, 3);
@@ -450,6 +492,121 @@ async function main(): Promise<void> {
     await host.leaveRoom();
   });
 
+  await asyncTest('mot à placer (objectif 2 fois) : compteurs secrets, mauvaise devinette, joueur grillé, fin du chrono', async () => {
+    const host = newEngine();
+    host.setTopicGate(allowAll);
+    const guest = newEngine();
+    await host.createRoom({ playerId: 'hp', nickname: 'Léa' });
+    await guest.joinRoom(defined(host.getSnapshot().code, 'code'), { playerId: 'gp', nickname: 'Max' });
+    await sleep(30);
+    assert.equal(host.getSnapshot().hostSettings?.variant, 'mot_a_placer', 'mode par défaut');
+    assert.ok(host.updateSettings({ placerGoal: { kind: 'quota', times: 2 }, placerDurationSec: 120 }).ok);
+    const wireStart = wireLog.length;
+    assert.ok(host.startRound().ok);
+    await sleep(40);
+    const hostHand = defined(host.getSnapshot().myHand, 'main hôte');
+    const guestHand = defined(guest.getSnapshot().myHand, 'main invité');
+    const hostWord = defined(hostHand.words[0]?.word, 'mot hôte');
+    const guestWord = defined(guestHand.words[0]?.word, 'mot invité');
+    assert.equal(hostHand.words.length, 1);
+    assert.notEqual(hostWord, guestWord);
+    assert.ok(PLACER_WORDS.includes(guestWord));
+    assert.deepEqual(guestHand.mission, { count: 0, caughtBy: null });
+    const round = defined(guest.getSnapshot().room?.round, 'manche');
+    assert.equal(round.variant, 'mot_a_placer');
+    assert.deepEqual(round.placer?.goal, { kind: 'quota', times: 2 });
+    assert.equal(round.nextWordAt, null, 'pas d’escalade');
+
+    // L'invité place son mot : son compteur bouge, mais rien ne fuit dans l'état public.
+    await guest.submitAction((roundId) => ({ type: 'place', roundId, delta: 1 }));
+    await guest.submitAction((roundId) => ({ type: 'place', roundId, delta: 1 }));
+    await guest.submitAction((roundId) => ({ type: 'place', roundId, delta: 1 }));
+    await guest.submitAction((roundId) => ({ type: 'place', roundId, delta: -1 }));
+    await sleep(60);
+    assert.equal(guest.getSnapshot().myHand?.mission?.count, 2);
+    const publicTraffic = JSON.stringify(
+      wireLog.slice(wireStart).filter((envelope) => envelope.msg.type === 'room_state' || envelope.msg.type === 'notice'),
+    );
+    assert.ok(!publicTraffic.includes(guestWord) && !publicTraffic.includes(hostWord), 'les mots ne circulent pas publiquement');
+    assert.ok(!publicTraffic.includes('"count"'), 'les compteurs ne circulent pas publiquement');
+    const guestHandsToHost = wireLog
+      .slice(wireStart)
+      .filter((envelope) => envelope.msg.type === 'private_hand' && envelope.msg.to === 'hp');
+    assert.equal(guestHandsToHost.length, 0, 'l’hôte joue en local : aucune main envoyée sur le réseau pour lui');
+
+    // Actions du mode Interdits refusées.
+    assert.equal((await host.submitAction((roundId) => ({ type: 'report_self', roundId, word: null }))).ok, false);
+
+    // Mauvaise devinette puis devinette juste : l'invité est grillé, son mot est révélé.
+    await host.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'gp', word: 'zzz' }));
+    assert.equal(host.getSnapshot().lastGuessFeedback?.outcome, 'wrong');
+    assert.equal(host.getSnapshot().lastGuessFeedback?.errorsLeft, 2);
+    await host.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'gp', word: guestWord.toUpperCase() }));
+    assert.equal(host.getSnapshot().lastGuessFeedback?.outcome, 'correct');
+    await sleep(60);
+    assert.equal(guest.getSnapshot().myHand?.mission?.caughtBy, 'hp');
+    assert.equal(guest.getSnapshot().room?.round?.placer?.caughtBy.gp, 'hp');
+    assert.ok(guest.getSnapshot().notices.some((notice) => notice.message.includes(guestWord)));
+    await guest.submitAction((roundId) => ({ type: 'place', roundId, delta: 1 }));
+    await sleep(40);
+    assert.equal(guest.getSnapshot().myHand?.mission?.count, 2, 'un joueur grillé ne place plus');
+    await host.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'gp', word: guestWord }));
+    assert.equal(host.getSnapshot().lastGuessFeedback?.outcome, 'already_found');
+
+    // L'hôte place une seule fois (objectif 2 non atteint), puis le chrono se termine.
+    await host.submitAction((roundId) => ({ type: 'place', roundId, delta: 1 }));
+    clockOffset += 121_000;
+    await sleep(400);
+    const result = defined(guest.getSnapshot().room?.lastResult, 'résultat');
+    assert.equal(result.endReason, 'time_up');
+    assert.equal(result.variant, 'mot_a_placer');
+    assert.deepEqual(result.placerGoal, { kind: 'quota', times: 2 });
+    const guestReveal = defined(result.hands.find((hand) => hand.playerId === 'gp'), 'bilan invité');
+    assert.equal(guestReveal.words[0]?.word, guestWord);
+    assert.deepEqual(guestReveal.mission, { count: 2, caughtBy: 'hp', success: false });
+    assert.deepEqual(result.points.hp, { survival: 0, observation: 2, total: 2 });
+    assert.deepEqual(result.points.gp, { survival: 0, observation: 0, total: 0 });
+    assert.equal(result.standings.find((standing) => standing.playerId === 'gp')?.roundsLost, 1);
+    await host.leaveRoom();
+  });
+
+  await asyncTest('mot à placer (le plus possible) : points par placement, fin dès que tout le monde est grillé', async () => {
+    const host = newEngine();
+    host.setTopicGate(allowAll);
+    const guest = newEngine();
+    await host.createRoom({ playerId: 'hm', nickname: 'Léa' });
+    await guest.joinRoom(defined(host.getSnapshot().code, 'code'), { playerId: 'gm', nickname: 'Max' });
+    await sleep(30);
+    assert.ok(host.updateSettings({ placerGoal: { kind: 'max' } }).ok);
+    assert.ok(host.startRound().ok);
+    await sleep(40);
+    for (let i = 0; i < 4; i += 1) await guest.submitAction((roundId) => ({ type: 'place', roundId, delta: 1 }));
+    await host.submitAction((roundId) => ({ type: 'place', roundId, delta: 1 }));
+    await sleep(60);
+    clockOffset += 200_000;
+    await sleep(400);
+    const first = defined(host.getSnapshot().room?.lastResult, 'résultat 1');
+    assert.equal(first.endReason, 'time_up');
+    assert.equal(first.points.gm?.total, 4);
+    assert.equal(first.points.hm?.total, 1);
+
+    // Manche 2 : chacun grille l'autre, la manche s'arrête aussitôt.
+    assert.ok(host.startRound().ok);
+    await sleep(40);
+    const hostWord2 = defined(host.getSnapshot().myHand?.words[0]?.word, 'mot hôte 2');
+    const guestWord2 = defined(guest.getSnapshot().myHand?.words[0]?.word, 'mot invité 2');
+    await guest.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'hm', word: hostWord2 }));
+    await sleep(40);
+    assert.equal(host.getSnapshot().room?.phase, 'playing', 'un seul joueur grillé : la manche continue');
+    await host.submitAction((roundId) => ({ type: 'guess', roundId, targetId: 'gm', word: guestWord2 }));
+    await sleep(60);
+    const second = defined(guest.getSnapshot().room?.lastResult, 'résultat 2');
+    assert.equal(second.endReason, 'all_caught');
+    assert.equal(second.points.gm?.total, 2);
+    assert.equal(second.points.hm?.total, 2);
+    await host.leaveRoom();
+  });
+
   await asyncTest('message perdu : la liste privée est redemandée et rattrapée', async () => {
     const host = newEngine();
     host.setTopicGate(allowAll);
@@ -457,6 +614,7 @@ async function main(): Promise<void> {
     await host.createRoom({ playerId: 'h3', nickname: 'Hôte' });
     await guest.joinRoom(defined(host.getSnapshot().code, 'code'), { playerId: 'g3', nickname: 'Invité' });
     await sleep(30);
+    host.updateSettings({ variant: 'interdits' });
     host.startRound();
     await sleep(30);
     dropNextHandTo = 'g3';
@@ -471,7 +629,7 @@ async function main(): Promise<void> {
 
   await asyncTest('code inexistant : échec propre après délai', async () => {
     const lonely = newEngine();
-    const outcome = await lonely.joinRoom('LI-ZZZ', { playerId: 'x', nickname: 'Seul' });
+    const outcome = await lonely.joinRoom('MR-ZZZ', { playerId: 'x', nickname: 'Seul' });
     assert.equal(outcome.ok, false);
     assert.equal(lonely.getSnapshot().status, 'error');
   });

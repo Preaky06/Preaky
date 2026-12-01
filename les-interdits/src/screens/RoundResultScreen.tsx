@@ -11,7 +11,7 @@ import { getTopicById } from '../data/topics';
 import { useAppStore } from '../hooks/useAppStore';
 import { useLesInterditsRoom } from '../hooks/useLesInterditsRoom';
 import { useRoomExitGuard } from '../hooks/useRoomExitGuard';
-import { formatDuration, roundHasLoser } from '../logic/gameRules';
+import { formatDuration, placerGoalLabel, roundHasLoser, roundOutcomeFor } from '../logic/gameRules';
 import type { RoundResult, TopicChoice } from '../types/game';
 import type { RootStackScreenProps } from '../types/navigation';
 
@@ -22,12 +22,33 @@ interface Outcome {
   accessory: MascotAccessory;
 }
 
+function placerOutcomeOf(result: RoundResult, selfId: string | null): Outcome {
+  if (result.endReason === 'abandoned') {
+    return { headline: 'Manche abandonnée', color: colors.textMuted, mood: 'sad', accessory: 'none' };
+  }
+  const outcome = selfId ? roundOutcomeFor(result, selfId) : null;
+  const mission = result.hands.find((hand) => hand.playerId === selfId)?.mission ?? null;
+  if (outcome === 'lost') return { headline: 'Grillé !', color: colors.danger, mood: 'shocked', accessory: 'sweat' };
+  if (outcome === 'won') {
+    const count = mission?.count ?? 0;
+    return {
+      headline: result.placerGoal?.kind === 'max' ? `Placé ${count} fois !` : 'Mission réussie !',
+      color: colors.green,
+      mood: 'happy',
+      accessory: 'crown',
+    };
+  }
+  if (outcome === 'draw') return { headline: 'Mission ratée…', color: colors.gold, mood: 'sad', accessory: 'none' };
+  return { headline: 'Fin de la manche !', color: colors.primary, mood: 'suspicious', accessory: 'none' };
+}
+
 function outcomeOf(result: RoundResult, selfId: string | null, name: (id: string | null) => string): Outcome {
+  if (result.variant === 'mot_a_placer') return placerOutcomeOf(result, selfId);
   const participated = selfId !== null && result.participantIds.includes(selfId);
   if (roundHasLoser(result.endReason) && result.loserId) {
-    if (!participated) return { headline: `${name(result.loserId)} a craqué !`, color: colors.red, mood: 'shocked', accessory: 'none' };
+    if (!participated) return { headline: `${name(result.loserId)} a craqué !`, color: colors.danger, mood: 'shocked', accessory: 'none' };
     return result.loserId === selfId
-      ? { headline: 'Tu as craqué !', color: colors.red, mood: 'shocked', accessory: 'sweat' }
+      ? { headline: 'Tu as craqué !', color: colors.danger, mood: 'shocked', accessory: 'sweat' }
       : { headline: 'Tu as survécu !', color: colors.green, mood: 'happy', accessory: 'crown' };
   }
   switch (result.endReason) {
@@ -41,6 +62,20 @@ function outcomeOf(result: RoundResult, selfId: string | null, name: (id: string
 }
 
 function explanation(result: RoundResult, name: (id: string | null) => string): string {
+  if (result.variant === 'mot_a_placer') {
+    switch (result.endReason) {
+      case 'time_up':
+        return 'Fin du chrono ! Chaque mission non grillée est comptée.';
+      case 'all_caught':
+        return 'Tout le monde s’est fait griller : fin de la manche.';
+      case 'host_ended':
+        return "L'hôte a terminé la manche : les missions sont comptées telles quelles.";
+      case 'abandoned':
+        return "Moins de 2 joueurs connectés : la manche s'est arrêtée.";
+      default:
+        return '';
+    }
+  }
   const word = result.triggerWord ? `« ${result.triggerWord} »` : 'un de ses mots interdits';
   switch (result.endReason) {
     case 'self_report':
@@ -102,6 +137,7 @@ export function RoundResultScreen({ navigation, route }: RootStackScreenProps<'R
   const myPoints = selfId ? result.points[selfId] : undefined;
   const roomClosed = room.status === 'closed' || room.status === 'idle' || room.status === 'error';
   const outcome = outcomeOf(result, selfId, name);
+  const placer = result.variant === 'mot_a_placer';
 
   return (
     <View style={uiStyles.flex}>
@@ -165,7 +201,10 @@ export function RoundResultScreen({ navigation, route }: RootStackScreenProps<'R
           </DisplayText>
           <Text style={[textStyles.bodyStrong, styles.centerText]}>{explanation(result, name)}</Text>
           <Text style={[textStyles.muted, styles.centerText]}>
-            Durée {formatDuration(result.durationMs)} · {result.revealedCount} mot(s) interdit(s) par joueur
+            Durée {formatDuration(result.durationMs)} ·{' '}
+            {placer && result.placerGoal
+              ? `objectif : ${placerGoalLabel(result.placerGoal)}`
+              : `${result.revealedCount} mot(s) interdit(s) par joueur`}
           </Text>
           {myPoints ? (
             <View style={styles.pointsSticker}>
@@ -173,12 +212,50 @@ export function RoundResultScreen({ navigation, route }: RootStackScreenProps<'R
                 {`+${myPoints.total} pt${myPoints.total > 1 ? 's' : ''}`}
               </DisplayText>
               <Text style={styles.pointsDetail}>
-                {myPoints.survival} survie · {myPoints.observation} observation
+                {placer
+                  ? `${myPoints.survival} mission · ${myPoints.observation} détective`
+                  : `${myPoints.survival} survie · ${myPoints.observation} observation`}
               </Text>
             </View>
           ) : null}
         </View>
 
+        {placer ? (
+          <Card>
+            <SectionTitle title="Les mots à placer" subtitle="Révélés à tout le monde" />
+            {result.hands.map((hand) => {
+              const mission = hand.mission;
+              const caught = mission?.caughtBy != null;
+              const status = !mission
+                ? ''
+                : caught
+                  ? `🚨 Grillé par ${name(mission.caughtBy)}`
+                  : mission.success
+                    ? '✔ Mission réussie'
+                    : '✘ Mission ratée';
+              return (
+                <View key={hand.playerId} style={styles.hand} testID={`result-mission-${hand.playerId}`}>
+                  <View style={uiStyles.row}>
+                    <Avatar id={hand.playerId} nickname={hand.nickname} />
+                    <Text style={styles.handName}>
+                      {hand.nickname}
+                      {hand.playerId === selfId ? ' (toi)' : ''}
+                    </Text>
+                    {hand.words[0] ? (
+                      <Chip
+                        label={hand.words[0].word}
+                        color={caught ? colors.danger : mission?.success ? colors.green : colors.cream}
+                      />
+                    ) : null}
+                  </View>
+                  <Text style={textStyles.small}>
+                    Placé {mission?.count ?? 0} fois · {status}
+                  </Text>
+                </View>
+              );
+            })}
+          </Card>
+        ) : (
         <Card>
           <SectionTitle title="Les listes révélées" subtitle="🔍 = mot percé à jour pendant la manche" />
           {result.hands.map((hand) => (
@@ -198,7 +275,7 @@ export function RoundResultScreen({ navigation, route }: RootStackScreenProps<'R
                     <Chip
                       key={entry.word}
                       label={`${entry.foundBy.length > 0 ? '🔍 ' : ''}${entry.word}`}
-                      color={trigger ? colors.red : entry.foundBy.length > 0 ? colors.gold : colors.cream}
+                      color={trigger ? colors.danger : entry.foundBy.length > 0 ? colors.gold : colors.cream}
                     />
                   );
                 })}
@@ -206,9 +283,13 @@ export function RoundResultScreen({ navigation, route }: RootStackScreenProps<'R
             </View>
           ))}
         </Card>
+        )}
 
         <Card>
-          <SectionTitle title="Points de la manche" />
+          <SectionTitle
+            title="Points de la manche"
+            subtitle={placer ? 'mission + détective' : 'survie + observation'}
+          />
           {result.participantIds.map((playerId) => {
             const points = result.points[playerId];
             return (
@@ -234,7 +315,7 @@ export function RoundResultScreen({ navigation, route }: RootStackScreenProps<'R
                 {standing.nickname}
               </Text>
               <Text style={textStyles.tiny}>
-                {standing.roundsSurvived} survie(s) · {standing.wordsFound} 🔍
+                {standing.roundsSurvived} ✔ · {standing.wordsFound} 🔍
               </Text>
               <DisplayText size={18} color={colors.gold}>{`${standing.points}`}</DisplayText>
             </View>

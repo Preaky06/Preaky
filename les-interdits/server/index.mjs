@@ -12,7 +12,7 @@ const staticDir = process.env.STATIC_DIR ?? fileURLToPath(new URL('../dist', imp
 
 const app = createLesInterditsServer({ staticDir });
 app.server.listen(port, '0.0.0.0', () => {
-  console.info(`[les-interdits] web + relais temps réel sur le port ${port} (fichiers : ${staticDir})`);
+  console.info(`[mine-de-rien] web + relais temps réel sur le port ${port} (fichiers : ${staticDir})`);
 });
 
 const shutdown = () => {

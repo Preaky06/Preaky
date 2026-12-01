@@ -21,7 +21,7 @@ function NoEntrySign(): ReactElement {
   return (
     <Svg width={36} height={36} viewBox="0 0 36 36">
       <Circle cx={18} cy={18} r={16} fill={colors.paper} stroke={colors.ink} strokeWidth={2.5} />
-      <Circle cx={18} cy={18} r={12.5} fill={colors.red} />
+      <Circle cx={18} cy={18} r={12.5} fill={colors.danger} />
       <Rect x={9} y={15} width={18} height={6} rx={1.5} fill={colors.white} />
     </Svg>
   );
@@ -84,14 +84,14 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     borderRadius: radius.lg - 6,
     borderWidth: 4,
-    borderColor: colors.red,
+    borderColor: colors.danger,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
     minHeight: 58,
   },
-  innerFound: { backgroundColor: '#F1E1DE', borderStyle: 'dashed' },
+  innerFound: { backgroundColor: '#E9E5F8', borderStyle: 'dashed' },
   body: { flex: 1, gap: 2 },
-  foundText: { fontFamily: fonts.bodyBlack, fontSize: 12, color: colors.red },
+  foundText: { fontFamily: fonts.bodyBlack, fontSize: 12, color: colors.danger },
   newBadge: {
     position: 'absolute',
     top: -10,

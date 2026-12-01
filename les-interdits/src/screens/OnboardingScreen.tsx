@@ -39,7 +39,8 @@ export function OnboardingScreen({ navigation }: RootStackScreenProps<'Onboardin
           <Logo size={48} />
           <Mascot size={140} mood="happy" />
           <Text style={[textStyles.bodyStrong, styles.center]}>
-            Parle librement… sans jamais prononcer tes mots interdits. Et démasque ceux de tes adversaires.
+            Un mot secret s'affiche sur ton écran. Glisse-le dans la conversation, l'air de rien… et grille les autres
+            avant qu'ils ne te grillent.
           </Text>
         </View>
         <RulesContent />

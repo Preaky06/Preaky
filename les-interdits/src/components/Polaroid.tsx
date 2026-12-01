@@ -47,7 +47,7 @@ export function Polaroid({
   width,
   rotate = 0,
   fastener = 'pin',
-  fastenerColor = colors.red,
+  fastenerColor = colors.primary,
   onPress,
   style,
   testID,

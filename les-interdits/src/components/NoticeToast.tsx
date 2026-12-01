@@ -10,7 +10,7 @@ const TONE_COLORS: Record<NoticeTone, string> = {
   info: colors.cream,
   success: colors.green,
   warning: colors.gold,
-  danger: colors.red,
+  danger: colors.danger,
 };
 
 /** Affiche la plus ancienne notification non lue du salon, puis la retire automatiquement. */
