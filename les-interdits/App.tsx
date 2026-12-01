@@ -21,7 +21,6 @@ import { HostLobbyScreen } from './src/screens/HostLobbyScreen';
 import { JoinLobbyScreen } from './src/screens/JoinLobbyScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { RoundResultScreen } from './src/screens/RoundResultScreen';
-import { StoreScreen } from './src/screens/StoreScreen';
 import { TopicsLibraryScreen } from './src/screens/TopicsLibraryScreen';
 import type { RootStackParamList } from './src/types/navigation';
 
@@ -77,7 +76,6 @@ function RootNavigator(): ReactElement {
       >
         <Stack.Screen name="Onboarding" component={OnboardingScreen} />
         <Stack.Screen name="Home" component={HomeScreen} />
-        <Stack.Screen name="Store" component={StoreScreen} />
         <Stack.Screen name="TopicsLibrary" component={TopicsLibraryScreen} />
         <Stack.Screen name="HostLobby" component={HostLobbyScreen} />
         <Stack.Screen name="JoinLobby" component={JoinLobbyScreen} />

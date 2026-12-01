@@ -35,7 +35,7 @@ export function triggerRoundEndHaptic(outcome: RoundEndOutcome): void {
   fire(() => Haptics.notificationAsync(type));
 }
 
-/** Mot d'un adversaire deviné, achat réussi, action validée. */
+/** Mot deviné, collection débloquée, action validée. */
 export function triggerSuccessHaptic(): void {
   fire(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
 }

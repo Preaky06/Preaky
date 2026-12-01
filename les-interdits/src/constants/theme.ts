@@ -34,13 +34,13 @@ export const colors = {
   // Grillé, défaite, action risquée
   danger: '#FF5FA2',
   dangerShade: '#B13670',
-  // Pass Hôte VIP, récompenses
+  // Récompenses, thèmes personnalisés
   gold: '#FFAE42',
   goldShade: '#B8731A',
   // Avertissements
   orange: '#FF7A3D',
   orangeShade: '#B24E1E',
-  /** Réservé aux réussites (mot deviné, mission réussie, pack possédé, en ligne). */
+  /** Réservé aux réussites (mot deviné, collection ouverte, en ligne). */
   green: '#3EE0A1',
   greenShade: '#1F9C6C',
   /** Informations secondaires (lanceur de conversation, détails). */

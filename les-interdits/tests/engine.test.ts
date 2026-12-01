@@ -22,6 +22,15 @@ import {
   wordKey,
   wordsMatch,
 } from '../src/logic/gameRules';
+import {
+  addPoints,
+  EMPTY_PROGRESS,
+  isOriginUnlocked,
+  isPackUnlocked,
+  isPlayerProgress,
+  nextPackToUnlock,
+  packsUnlockedBetween,
+} from '../src/logic/progression';
 import type { RoomTransportFactory } from '../src/services/realtime';
 import { RoomEngine } from '../src/services/roomEngine';
 import type { RoomPersistence } from '../src/services/supabase';
@@ -50,28 +59,56 @@ function defined<T>(value: T | null | undefined, label: string): T {
 // ─── Données ─────────────────────────────────────────────────────────────────────
 console.log('Données');
 
-test('4 packs, 32 thèmes, 8 par pack, identifiants uniques, prix conformes', () => {
-  assert.equal(TOPIC_PACKS.length, 4);
-  assert.equal(TOPICS.length, 32);
+test('6 collections, 48 thèmes, 8 par collection, identifiants uniques, seuils croissants, rien de payant', () => {
+  assert.equal(TOPIC_PACKS.length, 6);
+  assert.equal(TOPICS.length, 48);
   for (const pack of TOPIC_PACKS) assert.equal(getTopicsByPack(pack.id).length, 8, pack.id);
-  assert.equal(new Set(TOPICS.map((topic) => topic.id)).size, 32);
+  assert.equal(new Set(TOPICS.map((topic) => topic.id)).size, 48);
   assert.deepEqual(
-    TOPIC_PACKS.map((pack) => [pack.id, pack.priceLabel]),
+    TOPIC_PACKS.map((pack) => [pack.id, pack.unlockAt]),
     [
-      ['essentiels', 'Gratuit'],
-      ['pack_entre_potes', '2,99 €'],
-      ['pack_culture_pop', '2,99 €'],
-      ['pack_piege_absolu', '3,99 €'],
+      ['essentiels', 0],
+      ['pack_nature', 8],
+      ['pack_entre_potes', 20],
+      ['pack_culture_pop', 35],
+      ['pack_monde', 55],
+      ['pack_piege_absolu', 80],
     ],
   );
+  assert.ok(TOPIC_PACKS.every((pack) => !('priceEur' in pack)), 'aucun prix');
 });
 
-test('chaque thème contient au moins 12 mots à faire deviner, uniques après normalisation', () => {
+test('1 440 mots : 30 par thème, sans doublon (casse, accents, articles, pluriels), 26+ absents des textes affichés', () => {
+  let total = 0;
   for (const topic of TOPICS) {
-    const keys = topic.wordPool.map((word) => normalizeText(word));
+    const keys = topic.wordPool.map((word) => wordKey(word));
     assert.equal(new Set(keys).size, topic.wordPool.length, `doublon dans ${topic.id}`);
-    assert.ok(topic.wordPool.length >= 12, topic.id);
+    assert.ok(topic.wordPool.length >= 30, `${topic.id} : ${topic.wordPool.length} mots`);
+    assert.ok(new Set(topic.wordPool.map((word) => normalizeText(word))).size === topic.wordPool.length);
+    const hidden = topic.wordPool.filter((word) => ![topic.title, topic.description].some((t) => textMentionsWord(t, word)));
+    assert.ok(hidden.length >= 26, `${topic.id} : seulement ${hidden.length} mots non cités`);
+    total += topic.wordPool.length;
   }
+  assert.equal(total, 1440);
+});
+
+test('progression : collections débloquées par les points, sans retour en arrière', () => {
+  assert.deepEqual(TOPIC_PACKS.filter((pack) => isPackUnlocked(pack.id, 0)).map((pack) => pack.id), ['essentiels']);
+  assert.equal(isPackUnlocked('pack_nature', 7), false);
+  assert.equal(isPackUnlocked('pack_nature', 8), true);
+  assert.equal(isOriginUnlocked('custom', 0), true, 'thèmes perso gratuits');
+  assert.equal(nextPackToUnlock(0)?.id, 'pack_nature');
+  assert.equal(nextPackToUnlock(79)?.id, 'pack_piege_absolu');
+  assert.equal(nextPackToUnlock(80), null);
+  assert.deepEqual(packsUnlockedBetween(6, 21).map((pack) => pack.id), ['pack_nature', 'pack_entre_potes']);
+  assert.deepEqual(packsUnlockedBetween(8, 9), [], 'déjà ouvert : pas de nouvelle annonce');
+  const progress = addPoints(EMPTY_PROGRESS, 3);
+  assert.deepEqual(progress, { schemaVersion: 1, points: 3 });
+  assert.equal(addPoints(progress, 0), progress);
+  assert.equal(addPoints(progress, -5), progress, 'jamais de points négatifs');
+  assert.ok(isPlayerProgress({ schemaVersion: 1, points: 12 }));
+  assert.ok(!isPlayerProgress({ schemaVersion: 1, points: -1 }));
+  assert.ok(!isPlayerProgress({ points: 12 }));
 });
 
 console.log('Règles');
@@ -173,7 +210,7 @@ test('le mot tiré n’apparaît jamais dans le titre ni la description du thèm
   for (const topic of [...TOPICS, ...custom]) {
     const visible = [topic.title, topic.description];
     const hidden = topic.wordPool.filter((word) => !visible.some((text) => textMentionsWord(text, word)));
-    assert.ok(hidden.length >= 6, `${topic.id} : seulement ${hidden.length} mots non cités`);
+    assert.ok(hidden.length >= (topic.packId === 'custom' ? 6 : 26), `${topic.id} : seulement ${hidden.length} mots non cités`);
     const random = createSeededRandom(topic.id.length);
     const played = new Set<string>();
     for (let i = 0; i < 40; i += 1) {

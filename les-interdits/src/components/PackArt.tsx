@@ -15,8 +15,10 @@ interface ArtSpec {
 /** Fonds contrastés pour que la mascotte (bulle claire) ressorte. */
 const ART: Record<TopicOrigin, ArtSpec> = {
   essentiels: { background: colors.sky, mood: 'happy', accessory: 'none' },
+  pack_nature: { background: colors.green, mood: 'happy', accessory: 'none' },
   pack_entre_potes: { background: colors.purple, mood: 'happy', accessory: 'party' },
   pack_culture_pop: { background: colors.navy, mood: 'shocked', accessory: 'glasses' },
+  pack_monde: { background: '#2E6FD8', mood: 'suspicious', accessory: 'glasses' },
   pack_piege_absolu: { background: '#2A2A3A', mood: 'shocked', accessory: 'sweat' },
   custom: { background: '#E6A91C', mood: 'happy', accessory: 'crown' },
 };
@@ -106,6 +108,49 @@ function HazardStripes(): ReactElement {
   );
 }
 
+/** Feuilles et fleur : collection Nature. */
+function Leaves(): ReactElement {
+  const leaf = (x: number, y: number, r: number) => (
+    <Path
+      key={`${x}-${y}`}
+      d="M 0 0 Q 10 -14 24 -4 Q 12 8 0 0 Z"
+      fill={colors.greenShade}
+      stroke={INK}
+      strokeWidth={2}
+      transform={`translate(${x} ${y}) rotate(${r})`}
+    />
+  );
+  return (
+    <G>
+      {[leaf(8, 24, -20), leaf(128, 18, 30), leaf(134, 96, -10), leaf(10, 98, 15)]}
+      <G transform="translate(140 60)">
+        {[0, 72, 144, 216, 288].map((angle) => (
+          <Circle key={angle} cx={0} cy={-7} r={5} fill={colors.blush} stroke={INK} strokeWidth={1.5} transform={`rotate(${angle})`} />
+        ))}
+        <Circle cx={0} cy={0} r={4.5} fill={colors.primary} stroke={INK} strokeWidth={1.5} />
+      </G>
+    </G>
+  );
+}
+
+/** Globe avec méridiens et avion de papier : collection Tour du monde. */
+function Globe(): ReactElement {
+  return (
+    <G>
+      <G transform="translate(134 82)">
+        <Circle cx={0} cy={0} r={20} fill={colors.sky} stroke={INK} strokeWidth={3} />
+        <Path d="M -12 -8 Q -4 -14 2 -8 Q 6 -2 -2 2 Q -10 4 -12 -8 Z" fill={colors.green} stroke={INK} strokeWidth={1.5} />
+        <Path d="M 6 6 Q 14 4 14 12 Q 8 16 4 12 Z" fill={colors.green} stroke={INK} strokeWidth={1.5} />
+        <Path d="M -20 0 L 20 0 M 0 -20 Q 12 0 0 20 M 0 -20 Q -12 0 0 20" stroke={INK} strokeWidth={1.2} fill="none" opacity={0.6} />
+      </G>
+      <G transform="translate(14 20) rotate(-12)">
+        <Path d="M 0 8 L 30 0 L 14 14 Z" fill={colors.white} stroke={INK} strokeWidth={2} strokeLinejoin="round" />
+        <Path d="M 14 14 L 16 6 L 30 0" fill="none" stroke={INK} strokeWidth={1.5} />
+      </G>
+    </G>
+  );
+}
+
 function Sparkles(): ReactElement {
   const star = (x: number, y: number, s: number) => (
     <Path
@@ -123,6 +168,10 @@ function Decor({ origin }: { origin: TopicOrigin }): ReactElement {
   switch (origin) {
     case 'essentiels':
       return <CoffeeMug />;
+    case 'pack_nature':
+      return <Leaves />;
+    case 'pack_monde':
+      return <Globe />;
     case 'pack_entre_potes':
       return <Confetti />;
     case 'pack_culture_pop':

@@ -2,8 +2,7 @@ import type { ReactElement } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { colors, spacing } from '../constants/theme';
 import { TOPIC_PACKS } from '../data/topics';
-import type { TopicOrigin } from '../types/game';
-import type { PackOwnership } from '../types/store';
+import type { TopicOrigin, TopicPackId } from '../types/game';
 import { PackArt } from './PackArt';
 import { Polaroid } from './Polaroid';
 import { Badge } from './ui';
@@ -19,39 +18,37 @@ interface StripItem {
 const ITEM_WIDTH = 120;
 const TILTS = [-4, 3, -2, 4, -3];
 
-function buildItems(ownership: (origin: TopicOrigin) => PackOwnership): StripItem[] {
+export interface StripPackStatus {
+  unlocked: boolean;
+  unlockAt: number;
+}
+
+function buildItems(status: (packId: TopicPackId) => StripPackStatus): StripItem[] {
   const packs: StripItem[] = TOPIC_PACKS.map((pack) => {
-    const state = ownership(pack.id);
+    const state = status(pack.id);
     return {
       origin: pack.id,
       caption: pack.shortName,
-      status: state === 'free' ? 'GRATUIT' : state === 'owned' ? 'ACHETÉ' : state === 'vip' ? 'INCLUS VIP' : pack.priceLabel,
-      statusColor: state === 'locked' ? colors.cream : state === 'vip' ? colors.gold : colors.green,
-      locked: state === 'locked',
+      status: state.unlocked ? 'OUVERT' : `🔒 ${state.unlockAt} PTS`,
+      statusColor: state.unlocked ? colors.green : colors.cream,
+      locked: !state.unlocked,
     };
   });
-  const custom = ownership('custom');
   return [
     ...packs,
-    {
-      origin: 'custom',
-      caption: 'Sujets perso',
-      status: custom === 'locked' ? 'PASS VIP' : 'DÉBLOQUÉ',
-      statusColor: colors.gold,
-      locked: custom === 'locked',
-    },
+    { origin: 'custom', caption: 'Thèmes perso', status: 'GRATUIT', statusColor: colors.gold, locked: false },
   ];
 }
 
 /** Polaroïds des packs accrochés à un fil par des pinces, défilement horizontal. */
 export function PackStrip({
-  ownership,
+  status,
   onOpen,
 }: {
-  ownership: (origin: TopicOrigin) => PackOwnership;
+  status: (packId: TopicPackId) => StripPackStatus;
   onOpen: (origin: TopicOrigin) => void;
 }): ReactElement {
-  const items = buildItems(ownership);
+  const items = buildItems(status);
   return (
     <ScrollView
       horizontal
@@ -70,7 +67,7 @@ export function PackStrip({
             fastener="clip"
             fastenerColor={index % 2 === 0 ? colors.primary : colors.danger}
             onPress={() => onOpen(item.origin)}
-            accessibilityLabel={`Pack ${item.caption}, ${item.status}. Voir les sujets`}
+            accessibilityLabel={`Collection ${item.caption}, ${item.status}. Voir les thèmes`}
             testID={`pack-strip-${item.origin}`}
           >
             <PackArt origin={item.origin} width={ITEM_WIDTH - 27} locked={item.locked} />

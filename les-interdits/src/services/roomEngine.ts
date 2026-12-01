@@ -52,7 +52,7 @@ export interface RoomViewState {
   error: string | null;
   closedReason: string | null;
   room: PublicRoomState | null;
-  /** Réglages complets (avec le sujet personnalisé) : uniquement côté hôte. */
+  /** Réglages complets (avec le thème personnalisé) : uniquement côté hôte. */
   hostSettings: RoomSettings | null;
   /** Mot de la manche, reçu uniquement quand on est l'orateur. */
   myHand: PrivateHand | null;
@@ -182,7 +182,7 @@ function toPublicSettings(settings: RoomSettings): PublicRoomSettings {
     ...common,
     topicChoice: {
       kind: choice.kind,
-      title: topic?.title ?? 'Sujet introuvable',
+      title: topic?.title ?? 'Thème introuvable',
       difficulty: topic?.difficulty ?? 'moyen',
     },
   };
@@ -879,11 +879,11 @@ export class RoomEngine {
     const choice = patch.topicChoice;
     if (choice?.kind === 'fixed') {
       const topic = getTopicById(choice.topicId);
-      if (!topic) return fail('Sujet introuvable.');
-      if (!this.topicGate(topic)) return fail('Ce sujet appartient à un pack que tu ne possèdes pas.');
+      if (!topic) return fail('Thème introuvable.');
+      if (!this.topicGate(topic)) return fail('Ce thème appartient à une collection que tu n’as pas encore débloquée.');
     }
     if (choice?.kind === 'custom' && !this.topicGate(choice.topic)) {
-      return fail('Les sujets personnalisés nécessitent le Pass Hôte VIP actif.');
+      return fail('Ce thème personnalisé n’est pas disponible.');
     }
     if (patch.durationSec !== undefined && !GAME_RULES.roundDurations.includes(patch.durationSec)) {
       return fail('Durée de manche invalide.');
@@ -943,11 +943,11 @@ export class RoomEngine {
     const choice = host.settings.topicChoice;
     if (choice.kind === 'fixed') {
       const topic = getTopicById(choice.topicId);
-      if (!topic) return { ok: false, error: 'Sujet introuvable.' };
+      if (!topic) return { ok: false, error: 'Thème introuvable.' };
       if (!this.topicGate(topic)) {
         return {
           ok: false,
-          error: 'Ce sujet appartient à un pack verrouillé. Débloque-le dans la Boutique ou choisis un autre sujet.',
+          error: 'Ce thème appartient à une collection pas encore débloquée : gagne des points en jouant ou choisis-en un autre.',
         };
       }
       return { ok: true, topic };
@@ -955,17 +955,17 @@ export class RoomEngine {
     if (choice.kind === 'custom') {
       return this.topicGate(choice.topic)
         ? { ok: true, topic: choice.topic }
-        : { ok: false, error: 'Les sujets personnalisés nécessitent le Pass Hôte VIP actif.' };
+        : { ok: false, error: 'Ce thème personnalisé n’est pas disponible.' };
     }
     const unlocked = TOPICS.filter((topic) => this.topicGate(topic));
-    if (unlocked.length === 0) return { ok: false, error: 'Aucun sujet débloqué.' };
+    if (unlocked.length === 0) return { ok: false, error: 'Aucun thème débloqué.' };
     let candidates = unlocked.filter((topic) => !host.playedTopicIds.has(topic.id));
     if (candidates.length === 0) {
       host.playedTopicIds.clear();
       candidates = unlocked;
     }
     const topic = pickOne(candidates, Math.random);
-    return topic ? { ok: true, topic } : { ok: false, error: 'Aucun sujet disponible.' };
+    return topic ? { ok: true, topic } : { ok: false, error: 'Aucun thème disponible.' };
   }
 
   startRound(): ActionResult {

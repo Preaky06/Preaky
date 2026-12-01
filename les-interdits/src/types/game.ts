@@ -3,9 +3,32 @@
  * Ces types sont partagés par les données, la logique de jeu, le moteur temps réel et l'UI.
  */
 
-export type TopicPackId = 'essentiels' | 'pack_entre_potes' | 'pack_culture_pop' | 'pack_piege_absolu';
+export type TopicPackId =
+  | 'essentiels'
+  | 'pack_nature'
+  | 'pack_entre_potes'
+  | 'pack_culture_pop'
+  | 'pack_monde'
+  | 'pack_piege_absolu';
 
-/** Origine d'un sujet : un pack du catalogue ou le générateur personnalisé (Pass Hôte VIP). */
+/** Collection de thèmes, débloquée en cumulant des points en jouant. */
+export interface TopicPack {
+  id: TopicPackId;
+  name: string;
+  /** Nom court pour les légendes de polaroïd. */
+  shortName: string;
+  tagline: string;
+  /** Points cumulés nécessaires pour débloquer la collection (0 = ouverte d'emblée). */
+  unlockAt: number;
+}
+
+/** Progression locale : points cumulés en jouant, qui débloquent les collections. */
+export interface PlayerProgress {
+  schemaVersion: 1;
+  points: number;
+}
+
+/** Origine d'un thème : une collection du catalogue ou le générateur de thèmes personnalisés. */
 export type TopicOrigin = TopicPackId | 'custom';
 
 export type GameMode = 'duel_1v1' | 'group_rotation';

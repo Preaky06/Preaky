@@ -8,6 +8,10 @@ automatiquement et visibles de tous. Trouvé dans le premier tiers du chrono : 3
 pour l'orateur ; deuxième tiers : 2 ; dernier tiers : 1. L'orateur peut passer le mot (0 point). Le rôle tourne à
 chaque manche ; les joueurs simulés devinent mais ne font jamais deviner.
 
+**1 440 mots** répartis en 48 thèmes et 6 collections. Rien n'est payant : les collections se débloquent avec les
+points gagnés en partie (Essentiels d'emblée, puis Nature à 8 pts, Entre potes à 20, Culture pop à 35, Tour du monde
+à 55, Piège absolu à 80). Seules celles de l'hôte comptent. Le générateur de thèmes personnalisés est gratuit.
+
 Stack : Expo SDK 58 · React Native 0.88 · TypeScript strict · React Navigation 7 · Supabase Realtime (Broadcast +
 Presence) ou relais WebSocket · AsyncStorage · expo-haptics.
 
@@ -17,7 +21,7 @@ Nuit indigo, jaune surligneur pour les actions principales et le mot secret, ros
 éléments cernés d'encre avec relief 3D, police cartoon Luckiest Guy (titres) et Nunito (texte). La mascotte
 « Mine » est une bulle de dialogue déguisée (chapeau mou, lunettes-nez-moustache) qui siffle l'air de rien. Les
 actions de l'accueil sont des bulles de discussion alternées, le fond est parsemé de bulles et de points de
-suspension, les packs sont des polaroïds. Tout est dessiné en SVG (`src/components/Mascot.tsx`, `PackArt.tsx`,
+suspension, les collections sont des polaroïds. Tout est dessiné en SVG (`src/components/Mascot.tsx`, `PackArt.tsx`,
 `GameBackground.tsx`, `Logo.tsx`) : aucune image bitmap à maintenir.
 
 Les noms internes (dossier `les-interdits`, clés de stockage `les-interdits:*`, `useLesInterditsRoom`) n'ont pas
@@ -92,16 +96,15 @@ même chose avec la caméra intégrée. Pour la version web hébergée, `EXPO_PU
 | `src/services/roomEngine.ts` | Moteur de salon, autorité hôte : tirage du mot dans le thème, rotation de l'orateur, chrono, validation des propositions, scores, joueurs simulés. TypeScript pur, testé. |
 | `src/services/realtime.ts` | Transport Supabase Realtime ou moteur local de repli (choix automatique). |
 | `src/services/supabase.ts` | Client Supabase, `isSupabaseConfigured()`, persistance des salons/manches. |
-| `src/services/storeService.ts` | Achats Sandbox persistés (packs, Pass Hôte VIP). |
+| `src/logic/progression.ts` | Déblocage des collections par les points gagnés (progression locale, jamais perdue). |
 | `src/hooks/useLesInterditsRoom.ts` | Façade React du moteur (contexte partagé par tous les écrans). |
-| `src/hooks/useAppStore.ts` | Pseudo, droits d'achat, statistiques, classement de session, sujets perso. |
-| `src/data/topics.ts` | 4 packs × 8 thèmes × 12 mots à faire deviner + `generateCustomTopic`. |
+| `src/hooks/useAppStore.ts` | Pseudo, progression (collections débloquées), statistiques, classement de session, thèmes perso. |
+| `src/data/topics.ts`, `themeWords.ts` | 6 collections × 8 thèmes × 30 mots à faire deviner + `generateCustomTopic`. |
 | `server/` | Serveur Node : version web + relais temps réel `/ws` (Render). |
 
 ## Limites connues
 
-- Boutique en mode Sandbox : aucun paiement réel (StoreKit / Google Play Billing nécessitent des comptes
-  développeur et un build natif).
+- La progression est stockée sur l'appareil : changer de téléphone ou vider les données du navigateur la remet à zéro.
 - Le mot de l'orateur circule sur un canal Broadcast public filtré par destinataire : un client modifié pourrait
   le lire. Un secret strict exige des canaux privés Supabase (RLS sur `realtime.messages`) ou une Edge Function.
 - Si l'hôte quitte, le salon se ferme (pas de migration d'hôte).

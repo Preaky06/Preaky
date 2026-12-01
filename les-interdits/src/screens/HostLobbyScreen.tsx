@@ -36,7 +36,7 @@ function describeChoice(choice: TopicChoice | null): { title: string; detail: st
     return { title: '🎲 Aléatoire', detail: 'Tiré parmi tes packs débloqués à chaque manche.' };
   }
   const topic = choice.kind === 'fixed' ? getTopicById(choice.topicId) : choice.topic;
-  if (!topic) return { title: 'Sujet introuvable', detail: 'Choisis un autre sujet.' };
+  if (!topic) return { title: 'Thème introuvable', detail: 'Choisis un autre thème.' };
   return {
     title: `${choice.kind === 'custom' ? '👑 ' : ''}${topic.title}`,
     detail: `${difficultyMeta[topic.difficulty].label} · ${topic.description}`,

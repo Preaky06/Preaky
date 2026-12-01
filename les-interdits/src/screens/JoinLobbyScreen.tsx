@@ -115,7 +115,7 @@ export function JoinLobbyScreen({ navigation, route }: RootStackScreenProps<'Joi
         <View style={styles.center}>
           <Mascot size={140} mood="suspicious" />
           <Text style={[textStyles.muted, styles.centerText]}>
-            Scanne le QR code du salon de l'hôte ou tape son code. Rejoindre est toujours gratuit : quand c'est ton tour
+            Scanne le QR code du salon de l'hôte ou tape son code. Rejoindre ne demande rien à débloquer : quand c'est ton tour
             de faire deviner, le mot n'apparaît que sur ton écran.
           </Text>
         </View>

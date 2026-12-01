@@ -14,9 +14,7 @@ import { colors, fonts, radius, spacing } from '../constants/theme';
 import { useAppStore } from '../hooks/useAppStore';
 import { useLesInterditsRoom } from '../hooks/useLesInterditsRoom';
 import { hasCrossTabChannel } from '../services/realtime';
-import type { TopicOrigin } from '../types/game';
 import type { RootStackScreenProps } from '../types/navigation';
-import type { PackOwnership } from '../types/store';
 
 const MASCOT_SIZE = 132;
 const THREAD_WIDTH = 330;
@@ -41,14 +39,12 @@ export function HomeScreen({ navigation }: RootStackScreenProps<'Home'>): ReactE
   const [nicknameSaved, setNicknameSaved] = useState(false);
   const [confirmResetStats, setConfirmResetStats] = useState(false);
 
-  const { stats, entitlements, sessionStandings } = app;
+  const { stats, sessionStandings, progress, nextUnlock } = app;
   const inRoom = room.isActive && room.code !== null;
   const online = room.transportKind !== 'local';
   const nickname = app.profile?.nickname ?? 'Joueur';
   const playerId = app.profile?.playerId ?? 'local';
 
-  const ownership = (origin: TopicOrigin): PackOwnership =>
-    origin === 'custom' ? (entitlements.canUseCustomTopic ? 'vip' : 'locked') : app.packOwnership(origin);
 
   const openProfile = () => {
     setNicknameDraft(nickname);
@@ -90,7 +86,6 @@ export function HomeScreen({ navigation }: RootStackScreenProps<'Home'>): ReactE
               <Text style={styles.profileName} numberOfLines={1}>
                 {nickname}
               </Text>
-              {entitlements.isVip ? <Text style={styles.crown}>👑</Text> : null}
             </Pressable>
             <View style={styles.topActions}>
               <Pressable
@@ -148,25 +143,29 @@ export function HomeScreen({ navigation }: RootStackScreenProps<'Home'>): ReactE
               testID="home-join-room"
             />
             <AppButton
-              label="Boutique"
-              icon="🛍️"
+              label="Thèmes"
+              icon="🗂️"
               size="md"
               variant="vip"
               tail="left"
-              onPress={() => navigation.navigate('Store')}
+              onPress={openTopics}
               style={styles.bubbleSmall}
-              testID="home-store"
+              testID="home-themes"
             />
           </View>
 
           <View>
             <SectionTitle
-              title="Packs de sujets"
-              subtitle="Seul l'hôte a besoin du pack"
+              title="Collections"
+              subtitle={
+                nextUnlock
+                  ? `${progress.points} pts · « ${nextUnlock.shortName} » à ${nextUnlock.unlockAt} pts`
+                  : `${progress.points} pts · tout est débloqué !`
+              }
               right={<AppButton label="Tout voir" size="sm" variant="ghost" onPress={openTopics} testID="home-topics" />}
             />
             <View style={styles.strip}>
-              <PackStrip ownership={ownership} onOpen={openTopics} />
+              <PackStrip status={app.packStatus} onOpen={openTopics} />
             </View>
           </View>
 
@@ -251,7 +250,7 @@ export function HomeScreen({ navigation }: RootStackScreenProps<'Home'>): ReactE
       <ConfirmDialog
         visible={confirmResetStats}
         title="Remettre à zéro ?"
-        message="Tes compteurs de manches, mots et points seront effacés de cet appareil."
+        message="Tes compteurs de manches et de mots seront effacés de cet appareil. Les collections débloquées restent acquises."
         confirmLabel="Effacer"
         tone="danger"
         onCancel={() => setConfirmResetStats(false)}
@@ -284,7 +283,6 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   profileName: { fontFamily: fonts.bodyBlack, fontSize: 15, color: colors.text, flexShrink: 1 },
-  crown: { fontSize: 18 },
   topActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   statusPill: {
     flexDirection: 'row',

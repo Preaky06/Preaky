@@ -4,7 +4,7 @@ import type { PlayerProfile, PlayerStats, Topic, TopicDifficulty } from '../type
 export const STORAGE_KEYS = {
   profile: 'les-interdits:profile:v1',
   stats: 'les-interdits:stats:v1',
-  store: 'les-interdits:store:v1',
+  progress: 'les-interdits:progress:v1',
   customTopics: 'les-interdits:custom-topics:v1',
 } as const;
 

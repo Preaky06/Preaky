@@ -1,5 +1,5 @@
 /**
- * Lexique du Générateur de Sujets Personnalisés (Pass Hôte VIP).
+ * Lexique du générateur de thèmes personnalisés (gratuit).
  * Chaque famille sémantique est activée quand un mot du thème saisi correspond à l'un de ses
  * déclencheurs (forme normalisée, sans accents). Ses mots alimentent le vivier des mots à faire deviner.
  */

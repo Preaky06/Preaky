@@ -34,8 +34,8 @@ const RULES: Rule[] = [
   {
     icon: '🎟️',
     color: colors.gold,
-    title: "Seul l'hôte a besoin du pack",
-    text: 'Les packs de thèmes et le Pass Hôte VIP ne concernent que la personne qui crée le salon. Les autres rejoignent gratuitement avec le code ou le QR code.',
+    title: 'Débloque des collections en jouant',
+    text: "Rien n'est payant : chaque point gagné compte, et de nouvelles collections de thèmes s'ouvrent au fil des parties (Nature, Entre potes, Culture pop…). Ce sont celles de l'hôte qui comptent ; les autres rejoignent avec le code ou le QR code. Tu peux aussi créer tes propres thèmes.",
   },
 ];
 

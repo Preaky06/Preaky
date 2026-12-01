@@ -11,34 +11,28 @@ import {
   type ReactNode,
 } from 'react';
 import { randomId, roundOutcomeFor, sanitizeNickname, validateNickname } from '../logic/gameRules';
-import { triggerFailureHaptic, triggerSuccessHaptic } from '../services/hapticsService';
 import {
-  EMPTY_STATS,
-  isCustomTopicList,
-  isPlayerProfile,
-  isPlayerStats,
-  readJson,
-  STORAGE_KEYS,
-  writeJson,
-} from '../services/storage';
-import * as storeService from '../services/storeService';
+  addPoints,
+  EMPTY_PROGRESS,
+  isOriginUnlocked,
+  isPackUnlocked,
+  isPlayerProgress,
+  nextPackToUnlock,
+  packsUnlockedBetween,
+  packUnlockAt,
+} from '../logic/progression';
+import { EMPTY_STATS, isCustomTopicList, isPlayerProfile, isPlayerStats, readJson, STORAGE_KEYS, writeJson } from '../services/storage';
 import type {
   ActionResult,
   PlayerProfile,
+  PlayerProgress,
   PlayerStanding,
   PlayerStats,
   RoundResult,
   Topic,
+  TopicPack,
   TopicPackId,
 } from '../types/game';
-import type {
-  PackOwnership,
-  StoreEntitlements,
-  StoreMessage,
-  StoreOperationKind,
-  StoreState,
-  SubscriptionPlanId,
-} from '../types/store';
 
 const MAX_CUSTOM_TOPICS = 20;
 
@@ -46,32 +40,35 @@ interface AppStoreData {
   hydrated: boolean;
   hydrationError: string | null;
   profile: PlayerProfile | null;
-  store: StoreState;
   stats: PlayerStats;
+  progress: PlayerProgress;
+  /** Collections débloquées depuis le dernier affichage (célébration au résultat de manche). */
+  newlyUnlocked: TopicPack[];
   customTopics: Topic[];
   /** Manches vues pendant cette session d'application (classement de session). */
   sessionResults: RoundResult[];
-  storeBusy: StoreOperationKind | null;
-  storeMessage: StoreMessage | null;
+}
+
+export interface PackStatus {
+  unlocked: boolean;
+  unlockAt: number;
+  /** Points manquants avant le déblocage (0 si déjà ouvert). */
+  missing: number;
 }
 
 export interface AppStoreValue extends AppStoreData {
-  entitlements: StoreEntitlements;
   sessionStandings: PlayerStanding[];
+  /** Prochaine collection à débloquer, ou null quand tout est ouvert. */
+  nextUnlock: TopicPack | null;
   canUsePack(packId: TopicPackId): boolean;
   canUseTopic(topic: Pick<Topic, 'packId'>): boolean;
-  packOwnership(packId: TopicPackId): PackOwnership;
+  packStatus(packId: TopicPackId): PackStatus;
   saveNickname(nickname: string): Promise<ActionResult>;
-  purchasePack(packId: TopicPackId): Promise<ActionResult>;
-  activateSubscription(planId: SubscriptionPlanId): Promise<ActionResult>;
-  restorePurchases(): Promise<ActionResult>;
-  resetSandbox(): Promise<ActionResult>;
-  expireSubscription(): Promise<ActionResult>;
   saveCustomTopic(topic: Topic): Promise<ActionResult>;
   deleteCustomTopic(topicId: string): Promise<void>;
   recordRoundResult(result: RoundResult, selfId: string): void;
+  clearNewlyUnlocked(): void;
   resetStats(): Promise<void>;
-  clearStoreMessage(): void;
 }
 
 const AppStoreContext = createContext<AppStoreValue | null>(null);
@@ -108,12 +105,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }): ReactEl
     hydrated: false,
     hydrationError: null,
     profile: null,
-    store: storeService.createEmptyStoreState(),
     stats: EMPTY_STATS,
+    progress: EMPTY_PROGRESS,
+    newlyUnlocked: [],
     customTopics: [],
     sessionResults: [],
-    storeBusy: null,
-    storeMessage: null,
   }));
   const dataRef = useRef(data);
   useEffect(() => {
@@ -126,17 +122,19 @@ export function AppStoreProvider({ children }: { children: ReactNode }): ReactEl
     Promise.all([
       readJson(STORAGE_KEYS.profile, isPlayerProfile),
       readJson(STORAGE_KEYS.stats, isPlayerStats),
-      storeService.loadStoreState(),
+      readJson(STORAGE_KEYS.progress, isPlayerProgress),
       readJson(STORAGE_KEYS.customTopics, isCustomTopicList),
     ])
-      .then(([profile, stats, store, customTopics]) => {
+      .then(([profile, stats, progress, customTopics]) => {
         if (cancelled) return;
+        // Première ouverture de cette version : les points déjà gagnés comptent pour le déblocage.
+        const initialProgress = progress ?? { ...EMPTY_PROGRESS, points: Math.max(0, stats?.totalPoints ?? 0) };
         setData((current) => ({
           ...current,
           hydrated: true,
           profile,
           stats: stats ?? EMPTY_STATS,
-          store,
+          progress: initialProgress,
           customTopics: customTopics ?? [],
         }));
       })
@@ -170,88 +168,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }): ReactEl
     }
   }, []);
 
-  const runStoreOperation = useCallback(
-    async (
-      kind: StoreOperationKind,
-      operation: () => Promise<StoreState>,
-      describeSuccess: (state: StoreState) => string,
-    ): Promise<ActionResult> => {
-      if (dataRef.current.storeBusy) return { ok: false, error: 'Une opération est déjà en cours.' };
-      setData((d) => ({ ...d, storeBusy: kind, storeMessage: null }));
-      try {
-        const next = await operation();
-        setData((d) => ({
-          ...d,
-          store: next,
-          storeBusy: null,
-          storeMessage: { tone: 'success', text: describeSuccess(next) },
-        }));
-        triggerSuccessHaptic();
-        return { ok: true };
-      } catch (error) {
-        const message = errorMessage(error);
-        setData((d) => ({ ...d, storeBusy: null, storeMessage: { tone: 'danger', text: message } }));
-        triggerFailureHaptic();
-        return { ok: false, error: message };
-      }
-    },
-    [],
-  );
-
-  const purchasePack = useCallback(
-    (packId: TopicPackId) =>
-      runStoreOperation('purchase_pack', () => storeService.purchasePack(packId), () => 'Pack débloqué !'),
-    [runStoreOperation],
-  );
-
-  const activateSubscription = useCallback(
-    (planId: SubscriptionPlanId) =>
-      runStoreOperation(
-        'subscribe',
-        () => storeService.activateSubscription(planId),
-        (state) =>
-          `Pass Hôte VIP actif jusqu'au ${new Date(state.subscription?.expiresAt ?? Date.now()).toLocaleDateString('fr-FR')}.`,
-      ),
-    [runStoreOperation],
-  );
-
-  const restorePurchases = useCallback(
-    () =>
-      runStoreOperation(
-        'restore',
-        () => storeService.restorePurchases(),
-        (state) =>
-          `Achats restaurés : ${state.ownedPackIds.length} pack(s) payant(s), Pass VIP ${
-            storeService.isSubscriptionActive(state) ? 'actif' : 'inactif'
-          }.`,
-      ),
-    [runStoreOperation],
-  );
-
-  const resetSandbox = useCallback(
-    () =>
-      runStoreOperation(
-        'reset',
-        () => storeService.resetSandboxEntitlements(),
-        () => 'Achats réinitialisés : seul le pack gratuit reste disponible.',
-      ),
-    [runStoreOperation],
-  );
-
-  const expireSubscription = useCallback(
-    () =>
-      runStoreOperation(
-        'expire_vip',
-        () => storeService.expireSandboxSubscription(),
-        () => 'Abonnement expiré (simulation).',
-      ),
-    [runStoreOperation],
-  );
-
   const saveCustomTopic = useCallback(async (topic: Topic): Promise<ActionResult> => {
-    if (!storeService.canUseCustomTopic(dataRef.current.store)) {
-      return { ok: false, error: 'Le Générateur de Sujets Personnalisés nécessite le Pass Hôte VIP.' };
-    }
     const next = [topic, ...dataRef.current.customTopics.filter((t) => t.id !== topic.id)].slice(
       0,
       MAX_CUSTOM_TOPICS,
@@ -261,7 +178,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }): ReactEl
       setData((d) => ({ ...d, customTopics: next }));
       return { ok: true };
     } catch (error) {
-      return { ok: false, error: `Enregistrement du sujet impossible : ${errorMessage(error)}` };
+      return { ok: false, error: `Enregistrement du thème impossible : ${errorMessage(error)}` };
     }
   }, []);
 
@@ -274,70 +191,78 @@ export function AppStoreProvider({ children }: { children: ReactNode }): ReactEl
   const recordRoundResult = useCallback((result: RoundResult, selfId: string): void => {
     if (recordedRounds.current.has(result.roundId)) return;
     recordedRounds.current.add(result.roundId);
-    const nextStats = applyRoundToStats(dataRef.current.stats, result, selfId);
-    setData((d) => ({ ...d, stats: nextStats, sessionResults: [...d.sessionResults, result] }));
-    if (nextStats !== dataRef.current.stats) {
+    const current = dataRef.current;
+    const nextStats = applyRoundToStats(current.stats, result, selfId);
+    const nextProgress = addPoints(current.progress, result.points[selfId] ?? 0);
+    const unlocked = packsUnlockedBetween(current.progress.points, nextProgress.points);
+    // Mise à jour immédiate de la référence : deux résultats rapprochés ne comptent pas deux fois la même base.
+    dataRef.current = { ...current, stats: nextStats, progress: nextProgress };
+    setData((d) => ({
+      ...d,
+      stats: nextStats,
+      progress: nextProgress,
+      newlyUnlocked: unlocked.length > 0 ? [...d.newlyUnlocked, ...unlocked] : d.newlyUnlocked,
+      sessionResults: [...d.sessionResults, result],
+    }));
+    if (nextStats !== current.stats) {
       writeJson(STORAGE_KEYS.stats, nextStats).catch((error: unknown) => {
         console.warn('[stats] sauvegarde impossible :', errorMessage(error));
       });
     }
+    if (nextProgress !== current.progress) {
+      writeJson(STORAGE_KEYS.progress, nextProgress).catch((error: unknown) => {
+        console.warn('[progression] sauvegarde impossible :', errorMessage(error));
+      });
+    }
   }, []);
 
+  const clearNewlyUnlocked = useCallback(() => setData((d) => ({ ...d, newlyUnlocked: [] })), []);
+
+  /** Remet les statistiques à zéro ; les collections débloquées restent acquises. */
   const resetStats = useCallback(async (): Promise<void> => {
     await writeJson(STORAGE_KEYS.stats, EMPTY_STATS);
     setData((d) => ({ ...d, stats: EMPTY_STATS }));
   }, []);
 
-  const clearStoreMessage = useCallback(() => setData((d) => ({ ...d, storeMessage: null })), []);
-
-  const { store } = data;
-  const canUsePack = useCallback((packId: TopicPackId) => storeService.canUsePack(store, packId), [store]);
-  const canUseTopic = useCallback(
-    (topic: Pick<Topic, 'packId'>) => storeService.canUseTopic(store, topic),
-    [store],
-  );
-  const packOwnership = useCallback(
-    (packId: TopicPackId) => storeService.getPackOwnership(store, packId),
-    [store],
+  const { points } = data.progress;
+  const canUsePack = useCallback((packId: TopicPackId) => isPackUnlocked(packId, points), [points]);
+  const canUseTopic = useCallback((topic: Pick<Topic, 'packId'>) => isOriginUnlocked(topic.packId, points), [points]);
+  const packStatus = useCallback(
+    (packId: TopicPackId): PackStatus => {
+      const unlockAt = packUnlockAt(packId);
+      return { unlocked: points >= unlockAt, unlockAt, missing: Math.max(0, unlockAt - points) };
+    },
+    [points],
   );
 
   const value = useMemo<AppStoreValue>(() => {
     const lastResult = data.sessionResults[data.sessionResults.length - 1];
     return {
       ...data,
-      entitlements: storeService.getEntitlements(data.store),
       sessionStandings: lastResult ? lastResult.standings : [],
+      nextUnlock: nextPackToUnlock(points),
       canUsePack,
       canUseTopic,
-      packOwnership,
+      packStatus,
       saveNickname,
-      purchasePack,
-      activateSubscription,
-      restorePurchases,
-      resetSandbox,
-      expireSubscription,
       saveCustomTopic,
       deleteCustomTopic,
       recordRoundResult,
+      clearNewlyUnlocked,
       resetStats,
-      clearStoreMessage,
     };
   }, [
     data,
+    points,
     canUsePack,
     canUseTopic,
-    packOwnership,
+    packStatus,
     saveNickname,
-    purchasePack,
-    activateSubscription,
-    restorePurchases,
-    resetSandbox,
-    expireSubscription,
     saveCustomTopic,
     deleteCustomTopic,
     recordRoundResult,
+    clearNewlyUnlocked,
     resetStats,
-    clearStoreMessage,
   ]);
 
   return createElement(AppStoreContext.Provider, { value }, children);

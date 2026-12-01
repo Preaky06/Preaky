@@ -97,13 +97,39 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
     }
   };
 
-  const canCustom = app.entitlements.canUseCustomTopic;
 
   return (
-    <Screen header={<GameHeader title={picking ? 'Choisir un sujet' : 'Sujets'} onBack={() => navigation.goBack()} />}>
+    <Screen header={<GameHeader title={picking ? 'Choisir un thème' : 'Thèmes'} onBack={() => navigation.goBack()} />}>
       {picking ? (
-        <Banner tone="info" message="Choisis le sujet de la prochaine manche. Tes amis le découvriront au lancement." />
+        <Banner tone="info" message="Choisis le thème de la prochaine manche. Tes amis le découvriront au lancement." />
       ) : null}
+
+      <Card testID="progress-card">
+        <View style={styles.progressRow}>
+          <DisplayText size={26} color={colors.primary} outline testID="progress-points">
+            {`${app.progress.points} pts`}
+          </DisplayText>
+          <Text style={[textStyles.muted, uiStyles.flex, styles.progressText]}>
+            {app.nextUnlock
+              ? `« ${app.nextUnlock.shortName} » s’ouvre à ${app.nextUnlock.unlockAt} pts`
+              : 'Toutes les collections sont ouvertes !'}
+          </Text>
+        </View>
+        {app.nextUnlock ? (
+          <View style={styles.track}>
+            <View
+              style={[
+                styles.fill,
+                { width: `${Math.min(100, (app.progress.points / app.nextUnlock.unlockAt) * 100)}%` },
+              ]}
+            />
+          </View>
+        ) : null}
+        <Text style={textStyles.tiny}>
+          Chaque point gagné en partie compte, que tu devines ou que tu fasses deviner. Ce sont les collections de
+          l'hôte qui comptent : tes amis n'ont rien à débloquer pour rejoindre.
+        </Text>
+      </Card>
       {actionError ? <Banner tone="danger" message={actionError} actionLabel="OK" onAction={() => setActionError(null)} /> : null}
 
       {picking ? (
@@ -117,9 +143,9 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
             pressed && styles.pressed,
           ]}
         >
-          <DisplayText size={18}>🎲 Sujet aléatoire</DisplayText>
+          <DisplayText size={18}>🎲 Thème aléatoire</DisplayText>
           <Text style={textStyles.muted}>
-            Tiré parmi tes packs débloqués, sans répéter un sujet déjà joué dans ce salon.
+            Tiré parmi tes collections ouvertes, sans répéter un thème déjà joué dans ce salon.
             {currentChoice?.kind === 'random' ? ' ✔ sélectionné' : ''}
           </Text>
         </Pressable>
@@ -127,14 +153,13 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
 
       <View style={styles.packHeader}>
         <Polaroid caption="Perso" width={96} rotate={-4} fastenerColor={colors.gold}>
-          <PackArt origin="custom" width={69} locked={!canCustom} />
+          <PackArt origin="custom" width={69} />
         </Polaroid>
         <View style={uiStyles.flex}>
-          <SectionTitle title="Sujets personnalisés" subtitle="Générateur réservé au Pass Hôte VIP" />
+          <SectionTitle title="Thèmes personnalisés" subtitle="Crée ton propre thème, gratuitement" />
         </View>
       </View>
-      {canCustom ? (
-        <Card tone="vip">
+      <Card tone="vip">
           <TextField
             label="Ton thème libre"
             value={theme}
@@ -152,7 +177,7 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
             testID="custom-theme-input"
           />
           <AppButton
-            label="Générer le sujet"
+            label="Générer le thème"
             variant="vip"
             onPress={() => void generate()}
             disabled={theme.trim().length < CUSTOM_THEME_MIN_LENGTH}
@@ -171,7 +196,7 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
               </View>
               <Text style={textStyles.darkMuted}>{generated.description}</Text>
               <Text style={styles.generatedMeta}>
-                Vivier de {generated.wordPool.length} mots · enregistré dans « Mes sujets »
+                Vivier de {generated.wordPool.length} mots · enregistré dans « Mes thèmes »
               </Text>
               <AppButton
                 label={revealWords ? 'Masquer les mots' : 'Voir les mots (spoiler)'}
@@ -188,7 +213,7 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
               ) : null}
               {picking ? (
                 <AppButton
-                  label="Utiliser ce sujet"
+                  label="Utiliser ce thème"
                   variant="primary"
                   onPress={() => choose({ kind: 'custom', topic: generated })}
                   testID="custom-use"
@@ -198,7 +223,7 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
           ) : null}
           {app.customTopics.length > 0 ? (
             <View style={styles.customList}>
-              <DisplayText size={16}>Mes sujets</DisplayText>
+              <DisplayText size={16}>Mes thèmes</DisplayText>
               {app.customTopics.map((topic) => (
                 <View key={topic.id} style={styles.customRow}>
                   <Text style={styles.customTitle} numberOfLines={1}>
@@ -214,19 +239,10 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
             </View>
           ) : null}
         </Card>
-      ) : (
-        <Card tone="vip">
-          <Text style={textStyles.body}>
-            Entre un thème libre (« Road trip en voiture », « Soirée raclette »…) et obtiens un thème complet, avec son
-            vivier de mots à faire deviner.
-          </Text>
-          <AppButton label="Débloquer avec le Pass VIP" variant="vip" onPress={() => navigation.navigate('Store')} />
-        </Card>
-      )}
 
       {TOPIC_PACKS.map((pack, index) => {
-        const unlocked = app.canUsePack(pack.id);
-        const ownership = app.packOwnership(pack.id);
+        const status = app.packStatus(pack.id);
+        const unlocked = status.unlocked;
         return (
           <View key={pack.id} style={styles.packSection}>
             <View style={styles.packHeader}>
@@ -234,30 +250,15 @@ export function TopicsLibraryScreen({ navigation, route }: RootStackScreenProps<
                 <PackArt origin={pack.id} width={69} locked={!unlocked} />
               </Polaroid>
               <View style={styles.packInfo}>
-                <Badge
-                  label={
-                    ownership === 'free'
-                      ? 'GRATUIT'
-                      : ownership === 'owned'
-                        ? 'ACHETÉ'
-                        : ownership === 'vip'
-                          ? 'INCLUS VIP'
-                          : pack.priceLabel
-                  }
-                  color={unlocked ? colors.green : colors.cream}
-                />
+                <Badge label={unlocked ? 'OUVERT' : `🔒 ${status.unlockAt} PTS`} color={unlocked ? colors.green : colors.cream} />
                 <DisplayText size={18} shadow>
                   {pack.name}
                 </DisplayText>
                 <Text style={textStyles.muted}>{pack.tagline}</Text>
                 {!unlocked ? (
-                  <AppButton
-                    label={`Débloquer ${pack.priceLabel}`}
-                    size="sm"
-                    variant="primary"
-                    onPress={() => navigation.navigate('Store', { highlightPackId: pack.id })}
-                    testID={`unlock-${pack.id}`}
-                  />
+                  <Text style={styles.lockHint} testID={`locked-${pack.id}`}>
+                    Encore {status.missing} pt{status.missing > 1 ? 's' : ''} à gagner en jouant
+                  </Text>
                 ) : null}
               </View>
             </View>
@@ -309,4 +310,16 @@ const styles = StyleSheet.create({
   customList: { gap: spacing.sm },
   customRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   customTitle: { fontFamily: fonts.bodyBlack, fontSize: 15, color: colors.text, flex: 1 },
+  lockHint: { fontFamily: fonts.bodyBlack, fontSize: 13, color: colors.primary },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  progressText: { textAlign: 'right' },
+  track: {
+    height: 16,
+    borderRadius: radius.pill,
+    backgroundColor: colors.bgDeep,
+    borderWidth: stroke.border,
+    borderColor: colors.ink,
+    overflow: 'hidden',
+  },
+  fill: { height: '100%', backgroundColor: colors.primary },
 });

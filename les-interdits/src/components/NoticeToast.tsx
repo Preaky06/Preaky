@@ -5,6 +5,10 @@ import { colors, fonts, radius, spacing, stroke } from '../constants/theme';
 import type { NoticeTone, RoomNotice } from '../types/game';
 
 const DISPLAY_MS = 3_600;
+/** Quand d'autres notifications attendent, la courante s'efface plus vite pour rattraper le retard. */
+const BACKLOG_DISPLAY_MS = 1_400;
+/** Une notification plus ancienne que ce délai n'est plus d'actualité : elle est retirée sans s'afficher. */
+const STALE_MS = 15_000;
 
 const TONE_COLORS: Record<NoticeTone, string> = {
   info: colors.cream,
@@ -13,7 +17,10 @@ const TONE_COLORS: Record<NoticeTone, string> = {
   danger: colors.danger,
 };
 
-/** Affiche la plus ancienne notification non lue du salon, puis la retire automatiquement. */
+/**
+ * Affiche la plus ancienne notification non lue du salon, puis la retire automatiquement ; accélère quand
+ * d'autres attendent et saute celles qui sont périmées (manches enchaînées rapidement).
+ */
 export function NoticeToast({
   notices,
   onDismiss,
@@ -24,6 +31,8 @@ export function NoticeToast({
   const insets = useSafeAreaInsets();
   const notice = notices[0];
   const noticeId = notice?.id ?? null;
+  const createdAt = notice?.createdAt ?? 0;
+  const hasBacklog = notices.length > 1;
   const dismissRef = useRef(onDismiss);
   useEffect(() => {
     dismissRef.current = onDismiss;
@@ -32,11 +41,13 @@ export function NoticeToast({
   // Le minuteur ne dépend que de la notification affichée : les re-rendus du salon ne le relancent pas.
   useEffect(() => {
     if (!noticeId) return undefined;
-    const timer = setTimeout(() => dismissRef.current(noticeId), DISPLAY_MS);
+    const stale = Date.now() - createdAt > STALE_MS;
+    const delay = stale ? 0 : hasBacklog ? BACKLOG_DISPLAY_MS : DISPLAY_MS;
+    const timer = setTimeout(() => dismissRef.current(noticeId), delay);
     return () => clearTimeout(timer);
-  }, [noticeId]);
+  }, [noticeId, createdAt, hasBacklog]);
 
-  if (!notice) return null;
+  if (!notice || Date.now() - notice.createdAt > STALE_MS) return null;
   return (
     <Pressable
       testID="notice-toast"

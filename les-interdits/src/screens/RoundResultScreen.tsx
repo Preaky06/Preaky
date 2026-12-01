@@ -62,7 +62,7 @@ function explanation(result: RoundResult, name: (id: string | null) => string): 
 function describeNextTopic(choice: TopicChoice | undefined): string {
   if (!choice || choice.kind === 'random') return 'aléatoire';
   if (choice.kind === 'custom') return `👑 ${choice.topic.title}`;
-  return getTopicById(choice.topicId)?.title ?? 'sujet introuvable';
+  return getTopicById(choice.topicId)?.title ?? 'thème introuvable';
 }
 
 export function RoundResultScreen({ navigation, route }: RootStackScreenProps<'RoundResult'>): ReactElement {
@@ -112,7 +112,7 @@ export function RoundResultScreen({ navigation, route }: RootStackScreenProps<'R
             <AppButton label="Retour à l'accueil" onPress={() => navigation.popToTop()} />
           ) : room.isHost ? (
             <>
-              <Text style={styles.nextTopic}>Prochain sujet : {describeNextTopic(room.hostSettings?.topicChoice)}</Text>
+              <Text style={styles.nextTopic}>Prochain thème : {describeNextTopic(room.hostSettings?.topicChoice)}</Text>
               <AppButton
                 label="Manche suivante"
                 size="lg"
@@ -124,7 +124,7 @@ export function RoundResultScreen({ navigation, route }: RootStackScreenProps<'R
               />
               <View style={uiStyles.row}>
                 <AppButton
-                  label="Sujet"
+                  label="Thème"
                   variant="secondary"
                   size="sm"
                   style={uiStyles.flex}
@@ -154,6 +154,7 @@ export function RoundResultScreen({ navigation, route }: RootStackScreenProps<'R
         {roomClosed ? <Banner tone="danger" message={room.closedReason ?? 'Le salon est fermé.'} /> : null}
         {actionError ? <Banner tone="danger" message={actionError} actionLabel="OK" onAction={() => setActionError(null)} /> : null}
 
+
         <View style={styles.hero}>
           <View style={styles.kicker}>
             <DisplayText size={13} color={colors.textDark}>
@@ -182,6 +183,16 @@ export function RoundResultScreen({ navigation, route }: RootStackScreenProps<'R
             </View>
           ) : null}
         </View>
+
+        {app.newlyUnlocked.length > 0 ? (
+          <Banner
+            tone="success"
+            message={`🎉 Nouvelle collection débloquée : ${app.newlyUnlocked.map((pack) => pack.name).join(', ')} ! Tu as maintenant ${app.progress.points} pts.`}
+            actionLabel="Super"
+            onAction={app.clearNewlyUnlocked}
+            testID="result-unlocked"
+          />
+        ) : null}
 
         {result.guesses.length > 0 ? (
           <Card>

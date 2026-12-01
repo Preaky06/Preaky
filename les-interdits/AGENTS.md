@@ -34,7 +34,7 @@ Run `npm run typecheck` and `npm test` before declaring any task done.
 - `src/services/roomEngine.ts`: host-authoritative game engine (pure TS, no React). Guessing game: each round a rotating human « orateur » gets a secret word drawn from the round topic and makes the others guess it without saying it; guesses can be spoken (orateur taps « Trouvé ! ») or typed (auto-validated). Covered by `npm test`.
 - The user-facing name is « Mine de rien »; internal identifiers (`les-interdits` folder, storage keys, `useLesInterditsRoom`) are kept on purpose to preserve saved data.
 - `src/services/realtime.ts`: Supabase Realtime transport, with an automatic local fallback when env vars are missing.
-- `src/data/topics.ts`: 32 topics (4 packs) + `generateCustomTopic`.
+- `src/data/topics.ts` + `src/data/themeWords.ts`: 48 topics in 6 collections, 30 words each (1,440) + `generateCustomTopic`. Nothing is paid: collections unlock with points earned in play (`src/logic/progression.ts`); custom topics are free.
 - `supabase/schema.sql`: tables, triggers and dev RLS policies.
 
 ## Building with EAS
