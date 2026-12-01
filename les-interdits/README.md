@@ -46,7 +46,9 @@ Le jeu est déployé sur **https://mine-de-rien.onrender.com** : ouvre ce lien s
 salon et fais scanner le QR code, aucune installation n'est nécessaire.
 
 Un seul service Node (`server/`) sert la version web et relaie les parties en WebSocket (`/ws`). Il est décrit
-dans `render.yaml` (offre gratuite, région Francfort) et se redéploie à chaque push sur la branche configurée.
+dans `render.yaml` (offre gratuite, région Francfort). Le redéploiement automatique à chaque push exige que
+l'application GitHub de Render ait accès au dépôt ; sans elle, lancer « Manual Deploy » dans le tableau de bord
+(ou `POST /v1/services/<id>/deploys` sur l'API Render).
 Sur l'offre gratuite, le service se met en veille après 15 minutes sans visite : la première ouverture prend
 alors 30 à 60 secondes.
 
