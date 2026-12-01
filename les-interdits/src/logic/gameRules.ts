@@ -220,13 +220,34 @@ export function updateStandings(
   return sortStandings([...byId.values()]);
 }
 
+function tokenStems(input: string): string[] {
+  return normalizeText(input)
+    .split(' ')
+    .filter((token) => token.length > 0)
+    .map((token) => (token.length > 3 && /[sx]$/.test(token) ? token.slice(0, -1) : token));
+}
+
+/** Le texte cite-t-il ce mot (ou cette expression) ? Insensible à la casse, aux accents et aux pluriels. */
+export function textMentionsWord(text: string, word: string): boolean {
+  const needle = tokenStems(word).join(' ');
+  return needle.length > 0 && ` ${tokenStems(text).join(' ')} `.includes(` ${needle} `);
+}
+
 /**
- * Tire le mot de la manche dans le thème, en évitant ceux déjà joués dans le salon (forme normalisée).
- * Quand tout le thème a été joué, on repart de zéro.
+ * Tire le mot de la manche dans le thème :
+ * - jamais un mot cité dans les textes visibles par ceux qui devinent (titre, description du thème) ;
+ * - pas un mot déjà joué dans le salon (forme normalisée), tant que le thème en propose d'autres.
  */
-export function pickRoundWord(pool: readonly string[], played: ReadonlySet<string>, random: RandomSource): string {
-  const fresh = pool.filter((word) => !played.has(canonicalWord(word)));
-  const word = pickOne(fresh.length > 0 ? fresh : pool, random);
+export function pickRoundWord(
+  pool: readonly string[],
+  played: ReadonlySet<string>,
+  random: RandomSource,
+  visibleTexts: readonly string[] = [],
+): string {
+  const hidden = pool.filter((word) => !visibleTexts.some((text) => textMentionsWord(text, word)));
+  const candidates = hidden.length > 0 ? hidden : pool;
+  const fresh = candidates.filter((word) => !played.has(canonicalWord(word)));
+  const word = pickOne(fresh.length > 0 ? fresh : candidates, random);
   if (word === undefined) throw new Error('Ce thème ne contient aucun mot.');
   return word;
 }

@@ -994,7 +994,8 @@ export class RoomEngine {
     const { topic } = resolved;
     let word: string;
     try {
-      word = pickRoundWord(topic.wordPool, host.playedWords, Math.random);
+      // Le titre et la description du thème sont affichés à ceux qui devinent : on n'y pioche jamais le mot.
+      word = pickRoundWord(topic.wordPool, host.playedWords, Math.random, [topic.title, topic.description]);
     } catch (error) {
       return fail(errorMessage(error));
     }

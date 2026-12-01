@@ -17,6 +17,7 @@ import {
   pickRoundWord,
   pointsForFoundAt,
   roundOutcomeFor,
+  textMentionsWord,
   validateNickname,
   wordKey,
   wordsMatch,
@@ -162,6 +163,25 @@ test('tirage du mot : dans le thème, sans resservir un mot déjà joué, puis r
   assert.ok(pool.includes(pickRoundWord(pool, played, random)), 'thème épuisé : on recycle');
   assert.ok(played.has(wordKey('avions')), 'forme normalisée');
   assert.throws(() => pickRoundWord([], new Set(), random));
+});
+
+test('le mot tiré n’apparaît jamais dans le titre ni la description du thème (catalogue et thèmes perso)', () => {
+  assert.ok(textMentionsWord('Le voisin bruyant, les colis égarés', 'colis'));
+  assert.ok(textMentionsWord('Un coup de soleil terrible', 'Coups de soleil'));
+  assert.ok(!textMentionsWord('La vaisselle sale', 'sel'));
+  const custom = ['Road trip en voiture', 'Soirée raclette', 'Mariage de ma cousine'].map((theme) => generateCustomTopic(theme));
+  for (const topic of [...TOPICS, ...custom]) {
+    const visible = [topic.title, topic.description];
+    const hidden = topic.wordPool.filter((word) => !visible.some((text) => textMentionsWord(text, word)));
+    assert.ok(hidden.length >= 6, `${topic.id} : seulement ${hidden.length} mots non cités`);
+    const random = createSeededRandom(topic.id.length);
+    const played = new Set<string>();
+    for (let i = 0; i < 40; i += 1) {
+      const word = pickRoundWord(topic.wordPool, played, random, visible);
+      assert.ok(!visible.some((text) => textMentionsWord(text, word)), `${topic.id} : « ${word} » est cité`);
+      played.add(wordKey(word));
+    }
+  }
 });
 
 test('validation du pseudo', () => {
