@@ -1,0 +1,23 @@
+# Déploiement Render (Blueprint) du jeu « Les Interdits ».
+# Un seul service web Node : il sert la version web de l'app et le relais temps réel (WebSocket /ws)
+# qui permet de jouer entre plusieurs téléphones, sans base de données ni Supabase.
+services:
+  - type: web
+    name: les-interdits
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: les-interdits
+    branch: ccr-0e2f10e0-j6803m
+    buildCommand: npm ci && npm run build:web -- --max-workers 2
+    startCommand: npm run serve
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # La version web se connecte au relais servi par le même domaine (wss://<domaine>/ws).
+      - key: EXPO_PUBLIC_RELAY_SAME_ORIGIN
+        value: "1"
+      - key: CI
+        value: "1"

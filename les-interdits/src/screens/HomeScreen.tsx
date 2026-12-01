@@ -45,7 +45,7 @@ export function HomeScreen({ navigation }: RootStackScreenProps<'Home'>): ReactE
 
   const { stats, entitlements, sessionStandings } = app;
   const inRoom = room.isActive && room.code !== null;
-  const online = room.transportKind === 'supabase';
+  const online = room.transportKind !== 'local';
   const nickname = app.profile?.nickname ?? 'Joueur';
   const playerId = app.profile?.playerId ?? 'local';
 
@@ -170,7 +170,9 @@ export function HomeScreen({ navigation }: RootStackScreenProps<'Home'>): ReactE
       <Sheet visible={sheet === 'network'} title={online ? 'En ligne' : 'Mode local'} onClose={() => setSheet(null)}>
         <Text style={textStyles.body}>
           {online
-            ? 'Supabase Realtime est configuré : tes amis rejoignent ton salon depuis leur téléphone avec le code.'
+            ? room.transportKind === 'relay'
+              ? 'Connecté au serveur des Interdits : tes amis rejoignent ton salon depuis leur téléphone en scannant le QR code ou avec le code.'
+              : 'Supabase Realtime est configuré : tes amis rejoignent ton salon depuis leur téléphone avec le code.'
             : hasCrossTabChannel()
               ? "Supabase n'est pas configuré. Tu peux jouer contre des joueurs simulés, ou ouvrir un 2e onglet de ce navigateur pour rejoindre ton salon."
               : "Supabase n'est pas configuré : le salon reste sur cet appareil, avec des joueurs simulés. Renseigne EXPO_PUBLIC_SUPABASE_URL et EXPO_PUBLIC_SUPABASE_ANON_KEY pour jouer entre téléphones."}

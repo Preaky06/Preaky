@@ -6,15 +6,17 @@ import {
   type PresenceMember,
   type WireEnvelope,
 } from '../types/protocol';
+import { createRelayTransport } from './relayTransport';
 import { getSupabaseClient, type LesInterditsSupabaseClient } from './supabase';
 
 /**
- * Transport temps réel d'un salon.
- * - `supabase` : Realtime Channels (Broadcast pour les messages, Presence pour les connexions).
+ * Transport temps réel d'un salon, choisi automatiquement dans cet ordre :
+ * - `supabase` : Realtime Channels (Broadcast pour les messages, Presence pour les connexions) ;
+ * - `relay` : serveur WebSocket des Interdits (server/relay.mjs), par exemple hébergé sur Render ;
  * - `local` : moteur de repli sans serveur. Sur le web, il relie les onglets du même navigateur via
  *   BroadcastChannel ; sur mobile, il fonctionne en solo (hôte + joueurs simulés).
  */
-export type TransportKind = 'supabase' | 'local';
+export type TransportKind = 'supabase' | 'relay' | 'local';
 export type TransportStatus = 'connected' | 'reconnecting' | 'closed';
 
 export interface RoomTransportHandlers {
@@ -49,8 +51,26 @@ export function hasCrossTabChannel(): boolean {
   return typeof globalThis.BroadcastChannel === 'function';
 }
 
+/**
+ * Adresse du serveur relais :
+ * - `EXPO_PUBLIC_RELAY_URL` (ex. wss://les-interdits.onrender.com/ws), pour l'app mobile ;
+ * - sinon, pour la version web servie par le relais lui-même (`EXPO_PUBLIC_RELAY_SAME_ORIGIN=1`),
+ *   l'adresse /ws du site courant.
+ */
+export function getRelayUrl(): string | null {
+  const explicit = (process.env.EXPO_PUBLIC_RELAY_URL ?? '').trim();
+  if (explicit.length > 0) return explicit;
+  const sameOrigin = process.env.EXPO_PUBLIC_RELAY_SAME_ORIGIN === '1';
+  const location = typeof window !== 'undefined' ? window.location : undefined;
+  if (sameOrigin && location && typeof location.host === 'string' && location.host.length > 0) {
+    return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+  }
+  return null;
+}
+
 export function getRealtimeKind(): TransportKind {
-  return getSupabaseClient() ? 'supabase' : 'local';
+  if (getSupabaseClient()) return 'supabase';
+  return getRelayUrl() ? 'relay' : 'local';
 }
 
 function dedupeMembers(members: PresenceMember[]): PresenceMember[] {
@@ -303,8 +323,10 @@ function createLocalTransport({ roomCode, self, handlers }: RoomTransportOptions
   };
 }
 
-/** Choisit automatiquement Supabase si configuré, sinon le moteur local. */
+/** Choisit automatiquement Supabase, puis le relais WebSocket, puis le moteur local. */
 export const createRoomTransport: RoomTransportFactory = (options) => {
   const db = getSupabaseClient();
-  return db ? createSupabaseTransport(db, options) : createLocalTransport(options);
+  if (db) return createSupabaseTransport(db, options);
+  const relayUrl = getRelayUrl();
+  return relayUrl ? createRelayTransport(relayUrl, options) : createLocalTransport(options);
 };

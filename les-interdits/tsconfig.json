@@ -9,5 +9,15 @@
     "noUncheckedIndexedAccess": true,
     "forceConsistentCasingInFileNames": true
   },
-  "exclude": ["node_modules", "tests", "babel.config.js", "metro.config.js", "android", "ios"]
+  "exclude": [
+    "node_modules",
+    "tests",
+    "server",
+    "dist",
+    ".test-build",
+    "babel.config.js",
+    "metro.config.js",
+    "android",
+    "ios"
+  ]
 }
