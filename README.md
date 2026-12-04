@@ -38,10 +38,12 @@ npx serve .
 
 ## Générer le portfolio en PDF
 
-Le PDF est une composition à part, page par page (A4, 15 pages) : `outils/pdf/portfolio.html` et `outils/pdf/portfolio.css`. Il reprend les images du site (`assets/img/`) mais ses textes sont écrits pour le PDF : après une modification du site, reporter le changement dans le gabarit s’il concerne le PDF.
+Le PDF est une composition à part, page par page (A4, 15 pages) : `outils/pdf/portfolio.html` et `outils/pdf/portfolio.css`. Ses textes sont écrits pour le PDF : après une modification du site, reporter le changement dans le gabarit s’il concerne le PDF.
+
+Les visuels du PDF sont dans `outils/pdf/visuels/` : captures d’écran en résolution native (3x pour les téléphones, 2x pour les écrans d’ordinateur) et pièces graphiques, en JPEG qualité 94 sans sous-échantillonnage des couleurs. Chrome les intègre au PDF octet pour octet, sans les recompresser.
 
 ```sh
 NODE_PATH="$(npm root -g)" bash outils/pdf/construire.sh Portfolio-Mael-Gillet-Preaky.pdf
 ```
 
-Le script signale toute page dont le contenu dépasse. Prérequis : Python 3 avec Pillow et pypdf, et Node avec Playwright.
+Le script signale toute page dont le contenu dépasse et toute image affichée sous 300 dpi. Prérequis : Python 3 avec pypdf, et Node avec Playwright.
