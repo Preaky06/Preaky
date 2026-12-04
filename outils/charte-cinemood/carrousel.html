@@ -34,11 +34,12 @@
   .glisse { font: 600 22px var(--archivo); letter-spacing: .22em; text-transform: uppercase; }
 
   /* typographie */
-  .kicker { display: flex; align-items: center; gap: 18px; font: 600 24px var(--archivo); letter-spacing: .24em; text-transform: uppercase; color: var(--rouge); }
-  .kicker::before { content: ""; width: 54px; height: 4px; background: currentColor; }
+  .kicker { font: 600 24px var(--archivo); letter-spacing: .24em; text-transform: uppercase; color: var(--rouge); }
+  .kicker + .titre { margin-top: -16px; }
+  .titre span { white-space: nowrap; }
   .rouge .kicker, .clair .kicker { color: var(--noir); }
   .clair .kicker { color: var(--rouge); }
-  .titre { font: 400 116px/.94 var(--anton); text-transform: uppercase; letter-spacing: .01em; }
+  .titre { font: 400 116px/1.04 var(--anton); text-transform: uppercase; letter-spacing: .01em; }
   .titre em { font-style: normal; color: var(--rouge); }
   .rouge .titre em { color: var(--blanc); }
   .texte { font-size: 36px; line-height: 1.42; }
@@ -58,7 +59,7 @@
   .tile .cap { position: absolute; left: 26px; bottom: 22px; font: 600 18px var(--archivo); letter-spacing: .2em; text-transform: uppercase; }
   .sw { border-radius: 18px; padding: 30px 34px; display: flex; justify-content: space-between; align-items: flex-end; }
   .sw b { font: 400 64px/1 var(--anton); text-transform: uppercase; letter-spacing: .02em; }
-  .sw span { font: 600 26px/1.4 var(--archivo); text-align: right; }
+  .sw span { font: 600 30px/1 var(--archivo); letter-spacing: .02em; }
   .ticket { position: relative; border: 3px solid rgba(246,238,240,.12); border-radius: 12px; background: linear-gradient(180deg, rgba(255,45,79,.07), #0A0708 70%); padding: 30px 38px 26px; color: var(--blanc); }
   .ticket.actif { border-color: rgba(255,45,79,.8); box-shadow: 0 0 0 2px rgba(255,45,79,.3), 0 40px 70px -40px rgba(0,0,0,.9); }
   .ticket .no { display: flex; align-items: center; gap: 14px; font: 600 18px var(--archivo); letter-spacing: .26em; text-transform: uppercase; color: var(--rouge); }
@@ -102,7 +103,7 @@
   <!-- 1 · Le site -->
   <section class="slide" style="background:radial-gradient(70% 45% at 50% 70%,rgba(255,45,79,.22),transparent 70%),#070506">
     <div class="in">
-      <p class="kicker">01 · Le site</p>
+      <p class="kicker">Le site</p>
       <h2 class="titre">Ton humeur choisit <em>ton film.</em></h2>
       <div class="browser-xl"><div class="bar"><i></i><i></i><i></i><span>cinem00d.com</span></div><img src="visuels/ecran-accueil.jpg" alt="Accueil de cinem00d.com"></div>
     </div>
@@ -111,7 +112,7 @@
   <!-- 2 · Le logo -->
   <section class="slide" style="background:radial-gradient(70% 45% at 50% 45%,#1f0a11,#070506 75%)">
     <div class="in">
-      <p class="kicker">02 · Le logo</p>
+      <p class="kicker">Le logo</p>
       <h2 class="titre">Un mot, <em>deux idées.</em></h2>
       <div style="flex:1;display:grid;place-items:center"><p class="logo" style="font-size:236px"><span class="c">CINÉ</span><span class="m glow">MOOD</span></p></div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px">
@@ -126,12 +127,12 @@
   <!-- 3 · Les couleurs -->
   <section class="slide clair">
     <div class="in">
-      <p class="kicker">03 · Les couleurs</p>
-      <h2 class="titre" style="font-size:104px">Le noir de la salle, <em>le rouge de l’enseigne.</em></h2>
+      <p class="kicker">Les couleurs</p>
+      <h2 class="titre" style="font-size:92px"><span>Le noir de la salle,</span><br><em><span>le rouge de l’enseigne.</span></em></h2>
       <div style="flex:1;display:grid;grid-template-rows:1.3fr 1fr 1fr;gap:20px">
-        <div class="sw" style="background:var(--noir);color:var(--blanc)"><b>Noir salle</b><span>#070506<br><span style="opacity:.6;font-weight:400">le fond</span></span></div>
-        <div class="sw" style="background:var(--rouge);color:var(--noir)"><b>Rouge néon</b><span>#FF2D4F<br><span style="opacity:.7;font-weight:400">l’accent</span></span></div>
-        <div class="sw" style="background:#fff;color:var(--noir);box-shadow:inset 0 0 0 3px rgba(7,5,6,.12)"><b>Blanc écran</b><span>#F6EEF0<br><span style="opacity:.6;font-weight:400">le texte</span></span></div>
+        <div class="sw" style="background:var(--noir);color:var(--blanc)"><b>Noir salle</b><span>#070506</span></div>
+        <div class="sw" style="background:var(--rouge);color:var(--noir)"><b>Rouge néon</b><span>#FF2D4F</span></div>
+        <div class="sw" style="background:#fff;color:var(--noir);box-shadow:inset 0 0 0 3px rgba(7,5,6,.12)"><b>Blanc écran</b><span>#F6EEF0</span></div>
       </div>
     </div>
   </section>
@@ -139,15 +140,15 @@
   <!-- 4 · La typographie -->
   <section class="slide rouge">
     <div class="in">
-      <p class="kicker">04 · La typographie</p>
-      <h2 class="titre">Deux polices, <em>deux rôles.</em></h2>
-      <div style="border-top:3px solid var(--noir);padding-top:26px;display:flex;justify-content:space-between;align-items:flex-end">
-        <p style="font:400 230px/.85 var(--anton)">AaÉé</p>
-        <div style="text-align:right"><p style="font:400 52px/1 var(--anton);text-transform:uppercase;color:var(--blanc)">Anton</p><p class="label" style="margin-top:10px">Titres · en capitales</p></div>
+      <p class="kicker">La typographie</p>
+      <h2 class="titre" style="line-height:1.26"><span>Deux polices,</span><br><em><span>deux rôles.</span></em></h2>
+      <div style="border-top:3px solid var(--noir);padding-top:44px;display:flex;justify-content:space-between;align-items:flex-end">
+        <p style="font:400 200px/1.08 var(--anton)">AaÉé</p>
+        <div style="text-align:right"><p style="font:400 52px/1 var(--anton);text-transform:uppercase;color:var(--blanc)">Anton</p><p class="label" style="margin-top:10px">Titres en capitales</p></div>
       </div>
       <div style="border-top:3px solid var(--noir);padding-top:26px;display:flex;justify-content:space-between;align-items:flex-end">
         <p style="font:600 176px/.9 var(--archivo);letter-spacing:-.02em">Aa<span style="font-weight:400">Aa</span></p>
-        <div style="text-align:right"><p style="font:700 48px/1 var(--archivo);color:var(--blanc)">Archivo</p><p class="label" style="margin-top:10px">Texte · 400, 600, 700</p></div>
+        <div style="text-align:right"><p style="font:700 48px/1 var(--archivo);color:var(--blanc)">Archivo</p><p class="label" style="margin-top:10px">Texte courant</p></div>
       </div>
     </div>
   </section>
@@ -155,7 +156,7 @@
   <!-- 5 · Mockup -->
   <section class="slide" style="background:radial-gradient(60% 40% at 50% 42%,rgba(255,45,79,.28),transparent 70%),#070506">
     <div class="in" style="gap:34px">
-      <p class="kicker">05 · Mockup</p>
+      <p class="kicker">Mockup</p>
       <div style="flex:1;position:relative">
         <div class="laptop" style="position:absolute;left:20px;top:30px;width:840px"><div class="ecr"><img src="visuels/ecran-accueil.jpg" alt=""></div><div class="base"></div></div>
         <div class="phone" style="position:absolute;width:270px;right:-10px;top:250px;transform:rotate(4deg);border-radius:44px;padding:9px"><div class="ecran" style="border-radius:36px"><div class="status" style="height:44px;font-size:13px;padding:0 24px 0 30px"><span>21:04</span><span class="ic"><span class="batt" style="width:20px;height:10px"><i></i></span></span></div><img src="visuels/mobile-dune.jpg" alt=""></div></div>
@@ -184,7 +185,7 @@
     top.innerHTML = `<span class="mini">CINÉ<span>MOOD</span></span><span class="count">${String(i + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}</span>`;
     const foot = document.createElement('div'); foot.className = 'foot';
     foot.innerHTML = '<span class="prog">' + slides.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('') + '</span>'
-      + (i < slides.length - 1 ? '<span class="glisse">Glisse →</span>' : '<span class="glisse">Identité visuelle · Preaky</span>');
+      + (i < slides.length - 1 ? '<span class="glisse">Glisse →</span>' : '<span class="glisse">Identité visuelle par Preaky</span>');
     s.append(top, foot);
   });
   // fil rouge : courbe douce dans le couloir du bas, raccord exact entre deux diapositives (y = 1205 à chaque bord)
