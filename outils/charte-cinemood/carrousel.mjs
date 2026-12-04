@@ -1,5 +1,6 @@
 // Exporte carrousel.html en images brutes, rendues à <échelle> fois la taille (4 par défaut), à réduire ensuite.
-// Usage : node carrousel.mjs <dossier charte-cinemood> <dossier de sortie> [échelle]
+// Usage : node carrousel.mjs <dossier de la charte (carrousel.html)> <dossier de sortie> [échelle]
+// Sert aux carrousels CinéMood et Vomalia.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -7,7 +8,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [dir, out, echelle = '4'] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
-const types = { '.html': 'text/html', '.jpg': 'image/jpeg' };
+const types = { '.html': 'text/html', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport: { width: 5400, height: 1350 }, deviceScaleFactor: Number(echelle) })).newPage();
 page.on('pageerror', (e) => console.log('erreur de page :', e.message));

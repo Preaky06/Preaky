@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Carrousel charte Vomalia</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+  /* Carrousel Instagram : 5 diapositives 1080 × 1350 posées côte à côte sur une seule bande,
+     pour que l'onde sonore passe d'une diapositive à l'autre sans cassure. Couloir de l'onde : y 1160 à 1250. */
+  :root { --nuit: #0B0C12; --surface: #14161F; --creme: #F2F0EA; --gris: rgba(242, 240, 234, .64);
+    --bleu: #5EC8FF; --vert: #5EE0B4; --violet: #8E8CFF; --mauve: #C78BFF; --ambre: #FFB547; --rose: #FF8FB1; --coeur: #EA5A5A;
+    --titre: 'Bricolage Grotesque', 'Helvetica Neue', sans-serif; --texte: 'Figtree', 'Helvetica Neue', Arial, sans-serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #444; }
+  body { font-family: var(--texte); color: var(--creme); -webkit-font-smoothing: antialiased; }
+  img { display: block; }
+  .rail { position: relative; display: flex; width: 5400px; height: 1350px; }
+  .slide { position: relative; flex: none; width: 1080px; height: 1350px; overflow: hidden; background: var(--nuit); }
+  .slide.creme { background: var(--creme); color: var(--nuit); }
+  .slide.bleu { background: var(--bleu); color: var(--nuit); }
+  .halo { position: absolute; inset: 0; pointer-events: none; }
+  .in { position: absolute; z-index: 2; left: 84px; right: 84px; top: 170px; bottom: 230px; display: flex; flex-direction: column; gap: 40px; }
+
+  /* en-tête et pied communs */
+  .top { position: absolute; z-index: 3; left: 84px; right: 84px; top: 64px; display: flex; justify-content: space-between; align-items: center; }
+  .mini { display: flex; align-items: center; gap: 12px; font: 700 36px/1 var(--titre); letter-spacing: -.03em; }
+  .mini img { width: 48px; height: 48px; }
+  .count { font: 600 22px var(--texte); letter-spacing: .2em; opacity: .6; }
+  .foot { position: absolute; z-index: 3; left: 84px; right: 84px; bottom: 56px; display: flex; justify-content: space-between; align-items: center; }
+  .prog { display: flex; gap: 8px; }
+  .prog i { width: 22px; height: 5px; border-radius: 3px; background: currentColor; opacity: .25; }
+  .prog i.on { width: 56px; opacity: 1; background: var(--bleu); }
+  .creme .prog i.on { background: var(--violet); }
+  .bleu .prog i.on { background: var(--nuit); }
+  .glisse { font: 600 22px var(--texte); letter-spacing: .2em; text-transform: uppercase; }
+
+  /* typographie */
+  .kicker { font: 600 24px var(--texte); letter-spacing: .22em; text-transform: uppercase; color: var(--bleu); }
+  .creme .kicker { color: #5A57D6; }
+  .bleu .kicker { color: var(--nuit); }
+  .kicker + .titre { margin-top: -18px; }
+  .titre { font: 800 104px/1.04 var(--titre); letter-spacing: -.03em; text-wrap: balance; }
+  .titre span { white-space: nowrap; }
+  .titre em { font-style: normal; color: var(--bleu); }
+  .creme .titre em { color: #5A57D6; }
+  .bleu .titre em { color: var(--creme); }
+  .texte { font-size: 34px; line-height: 1.42; color: var(--gris); }
+  .label { font: 600 21px var(--texte); letter-spacing: .2em; text-transform: uppercase; opacity: .7; }
+  .nom { font: 700 1em/1 var(--titre); letter-spacing: -.03em; }
+
+  /* éléments */
+  .tile { border-radius: 26px; display: flex; align-items: center; justify-content: center; gap: 16px; position: relative; overflow: hidden; }
+  .tile .cap { position: absolute; left: 26px; bottom: 20px; font: 600 18px var(--texte); letter-spacing: .2em; text-transform: uppercase; }
+  .icone { width: 128px; height: 128px; border-radius: 30px; background: var(--nuit); display: grid; place-items: center; box-shadow: 0 18px 40px -16px rgba(0,0,0,.6), inset 0 0 0 2px rgba(242,240,234,.08); }
+  .icone img { width: 96px; height: 96px; }
+  .sw { border-radius: 24px; padding: 28px 32px; display: flex; justify-content: space-between; align-items: flex-end; }
+  .sw b { font: 800 60px/1 var(--titre); letter-spacing: -.035em; }
+  .sw span { font: 600 28px/1 var(--texte); letter-spacing: .02em; }
+  .pastilles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 26px; margin-top: 6px; }
+  .pastille { display: flex; align-items: center; gap: 18px; }
+  .pastille i { flex: none; width: 90px; height: 90px; border-radius: 50%; background: var(--c); box-shadow: 0 0 34px -6px var(--c); }
+  .pastille b { display: block; font: 700 30px/1.1 var(--titre); letter-spacing: -.02em; }
+  .pastille span { display: block; margin-top: 6px; font: 500 22px var(--texte); letter-spacing: .03em; opacity: .65; }
+  .phone { position: relative; padding: 11px; border-radius: 58px; background: #050507;
+    box-shadow: 0 0 0 3px #2c2c33, inset 0 0 0 2px #3b3b44, 0 50px 90px -30px rgba(0,0,0,.95); }
+  .phone .ecran { border-radius: 48px; overflow: hidden; background: var(--nuit); }
+  .phone img { width: 100%; }
+  .status { position: relative; height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 34px 0 40px; font: 600 17px var(--texte); color: var(--creme); background: var(--nuit); }
+  .status::before { content: ""; position: absolute; top: 13px; left: 50%; width: 104px; height: 30px; margin-left: -52px; border-radius: 99px; background: #000; }
+  .status .ic { display: flex; align-items: center; gap: 7px; }
+  .status .bars { display: flex; align-items: flex-end; gap: 2px; height: 13px; }
+  .status .bars i { width: 4px; background: var(--creme); border-radius: 1px; }
+  .status .batt { width: 26px; height: 13px; border: 2px solid rgba(242,240,234,.6); border-radius: 4px; padding: 1px; }
+  .status .batt i { display: block; width: 78%; height: 100%; background: var(--creme); border-radius: 2px; }
+  .fondu { position: absolute; left: 0; right: 0; bottom: 0; height: 440px; background: linear-gradient(180deg, rgba(11,12,18,0), rgba(11,12,18,.88) 55%, var(--nuit)); }
+  svg.onde { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="rail">
+
+  <!-- 1 · L'app -->
+  <section class="slide">
+    <div class="halo" style="background:radial-gradient(60% 40% at 15% 12%,rgba(94,224,180,.20),transparent 70%),radial-gradient(60% 45% at 90% 55%,rgba(142,140,255,.24),transparent 70%)"></div>
+    <div class="in">
+      <p class="kicker">L’app</p>
+      <h2 class="titre"><span>Des fréquences</span><br><em><span>pour chaque état.</span></em></h2>
+    </div>
+    <div style="position:absolute;z-index:0;inset:0" data-telephones>
+      <div class="phone" style="position:absolute;width:410px;left:92px;top:520px;transform:rotate(-4deg)"><div class="ecran" data-statut="21:04"><img src="visuels/ecran-accueil.jpg" alt=""></div></div>
+      <div class="phone" style="position:absolute;width:410px;right:92px;top:470px;transform:rotate(4deg)"><div class="ecran" data-statut="21:06"><img src="visuels/ecran-lecteur.jpg" alt=""></div></div>
+      <div class="fondu"></div>
+    </div>
+  </section>
+
+  <!-- 2 · Le logo -->
+  <section class="slide">
+    <div class="halo" style="background:radial-gradient(48% 34% at 50% 40%,rgba(234,90,90,.20),transparent 70%),radial-gradient(70% 45% at 50% 50%,rgba(94,200,255,.12),transparent 75%)"></div>
+    <div class="in">
+      <p class="kicker">Le logo</p>
+      <h2 class="titre">La tête <em>et le cœur.</em></h2>
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px">
+        <img src="visuels/vomalia-logo.svg" alt="Logo Vomalia" style="width:300px;height:300px">
+        <p class="nom" style="font-size:112px">vomalia</p>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px">
+        <div class="tile" style="height:180px;background:var(--surface);box-shadow:inset 0 0 0 2px rgba(242,240,234,.1)"><img src="visuels/vomalia-logo.svg" alt="" style="width:62px;height:62px"><span class="nom" style="font-size:44px">vomalia</span><span class="cap" style="color:var(--gris)">Sur nuit</span></div>
+        <div class="tile" style="height:180px;background:var(--creme);color:var(--nuit)"><img src="visuels/vomalia-logo.svg" alt="" style="width:62px;height:62px"><span class="nom" style="font-size:44px">vomalia</span><span class="cap" style="color:#6B6A66">Sur crème</span></div>
+        <div class="tile" style="height:180px;background:linear-gradient(135deg,#1B3A4A,#2A2560)"><div class="icone" style="width:104px;height:104px;border-radius:25px"><img src="visuels/vomalia-logo.svg" alt="" style="width:78px;height:78px"></div><span class="cap" style="color:var(--creme);opacity:.75">Icône</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 · Les couleurs -->
+  <section class="slide creme">
+    <div class="in">
+      <p class="kicker">Les couleurs</p>
+      <h2 class="titre" style="font-size:86px"><span>Une nuit calme,</span><br><em><span>une couleur par séance.</span></em></h2>
+      <div style="flex:1;display:grid;grid-template-columns:1.25fr 1fr;gap:20px">
+        <div class="sw" style="background:var(--nuit);color:var(--creme)"><b>Nuit</b><span>#0B0C12</span></div>
+        <div class="sw" style="background:#fff;box-shadow:inset 0 0 0 3px rgba(11,12,18,.1)"><b>Crème</b><span>#F2F0EA</span></div>
+      </div>
+      <div class="pastilles">
+        <div class="pastille" style="--c:#5EC8FF"><i></i><p><b>Concentration</b><span>#5EC8FF</span></p></div>
+        <div class="pastille" style="--c:#5EE0B4"><i></i><p><b>Calme</b><span>#5EE0B4</span></p></div>
+        <div class="pastille" style="--c:#8E8CFF"><i></i><p><b>Sommeil</b><span>#8E8CFF</span></p></div>
+        <div class="pastille" style="--c:#C78BFF"><i></i><p><b>Méditation</b><span>#C78BFF</span></p></div>
+        <div class="pastille" style="--c:#FFB547"><i></i><p><b>Motivation</b><span>#FFB547</span></p></div>
+        <div class="pastille" style="--c:#FF8FB1"><i></i><p><b>Créativité</b><span>#FF8FB1</span></p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 · La typographie -->
+  <section class="slide bleu">
+    <div class="in">
+      <p class="kicker">La typographie</p>
+      <h2 class="titre" style="line-height:1.12"><span>Deux polices,</span><br><em><span>une même douceur.</span></em></h2>
+      <div style="border-top:3px solid var(--nuit);padding-top:40px;display:flex;justify-content:space-between;align-items:flex-end">
+        <p style="font:800 210px/.95 var(--titre);letter-spacing:-.05em">Aa</p>
+        <div style="text-align:right"><p style="font:700 50px/1 var(--titre);letter-spacing:-.03em;color:var(--creme)">Bricolage Grotesque</p><p class="label" style="margin-top:12px">Titres et nom de l’app</p></div>
+      </div>
+      <div style="border-top:3px solid var(--nuit);padding-top:40px;display:flex;justify-content:space-between;align-items:flex-end">
+        <p style="font:500 200px/.95 var(--texte);letter-spacing:-.03em">Aa</p>
+        <div style="text-align:right"><p style="font:700 50px/1 var(--texte);color:var(--creme)">Figtree</p><p class="label" style="margin-top:12px">Texte courant</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 · Mockup -->
+  <section class="slide">
+    <div class="halo" style="background:radial-gradient(55% 38% at 50% 40%,rgba(142,140,255,.30),transparent 70%),radial-gradient(45% 30% at 15% 70%,rgba(94,200,255,.16),transparent 70%),radial-gradient(45% 30% at 85% 75%,rgba(94,224,180,.14),transparent 70%)"></div>
+    <div class="in" style="gap:34px">
+      <p class="kicker">Mockup</p>
+      <div style="flex:1;position:relative">
+        <div class="phone" style="position:absolute;width:300px;left:0;top:90px;transform:rotate(-7deg)"><div class="ecran" data-statut="21:04"><img src="visuels/ecran-accueil.jpg" alt=""></div></div>
+        <div class="phone" style="position:absolute;width:300px;right:0;top:90px;transform:rotate(7deg)"><div class="ecran" data-statut="21:05"><img src="visuels/ecran-frequences.jpg" alt=""></div></div>
+        <div class="phone" style="position:absolute;width:330px;left:291px;top:20px;box-shadow:0 0 0 3px #2c2c33,inset 0 0 0 2px #3b3b44,0 60px 100px -30px rgba(0,0,0,.95),0 0 140px -30px rgba(142,140,255,.7)"><div class="ecran" data-statut="21:06"><img src="visuels/ecran-lecteur.jpg" alt=""></div></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:22px">
+        <img src="visuels/vomalia-logo.svg" alt="" style="width:96px;height:96px">
+        <div><p class="nom" style="font-size:70px">vomalia</p><p style="font-size:26px;color:var(--gris);margin-top:6px">Des fréquences pour chaque état.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <svg class="onde" width="5400" height="1350" viewBox="0 0 5400 1350" aria-hidden="true">
+    <defs>
+      <linearGradient id="spectre" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="5400" y2="0">
+        <stop offset="0" stop-color="#5EC8FF"/><stop offset=".22" stop-color="#5EE0B4"/><stop offset=".44" stop-color="#8E8CFF"/>
+        <stop offset=".62" stop-color="#8E8CFF"/><stop offset=".82" stop-color="#C78BFF"/><stop offset="1" stop-color="#FFB547"/>
+      </linearGradient>
+      <clipPath id="sur-bleu"><rect x="3240" y="0" width="1080" height="1350"/></clipPath>
+      <path id="trace" d="" fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    </defs>
+    <use href="#trace" stroke="url(#spectre)"/>
+    <use href="#trace" stroke="#0B0C12" clip-path="url(#sur-bleu)"/>
+    <circle id="debut" r="11" fill="#5EC8FF"/><circle id="fin" r="14" fill="#FFB547"/>
+  </svg>
+</div>
+
+<script>
+  // barre d'état au-dessus de chaque écran de téléphone
+  document.querySelectorAll('[data-statut]').forEach((e) => {
+    const s = document.createElement('div'); s.className = 'status';
+    s.innerHTML = `<span>${e.dataset.statut}</span><span class="ic"><span class="bars"><i style="height:35%"></i><i style="height:55%"></i><i style="height:78%"></i><i style="height:100%"></i></span><span class="batt"><i></i></span></span>`;
+    e.prepend(s);
+  });
+  // en-têtes, pieds et numérotation
+  const slides = [...document.querySelectorAll('.slide')];
+  slides.forEach((s, i) => {
+    const top = document.createElement('div'); top.className = 'top';
+    top.innerHTML = `<span class="mini"><img src="visuels/vomalia-logo.svg" alt="">vomalia</span><span class="count">${String(i + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}</span>`;
+    const foot = document.createElement('div'); foot.className = 'foot';
+    foot.innerHTML = '<span class="prog">' + slides.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('') + '</span>'
+      + (i < slides.length - 1 ? '<span class="glisse">Glisse →</span>' : '<span class="glisse">Identité visuelle par Preaky</span>');
+    s.append(top, foot);
+  });
+  // onde sonore : une seule courbe sur toute la bande, amplitude qui respire, longueur d'onde de 270 px
+  const x0 = 150, x1 = 5400 - 150, y = 1205;
+  const amp = (x) => 14 + 16 * (0.5 + 0.5 * Math.sin((x - x0) / 1080 * Math.PI * 2 - Math.PI / 2));
+  let d = `M ${x0} ${y}`;
+  for (let x = x0 + 3; x <= x1; x += 3) d += ` L ${x} ${(y + amp(x) * Math.sin((x - x0) / 270 * Math.PI * 2)).toFixed(2)}`;
+  document.getElementById('trace').setAttribute('d', d);
+  document.getElementById('debut').setAttribute('cx', x0); document.getElementById('debut').setAttribute('cy', y);
+  const yf = y + amp(x1) * Math.sin((x1 - x0) / 270 * Math.PI * 2);
+  document.getElementById('fin').setAttribute('cx', x1); document.getElementById('fin').setAttribute('cy', yf);
+</script>
+</body>
+</html>
