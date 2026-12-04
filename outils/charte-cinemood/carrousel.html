@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Carrousel charte CinéMood</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;700;800&display=swap">
+<style>
+  /* Carrousel Instagram : 5 diapositives 1080 × 1350 posées côte à côte sur une seule bande,
+     pour que le fil rouge passe d'une diapositive à l'autre sans cassure. Couloir du fil : y 1150 à 1260. */
+  :root { --noir: #070506; --surface: #0D0A0B; --rouge: #FF2D4F; --rose: #FF8FA1; --blanc: #F6EEF0; --gris: #A59FA0;
+    --anton: 'Anton', Impact, sans-serif; --archivo: 'Archivo', Helvetica, Arial, sans-serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #444; }
+  body { font-family: var(--archivo); color: var(--blanc); -webkit-font-smoothing: antialiased; }
+  img { display: block; }
+  .rail { position: relative; display: flex; width: 5400px; height: 1350px; }
+  .slide { position: relative; flex: none; width: 1080px; height: 1350px; overflow: hidden; background: var(--noir); }
+  .slide.rouge { background: var(--rouge); color: var(--noir); }
+  .slide.clair { background: var(--blanc); color: var(--noir); }
+  .in { position: absolute; z-index: 2; left: 84px; right: 84px; top: 170px; bottom: 230px; display: flex; flex-direction: column; gap: 40px; }
+
+  /* en-tête et pied communs */
+  .top { position: absolute; z-index: 3; left: 84px; right: 84px; top: 68px; display: flex; justify-content: space-between; align-items: center; }
+  .mini { font: 400 38px/1 var(--anton); letter-spacing: .02em; }
+  .mini span { color: var(--rouge); }
+  .rouge .mini span { color: var(--blanc); }
+  .count { font: 600 22px var(--archivo); letter-spacing: .22em; opacity: .6; }
+  .foot { position: absolute; z-index: 3; left: 84px; right: 84px; bottom: 56px; display: flex; justify-content: space-between; align-items: center; }
+  .prog { display: flex; gap: 8px; }
+  .prog i { width: 22px; height: 5px; border-radius: 3px; background: currentColor; opacity: .25; }
+  .prog i.on { width: 56px; opacity: 1; background: var(--rouge); }
+  .rouge .prog i.on, .clair .prog i.on { background: var(--noir); }
+  .rouge .prog i.on { background: var(--blanc); }
+  .glisse { font: 600 22px var(--archivo); letter-spacing: .22em; text-transform: uppercase; }
+
+  /* typographie */
+  .kicker { display: flex; align-items: center; gap: 18px; font: 600 24px var(--archivo); letter-spacing: .24em; text-transform: uppercase; color: var(--rouge); }
+  .kicker::before { content: ""; width: 54px; height: 4px; background: currentColor; }
+  .rouge .kicker, .clair .kicker { color: var(--noir); }
+  .clair .kicker { color: var(--rouge); }
+  .titre { font: 400 116px/.94 var(--anton); text-transform: uppercase; letter-spacing: .01em; }
+  .titre em { font-style: normal; color: var(--rouge); }
+  .rouge .titre em { color: var(--blanc); }
+  .texte { font-size: 36px; line-height: 1.42; }
+  .label { font: 600 21px var(--archivo); letter-spacing: .2em; text-transform: uppercase; opacity: .7; }
+  .logo { font: 400 1em/1 var(--anton); text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; }
+  .logo .c { color: var(--blanc); } .logo .m { color: var(--rouge); }
+  .glow { text-shadow: 0 0 6px rgba(255,150,165,.7), 0 0 18px rgba(255,45,79,.62), 0 0 42px rgba(255,45,79,.42), 0 0 84px rgba(255,45,79,.26); }
+
+  /* éléments */
+  .wall { position: absolute; inset: -260px -220px; display: flex; justify-content: center; gap: 22px; transform: rotate(-7deg); opacity: .6; }
+  .wall .col { display: flex; flex-direction: column; gap: 22px; width: 190px; }
+  .wall .col:nth-child(even) { margin-top: -140px; }
+  .wall img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; }
+  .voile { position: absolute; inset: 0; background: radial-gradient(ellipse 72% 52% at 50% 46%, rgba(3,2,3,.94) 0%, rgba(3,2,3,.78) 46%, rgba(3,2,3,.35) 82%, rgba(3,2,3,.7) 100%); }
+  .faisceau { position: absolute; inset: 0; background: conic-gradient(from 180deg at 50% -14%, transparent 0deg 155deg, rgba(255,236,226,.07) 167deg, rgba(255,236,226,.14) 180deg, rgba(255,236,226,.07) 193deg, transparent 205deg 360deg); }
+  .tile { border-radius: 18px; display: grid; place-items: center; position: relative; overflow: hidden; }
+  .tile .cap { position: absolute; left: 26px; bottom: 22px; font: 600 18px var(--archivo); letter-spacing: .2em; text-transform: uppercase; }
+  .sw { border-radius: 18px; padding: 30px 34px; display: flex; justify-content: space-between; align-items: flex-end; }
+  .sw b { font: 400 64px/1 var(--anton); text-transform: uppercase; letter-spacing: .02em; }
+  .sw span { font: 600 26px/1.4 var(--archivo); text-align: right; }
+  .ticket { position: relative; border: 3px solid rgba(246,238,240,.12); border-radius: 12px; background: linear-gradient(180deg, rgba(255,45,79,.07), #0A0708 70%); padding: 30px 38px 26px; color: var(--blanc); }
+  .ticket.actif { border-color: rgba(255,45,79,.8); box-shadow: 0 0 0 2px rgba(255,45,79,.3), 0 40px 70px -40px rgba(0,0,0,.9); }
+  .ticket .no { display: flex; align-items: center; gap: 14px; font: 600 18px var(--archivo); letter-spacing: .26em; text-transform: uppercase; color: var(--rouge); }
+  .ticket .no::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--rouge); box-shadow: 0 0 12px var(--rouge); }
+  .ticket .big { position: absolute; top: 18px; right: 30px; font: 400 110px/1 var(--anton); color: rgba(246,238,240,.06); }
+  .ticket .lib { font: 400 62px/1.02 var(--anton); text-transform: uppercase; margin: 14px 0 22px; }
+  .ticket .coupe { position: relative; margin: 0 -38px 20px; border-top: 2px dashed rgba(246,238,240,.2); }
+  .ticket .coupe::before, .ticket .coupe::after { content: ""; position: absolute; top: -17px; width: 34px; height: 34px; border-radius: 50%; background: var(--rouge); }
+  .ticket .coupe::before { left: -17px; } .ticket .coupe::after { right: -17px; }
+  .ticket .pied { display: flex; justify-content: space-between; align-items: center; font-size: 28px; color: var(--gris); }
+  .ticket .go { width: 58px; height: 58px; border-radius: 50%; background: var(--rouge); color: #fff; display: grid; place-items: center; font-size: 30px; }
+  .phone { position: relative; padding: 11px; border-radius: 58px; background: #050507;
+    box-shadow: 0 0 0 3px #2c2c33, inset 0 0 0 2px #3b3b44, 0 50px 90px -30px rgba(0,0,0,.95), 0 0 120px -40px rgba(255,45,79,.55); }
+  .phone .ecran { border-radius: 48px; overflow: hidden; background: var(--noir); }
+  .phone img { width: 100%; }
+  .status { position: relative; height: 58px; display: flex; align-items: center; justify-content: space-between; padding: 0 34px 0 40px; font: 600 17px var(--archivo); color: var(--blanc); background: var(--noir); }
+  .status::before { content: ""; position: absolute; top: 14px; left: 50%; width: 104px; height: 30px; margin-left: -52px; border-radius: 99px; background: #000; }
+  .status .ic { display: flex; align-items: center; gap: 7px; }
+  .status .bars { display: flex; align-items: flex-end; gap: 2px; height: 13px; }
+  .status .bars i { width: 4px; background: var(--blanc); border-radius: 1px; }
+  .status .batt { width: 26px; height: 13px; border: 2px solid rgba(246,238,240,.6); border-radius: 4px; padding: 1px; }
+  .status .batt i { display: block; width: 78%; height: 100%; background: var(--blanc); border-radius: 2px; }
+  .icone { width: 150px; height: 150px; border-radius: 34px; background: var(--rouge); display: grid; place-items: center; font: 800 108px/1 var(--archivo); color: #fff; }
+  .domaine { font: 600 40px var(--archivo); letter-spacing: -.01em; }
+  .domaine b { color: var(--rouge); font-weight: 600; }
+  .laptop .ecr { position: relative; padding: 14px 14px 24px; border-radius: 20px 20px 6px 6px; background: #0c0c0f; box-shadow: 0 0 0 2px #2a2a30, 0 40px 80px -20px rgba(0,0,0,.9), 0 0 140px -40px rgba(255,45,79,.5); }
+  .laptop .ecr img { width: 100%; border-radius: 5px; }
+  .laptop .base { height: 18px; margin: 0 -60px; border-radius: 0 0 24px 24px; background: linear-gradient(180deg, #3a3a42, #1f1f25 45%, #0e0e12); position: relative; }
+  .laptop .base::before { content: ""; position: absolute; top: 0; left: 50%; width: 150px; height: 7px; margin-left: -75px; border-radius: 0 0 9px 9px; background: #17171c; }
+  svg.fil { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
+  .browser-xl { border-radius: 16px; overflow: hidden; background: #16161C; box-shadow: 0 50px 90px -30px rgba(0,0,0,.95), 0 0 0 2px rgba(255,255,255,.08), 0 0 140px -40px rgba(255,45,79,.55); }
+  .browser-xl .bar { height: 34px; display: flex; align-items: center; gap: 9px; padding: 0 18px; background: #22222B; }
+  .browser-xl .bar i { width: 11px; height: 11px; border-radius: 50%; background: #45455A; }
+  .browser-xl .bar span { margin-left: 16px; padding: 3px 18px; border-radius: 8px; background: #15151B; font: 15px var(--archivo); color: #9A9AAD; }
+  .browser-xl img { width: 100%; }
+</style>
+</head>
+<body>
+<div class="rail">
+
+  <!-- 1 · Le site -->
+  <section class="slide" style="background:radial-gradient(70% 45% at 50% 70%,rgba(255,45,79,.22),transparent 70%),#070506">
+    <div class="in">
+      <p class="kicker">01 · Le site</p>
+      <h2 class="titre">Ton humeur choisit <em>ton film.</em></h2>
+      <div class="browser-xl"><div class="bar"><i></i><i></i><i></i><span>cinem00d.com</span></div><img src="visuels/ecran-accueil.jpg" alt="Accueil de cinem00d.com"></div>
+    </div>
+  </section>
+
+  <!-- 2 · Le logo -->
+  <section class="slide" style="background:radial-gradient(70% 45% at 50% 45%,#1f0a11,#070506 75%)">
+    <div class="in">
+      <p class="kicker">02 · Le logo</p>
+      <h2 class="titre">Un mot, <em>deux idées.</em></h2>
+      <div style="flex:1;display:grid;place-items:center"><p class="logo" style="font-size:236px"><span class="c">CINÉ</span><span class="m glow">MOOD</span></p></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px">
+        <div class="tile" style="height:190px;background:var(--noir);box-shadow:inset 0 0 0 2px rgba(246,238,240,.16)"><p class="logo" style="font-size:58px"><span class="c">CINÉ</span><span class="m">MOOD</span></p><span class="cap" style="color:var(--gris)">Sur noir</span></div>
+        <div class="tile" style="height:190px;background:var(--blanc)"><p class="logo" style="font-size:58px"><span class="c" style="color:var(--noir)">CINÉ</span><span class="m">MOOD</span></p><span class="cap" style="color:#5E585A">Sur clair</span></div>
+        <div class="tile" style="height:190px;background:var(--rouge)"><p class="logo" style="font-size:58px"><span class="c" style="color:var(--noir)">CINÉ</span><span class="m" style="color:var(--blanc)">MOOD</span></p><span class="cap" style="color:var(--noir)">Sur rouge</span></div>
+      </div>
+      <p style="font-size:28px;color:var(--gris)">Anton en capitales. CINÉ pour le cinéma, MOOD pour l’humeur.</p>
+    </div>
+  </section>
+
+  <!-- 3 · Les couleurs -->
+  <section class="slide clair">
+    <div class="in">
+      <p class="kicker">03 · Les couleurs</p>
+      <h2 class="titre" style="font-size:104px">Le noir de la salle, <em>le rouge de l’enseigne.</em></h2>
+      <div style="flex:1;display:grid;grid-template-rows:1.3fr 1fr 1fr;gap:20px">
+        <div class="sw" style="background:var(--noir);color:var(--blanc)"><b>Noir salle</b><span>#070506<br><span style="opacity:.6;font-weight:400">le fond</span></span></div>
+        <div class="sw" style="background:var(--rouge);color:var(--noir)"><b>Rouge néon</b><span>#FF2D4F<br><span style="opacity:.7;font-weight:400">l’accent</span></span></div>
+        <div class="sw" style="background:#fff;color:var(--noir);box-shadow:inset 0 0 0 3px rgba(7,5,6,.12)"><b>Blanc écran</b><span>#F6EEF0<br><span style="opacity:.6;font-weight:400">le texte</span></span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 · La typographie -->
+  <section class="slide rouge">
+    <div class="in">
+      <p class="kicker">04 · La typographie</p>
+      <h2 class="titre">Deux polices, <em>deux rôles.</em></h2>
+      <div style="border-top:3px solid var(--noir);padding-top:26px;display:flex;justify-content:space-between;align-items:flex-end">
+        <p style="font:400 230px/.85 var(--anton)">AaÉé</p>
+        <div style="text-align:right"><p style="font:400 52px/1 var(--anton);text-transform:uppercase;color:var(--blanc)">Anton</p><p class="label" style="margin-top:10px">Titres · en capitales</p></div>
+      </div>
+      <div style="border-top:3px solid var(--noir);padding-top:26px;display:flex;justify-content:space-between;align-items:flex-end">
+        <p style="font:600 176px/.9 var(--archivo);letter-spacing:-.02em">Aa<span style="font-weight:400">Aa</span></p>
+        <div style="text-align:right"><p style="font:700 48px/1 var(--archivo);color:var(--blanc)">Archivo</p><p class="label" style="margin-top:10px">Texte · 400, 600, 700</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 · Mockup -->
+  <section class="slide" style="background:radial-gradient(60% 40% at 50% 42%,rgba(255,45,79,.28),transparent 70%),#070506">
+    <div class="in" style="gap:34px">
+      <p class="kicker">05 · Mockup</p>
+      <div style="flex:1;position:relative">
+        <div class="laptop" style="position:absolute;left:20px;top:30px;width:840px"><div class="ecr"><img src="visuels/ecran-accueil.jpg" alt=""></div><div class="base"></div></div>
+        <div class="phone" style="position:absolute;width:270px;right:-10px;top:250px;transform:rotate(4deg);border-radius:44px;padding:9px"><div class="ecran" style="border-radius:36px"><div class="status" style="height:44px;font-size:13px;padding:0 24px 0 30px"><span>21:04</span><span class="ic"><span class="batt" style="width:20px;height:10px"><i></i></span></span></div><img src="visuels/mobile-dune.jpg" alt=""></div></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px;line-height:1">
+        <p class="logo" style="font-size:84px"><span class="c">CINÉ</span><span class="m glow">MOOD</span></p>
+        <p class="domaine" style="font-size:36px">cinem<b>00</b>d.com</p>
+      </div>
+    </div>
+  </section>
+
+  <svg class="fil" width="5400" height="1350" viewBox="0 0 5400 1350" aria-hidden="true">
+    <defs><clipPath id="sur-rouge"><rect x="3240" y="0" width="1080" height="1350"/></clipPath></defs>
+    <defs><path id="fil" d="" fill="none" stroke-width="7" stroke-linecap="round"/></defs>
+    <use href="#fil" stroke="#FF2D4F"/>
+    <use href="#fil" stroke="#070506" clip-path="url(#sur-rouge)"/>
+    <circle id="debut" r="11" fill="#FF2D4F"/><circle id="fin" r="14" fill="#FF2D4F"/>
+  </svg>
+</div>
+
+<script>
+  // en-têtes, pieds et numérotation
+  const slides = [...document.querySelectorAll('.slide')];
+  slides.forEach((s, i) => {
+    const top = document.createElement('div'); top.className = 'top';
+    top.innerHTML = `<span class="mini">CINÉ<span>MOOD</span></span><span class="count">${String(i + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}</span>`;
+    const foot = document.createElement('div'); foot.className = 'foot';
+    foot.innerHTML = '<span class="prog">' + slides.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('') + '</span>'
+      + (i < slides.length - 1 ? '<span class="glisse">Glisse →</span>' : '<span class="glisse">Identité visuelle · Preaky</span>');
+    s.append(top, foot);
+  });
+  // fil rouge : courbe douce dans le couloir du bas, raccord exact entre deux diapositives (y = 1205 à chaque bord)
+  const N = slides.length, pts = [[150, 1205]];
+  for (let i = 0; i < N; i++) {
+    if (i) pts.push([i * 1080, 1205]);
+    pts.push([i * 1080 + 540, i % 2 ? 1238 : 1172]);
+  }
+  pts.push([(N - 1) * 1080 + 930, 1205]);
+  let d = `M ${pts[0][0]} ${pts[0][1]}`;
+  for (let k = 0; k < pts.length - 1; k++) {
+    const p0 = pts[Math.max(0, k - 1)], p1 = pts[k], p2 = pts[k + 1], p3 = pts[Math.min(pts.length - 1, k + 2)];
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C ${c1[0]} ${c1[1]}, ${c2[0]} ${c2[1]}, ${p2[0]} ${p2[1]}`;
+  }
+  document.getElementById('fil').setAttribute('d', d);
+  const a = pts[0], b = pts[pts.length - 1];
+  document.getElementById('debut').setAttribute('cx', a[0]); document.getElementById('debut').setAttribute('cy', a[1]);
+  document.getElementById('fin').setAttribute('cx', b[0]); document.getElementById('fin').setAttribute('cy', b[1]);
+</script>
+</body>
+</html>

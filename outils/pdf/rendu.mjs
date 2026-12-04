@@ -1,13 +1,13 @@
 // Rend le gabarit portfolio.html en PDF A4 avec Chromium (Playwright).
-// Usage : node rendu.mjs <dossier outils/pdf> <sortie.pdf> <signets.json>
+// Usage : node rendu.mjs <dossier du gabarit> <sortie.pdf> <signets.json> [gabarit.html, par défaut portfolio.html]
 // Les visuels (visuels/*.jpg) sont intégrés tels quels : Chrome recopie les JPEG octet pour octet.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const [dir, out, bookmarksOut] = process.argv.slice(2);
-const types = { '.html': 'text/html', '.css': 'text/css', '.jpg': 'image/jpeg' };
+const [dir, out, bookmarksOut, template = 'portfolio.html'] = process.argv.slice(2);
+const types = { '.html': 'text/html', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml' };
 
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ colorScheme: 'light' })).newPage();
@@ -23,7 +23,7 @@ await page.route('**/*', (route) => {
   if (/fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) return route.continue();
   return route.abort();
 });
-await page.goto('http://portfolio.local/portfolio.html', { waitUntil: 'networkidle' });
+await page.goto('http://portfolio.local/' + template, { waitUntil: 'networkidle' });
 await page.emulateMedia({ media: 'print' });
 await page.evaluate(async () => {
   await document.fonts.ready;

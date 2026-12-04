@@ -1,6 +1,6 @@
 """Ajoute les signets et les métadonnées au PDF rendu par Chromium.
 
-Usage : python3 finalise.py <rendu.pdf> <signets.json> <sortie.pdf>
+Usage : python3 finalise.py <rendu.pdf> <signets.json> <sortie.pdf> [titre] [sujet]
 """
 import json
 import sys
@@ -8,6 +8,8 @@ import sys
 from pypdf import PdfReader, PdfWriter
 
 src, bookmarks_json, out = sys.argv[1:4]
+title = sys.argv[4] if len(sys.argv) > 4 else 'Portfolio Maël Gillet · Preaky'
+subject = sys.argv[5] if len(sys.argv) > 5 else 'Produits numériques, logos, affiches et illustration 3D'
 reader = PdfReader(src)
 bookmarks = json.load(open(bookmarks_json, encoding='utf-8'))
 if len(reader.pages) != len(bookmarks):
@@ -23,9 +25,9 @@ for b in bookmarks:
     if not b['child']:
         last_top = item
 writer.add_metadata({
-    '/Title': 'Portfolio Maël Gillet · Preaky',
+    '/Title': title,
     '/Author': 'Maël Gillet',
-    '/Subject': 'Produits numériques, logos, affiches et illustration 3D',
+    '/Subject': subject,
 })
 writer.page_mode = '/UseOutlines'
 with open(out, 'wb') as f:

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Mockup CinéMood</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600&display=swap">
+<style>
+  /* Scène : ordinateur portable (accueil) et téléphone (résultats) dans la nuit d'une salle.
+     Tailles en vh pour tenir aussi bien en 16:9 qu'en A4 paysage. */
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #070506; }
+  body { font-family: 'Archivo', Helvetica, sans-serif; color: #F6EEF0; }
+  .scene { position: relative; width: 100%; height: 100%; overflow: hidden;
+    background:
+      radial-gradient(48vh 34vh at 44% 52%, rgba(255, 45, 79, 0.34), transparent 70%),
+      radial-gradient(60vh 40vh at 78% 70%, rgba(255, 45, 79, 0.16), transparent 70%),
+      radial-gradient(120vh 80vh at 50% 120%, rgba(255, 45, 79, 0.10), transparent 60%),
+      #070506; }
+  .wall { position: absolute; inset: -30vh -20vw; display: flex; justify-content: center; gap: 1.6vh; transform: rotate(-7deg); opacity: 0.16; filter: blur(0.25vh); }
+  .wall .col { display: flex; flex-direction: column; gap: 1.6vh; width: 13vh; }
+  .wall .col:nth-child(even) { margin-top: -9vh; }
+  .wall img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 0.4vh; }
+  .voile { position: absolute; inset: 0; background: radial-gradient(ellipse 70% 70% at 50% 50%, rgba(7, 5, 6, 0.35), rgba(7, 5, 6, 0.92) 85%); }
+  .sol { position: absolute; left: 0; right: 0; bottom: 0; height: 26vh; background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.55)); }
+
+  .devices { position: absolute; left: 50%; top: 52%; width: 150vh; height: 80vh; transform: translate(-50%, -50%); }
+  .laptop { position: absolute; left: 0; bottom: 6vh; width: 112vh; }
+  .laptop .ecran { position: relative; padding: 1.5vh 1.5vh 2.6vh; border-radius: 2.2vh 2.2vh 0.6vh 0.6vh; background: #0c0c0f;
+    box-shadow: 0 0 0 0.25vh #2a2a30, 0 4vh 9vh -2vh rgba(0, 0, 0, 0.9), 0 0 14vh -4vh rgba(255, 45, 79, 0.45); }
+  .laptop .ecran::before { content: ""; position: absolute; top: 0.55vh; left: 50%; width: 0.7vh; height: 0.7vh; margin-left: -0.35vh; border-radius: 50%; background: #1d1d24; }
+  .laptop .ecran img { width: 100%; display: block; border-radius: 0.5vh; }
+  .laptop .base { position: relative; height: 2vh; margin: 0 -7vh; border-radius: 0 0 2.6vh 2.6vh;
+    background: linear-gradient(180deg, #3a3a42 0%, #1f1f25 45%, #0e0e12 100%); box-shadow: 0 3vh 5vh -1vh rgba(0, 0, 0, 0.9); }
+  .laptop .base::before { content: ""; position: absolute; top: 0; left: 50%; width: 16vh; height: 0.8vh; margin-left: -8vh; border-radius: 0 0 1vh 1vh; background: #17171c; }
+  .laptop .reflet { position: absolute; left: -4vh; right: -4vh; bottom: -5.5vh; height: 3vh; background: radial-gradient(50% 50% at 50% 0%, rgba(255, 45, 79, 0.25), transparent 70%); filter: blur(1vh); }
+
+  .phone { position: absolute; right: 0; bottom: 3vh; width: 31vh; padding: 1vh; border-radius: 5.2vh; background: #050507;
+    box-shadow: 0 0 0 0.3vh #2c2c33, inset 0 0 0 0.25vh #3b3b44, 0 5vh 10vh -3vh rgba(0, 0, 0, 0.95), 0 0 12vh -4vh rgba(255, 45, 79, 0.5); transform: rotate(4deg); }
+  .phone .ecran-tel { border-radius: 4.3vh; overflow: hidden; background: #070506; }
+  .phone img { width: 100%; display: block; }
+  .status { position: relative; height: 5.4vh; display: flex; align-items: center; justify-content: space-between; padding: 0 3.2vh 0 3.6vh;
+    font: 600 1.55vh 'Archivo', sans-serif; color: #F6EEF0; background: #070506; }
+  .status::before { content: ""; position: absolute; top: 1.3vh; left: 50%; width: 9.5vh; height: 2.7vh; margin-left: -4.75vh; border-radius: 99px; background: #000; box-shadow: inset 0 0 0 .15vh #111; }
+  .status .icons { display: flex; align-items: center; gap: .6vh; }
+  .status .bars { display: flex; align-items: flex-end; gap: .2vh; height: 1.2vh; }
+  .status .bars i { width: .35vh; background: #F6EEF0; border-radius: .1vh; }
+  .status .batt { width: 2.4vh; height: 1.15vh; border: .15vh solid rgba(246,238,240,.6); border-radius: .35vh; padding: .12vh; }
+  .status .batt i { display: block; width: 78%; height: 100%; background: #F6EEF0; border-radius: .15vh; }
+
+  .marque { position: absolute; left: 6vh; top: 5vh; font: 400 4.2vh/1 'Anton', Impact, sans-serif; letter-spacing: 0.02em; }
+  .marque span { color: #FF2D4F; }
+  .url { position: absolute; right: 6vh; bottom: 5vh; font: 600 2.2vh 'Archivo', sans-serif; letter-spacing: -0.01em; }
+  .url b { color: #FF2D4F; font-weight: 600; }
+  .tag { position: absolute; left: 6vh; bottom: 5vh; font: 600 1.4vh 'Archivo', sans-serif; letter-spacing: 0.22em; text-transform: uppercase; color: #A59FA0; }
+  body.a4 .marque { display: none; }
+</style>
+</head>
+<body>
+<div class="scene">
+  <div class="wall" id="mur"></div>
+  <div class="voile"></div>
+  <div class="sol"></div>
+  <div class="devices">
+    <div class="laptop">
+      <div class="ecran"><img src="visuels/ecran-accueil.jpg" alt="Accueil de CinéMood"></div>
+      <div class="base"></div>
+      <div class="reflet"></div>
+    </div>
+    <div class="phone"><div class="ecran-tel"><div class="status"><span>21:04</span><span class="icons"><span class="bars"><i style="height:35%"></i><i style="height:55%"></i><i style="height:78%"></i><i style="height:100%"></i></span><span class="batt"><i></i></span></span></div><img src="visuels/mobile-dune.jpg" alt="Résultats sur téléphone : Dune, le meilleur choix"></div></div>
+  </div>
+  <p class="marque">CINÉ<span>MOOD</span></p>
+  <p class="tag">Le film qui colle à ton moment, en une minute</p>
+  <p class="url">cinem<b>00</b>d.com</p>
+</div>
+<script>
+  if (location.hash === '#a4') document.body.classList.add('a4');
+  const A = ['inception', 'interstellar', 'dune', 'la-la-land', 'parasite', 'chihiro', 'the-dark-knight', 'whiplash', 'blade-runner-2049', 'joker',
+    'spider-verse', 'mad-max-fury-road', 'everything-everywhere', 'get-out', 'drive', 'oppenheimer', 'intouchables', 'john-wick'];
+  const mur = document.getElementById('mur');
+  for (let c = 0; c < 14; c++) {
+    const col = document.createElement('div'); col.className = 'col';
+    for (let i = 0; i < 7; i++) { const img = document.createElement('img'); img.src = `visuels/affiche-${A[(c * 7 + i * 3) % A.length]}.jpg`; img.alt = ''; col.appendChild(img); }
+    mur.appendChild(col);
+  }
+</script>
+</body>
+</html>
