@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Construit le carrousel Instagram de la charte CinéMood (5 images 1080 × 1350),
+# Construit le carrousel Instagram de la charte CinéMood (5 images 1440 × 1800, PNG),
 # la charte complète en PDF (A4 paysage) et le mockup 4K.
 # Usage : bash outils/charte-cinemood/construire.sh [dossier de sortie]
 # Prérequis : Python 3 (Pillow, pypdf) et Node avec Playwright (NODE_PATH="$(npm root -g)" si installé globalement).
@@ -11,13 +11,13 @@ SORTIE="${1:-$PWD}"
 TRAVAIL="$(mktemp -d)"
 trap 'rm -rf "$TRAVAIL"' EXIT
 
-# 1. carrousel Instagram : rendu en 2x puis réduit à 1080 × 1350
-node "$ICI/carrousel.mjs" "$ICI" "$TRAVAIL/carrousel"
+# 1. carrousel Instagram : rendu en 4x puis réduit à 1440 × 1800, PNG sans perte
+node "$ICI/carrousel.mjs" "$ICI" "$TRAVAIL/carrousel" 4
 python3 -c "
 import glob, os
 from PIL import Image
 for f in sorted(glob.glob('$TRAVAIL/carrousel/brut-*.png')):
-    Image.open(f).convert('RGB').resize((1080, 1350), Image.LANCZOS).save('$SORTIE/CineMood-charte-' + os.path.basename(f)[5:7] + '.jpg', 'JPEG', quality=95, subsampling=0, optimize=True)"
+    Image.open(f).convert('RGB').resize((1440, 1800), Image.LANCZOS).save('$SORTIE/CineMood-charte-' + os.path.basename(f)[5:7] + '.png', optimize=True)"
 
 # 2. mockup : PNG 4K à livrer, version A4 pour la page 18
 node "$ICI/mockup.mjs" "$ICI" "$SORTIE/Mockup-CineMood-4K.png"

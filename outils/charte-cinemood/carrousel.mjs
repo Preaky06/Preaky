@@ -1,15 +1,15 @@
-// Exporte carrousel.html en images Instagram 1080 × 1350 (rendu en 2x puis réduit, pour un texte net).
-// Usage : node carrousel.mjs <dossier charte-cinemood> <dossier de sortie>
+// Exporte carrousel.html en images brutes, rendues à <échelle> fois la taille (4 par défaut), à réduire ensuite.
+// Usage : node carrousel.mjs <dossier charte-cinemood> <dossier de sortie> [échelle]
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const [dir, out] = process.argv.slice(2);
+const [dir, out, echelle = '4'] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
 const types = { '.html': 'text/html', '.jpg': 'image/jpeg' };
 const browser = await chromium.launch();
-const page = await (await browser.newContext({ viewport: { width: 5400, height: 1350 }, deviceScaleFactor: 2 })).newPage();
+const page = await (await browser.newContext({ viewport: { width: 5400, height: 1350 }, deviceScaleFactor: Number(echelle) })).newPage();
 page.on('pageerror', (e) => console.log('erreur de page :', e.message));
 await page.route('**/*', (route) => {
   const u = new URL(route.request().url());
