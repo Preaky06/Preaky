@@ -38,10 +38,10 @@ npx serve .
 
 ## Générer le portfolio en PDF
 
-Le dossier `outils/pdf/` assemble le site en un PDF A4 : couverture, sommaire cliquable, puis une partie par page (profil, réalisations, logos, affiches, contact), avec pied de page et signets.
+Le PDF est une composition à part, page par page (A4, 15 pages) : `outils/pdf/portfolio.html` et `outils/pdf/portfolio.css`. Il reprend les images du site (`assets/img/`) mais ses textes sont écrits pour le PDF : après une modification du site, reporter le changement dans le gabarit s’il concerne le PDF.
 
 ```sh
 NODE_PATH="$(npm root -g)" bash outils/pdf/construire.sh Portfolio-Mael-Gillet-Preaky.pdf
 ```
 
-Prérequis : Python 3 avec Pillow, pypdf et reportlab, et Node avec Playwright. Relancer la commande après chaque modification du site.
+Le script signale toute page dont le contenu dépasse. Prérequis : Python 3 avec Pillow et pypdf, et Node avec Playwright.
