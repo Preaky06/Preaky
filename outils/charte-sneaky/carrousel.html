@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Carrousel charte Sneaky</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+  /* Carrousel Instagram : 5 diapositives 1080 × 1350 posées côte à côte sur une seule bande,
+     pour que le ruban « confidentiel » traverse les diapositives sans cassure. Couloir du ruban : y 1160 à 1250. */
+  :root { --nuit: #07090D; --panneau: #121823; --texte: #ECF1F8; --gris: #8A95A9; --ambre: #FFB547; --rouge: #FF3B5C; --rouge-fonce: #C81E3E;
+    --vert: #3DFFA8; --bleu: #5AA9FF; --violet: #A78BFA; --papier: #EFE6D2; --encre: #1F1C16;
+    --display: 'Bebas Neue', Impact, 'Arial Narrow', sans-serif; --ui: 'Space Grotesk', 'Helvetica Neue', sans-serif; --mono: 'JetBrains Mono', Menlo, monospace; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #444; }
+  body { font-family: var(--ui); color: var(--texte); -webkit-font-smoothing: antialiased; }
+  img { display: block; }
+  .rail { position: relative; display: flex; width: 5400px; height: 1350px; }
+  .slide { position: relative; flex: none; width: 1080px; height: 1350px; overflow: hidden; background: var(--nuit); }
+  .slide.papier { background: var(--papier); color: var(--encre); }
+  .slide.ambre { background: var(--ambre); color: var(--nuit); }
+  .halo { position: absolute; inset: 0; pointer-events: none; }
+  .in { position: absolute; z-index: 2; left: 84px; right: 84px; top: 170px; bottom: 230px; display: flex; flex-direction: column; gap: 40px; }
+
+  /* en-tête et pied communs */
+  .top { position: absolute; z-index: 3; left: 84px; right: 84px; top: 60px; display: flex; justify-content: space-between; align-items: center; }
+  .mini { display: flex; align-items: center; gap: 10px; font: 400 46px/1 var(--display); letter-spacing: .04em; }
+  .mini img { width: 56px; height: 56px; }
+  .mini b, .marque b { font-weight: 400; color: var(--rouge); }
+  .ambre .mini b { color: var(--rouge-fonce); }
+  .count { font: 500 22px var(--mono); letter-spacing: .14em; opacity: .65; }
+  .foot { position: absolute; z-index: 3; left: 84px; right: 84px; bottom: 56px; display: flex; justify-content: space-between; align-items: center; }
+  .prog { display: flex; gap: 8px; }
+  .prog i { width: 22px; height: 5px; border-radius: 3px; background: currentColor; opacity: .25; }
+  .prog i.on { width: 56px; opacity: 1; background: var(--ambre); }
+  .papier .prog i.on, .ambre .prog i.on { background: var(--nuit); }
+  .glisse { font: 600 22px var(--ui); letter-spacing: .2em; text-transform: uppercase; }
+
+  /* typographie */
+  .kicker { font: 700 24px var(--mono); letter-spacing: .3em; text-transform: uppercase; color: var(--ambre); }
+  .papier .kicker { color: var(--rouge-fonce); }
+  .ambre .kicker { color: var(--nuit); }
+  .kicker + .titre { margin-top: -18px; }
+  .titre { font: 400 118px/.98 var(--display); letter-spacing: .015em; text-transform: uppercase; }
+  .titre span { white-space: nowrap; }
+  .titre em { font-style: normal; color: var(--ambre); }
+  .papier .titre em { color: var(--rouge-fonce); }
+  .ambre .titre em { color: var(--rouge-fonce); }
+  .label { font: 700 20px var(--mono); letter-spacing: .16em; text-transform: uppercase; opacity: .75; }
+  .marque { font: 400 1em/.9 var(--display); letter-spacing: .04em; }
+
+  /* éléments */
+  .tile { border-radius: 24px; display: flex; align-items: center; justify-content: center; gap: 12px; position: relative; overflow: hidden; }
+  .tile .cap { position: absolute; left: 24px; bottom: 18px; font: 700 17px var(--mono); letter-spacing: .16em; text-transform: uppercase; }
+  .sw { border-radius: 22px; padding: 28px 32px; display: flex; justify-content: space-between; align-items: flex-end; }
+  .sw b { font: 400 76px/1 var(--display); letter-spacing: .02em; text-transform: uppercase; }
+  .sw span { font: 500 26px/1 var(--mono); }
+  .pastilles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px 24px; }
+  .pastille { display: flex; align-items: center; gap: 16px; }
+  .pastille p { white-space: nowrap; }
+  .pastille i { flex: none; width: 74px; height: 74px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px rgba(31, 28, 22, .12), 0 10px 26px -10px var(--c); }
+  .pastille b { display: block; font: 700 26px/1.1 var(--ui); letter-spacing: -.015em; }
+  .pastille span { display: block; margin-top: 6px; font: 500 20px var(--mono); opacity: .7; }
+  .phone { position: relative; padding: 11px; border-radius: 58px; background: #050507;
+    box-shadow: 0 0 0 3px #2c2c33, inset 0 0 0 2px #3b3b44, 0 50px 90px -30px rgba(0,0,0,.95); }
+  .phone .ecran { border-radius: 48px; overflow: hidden; background: var(--nuit); }
+  .phone img { width: 100%; }
+  .status { position: relative; height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 34px 0 40px; font: 600 17px var(--ui); color: var(--texte); background: var(--nuit); }
+  .status::before { content: ""; position: absolute; top: 13px; left: 50%; width: 104px; height: 30px; margin-left: -52px; border-radius: 99px; background: #000; }
+  .status .ic { display: flex; align-items: center; gap: 7px; }
+  .status .bars { display: flex; align-items: flex-end; gap: 2px; height: 13px; }
+  .status .bars i { width: 4px; background: var(--texte); border-radius: 1px; }
+  .status .batt { width: 26px; height: 13px; border: 2px solid rgba(236,241,248,.6); border-radius: 4px; padding: 1px; }
+  .status .batt i { display: block; width: 78%; height: 100%; background: var(--texte); border-radius: 2px; }
+  .fondu { position: absolute; left: 0; right: 0; bottom: 0; height: 440px; background: linear-gradient(180deg, rgba(7,9,13,0), rgba(7,9,13,.88) 55%, var(--nuit)); }
+  .radar { position: absolute; border-radius: 50%; border: 3px solid rgba(61, 255, 168, .10); }
+  .tv { position: absolute; padding: 12px 12px 18px; border-radius: 18px; background: #0E1117;
+    box-shadow: 0 0 0 2px #262B36, 0 50px 90px -30px rgba(0,0,0,.95), 0 0 140px -40px rgba(255,59,92,.55); }
+  .tv img { width: 100%; border-radius: 6px; }
+  .tv::after { content: ""; position: absolute; left: 50%; bottom: -46px; width: 160px; height: 46px; margin-left: -80px; background: linear-gradient(180deg, #1A1F29, #0B0E14); clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%); }
+  svg.ruban { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="rail">
+
+  <!-- 1 · Le jeu -->
+  <section class="slide">
+    <div class="halo" style="background:radial-gradient(55% 40% at 50% 62%,rgba(61,255,168,.10),transparent 70%),radial-gradient(60% 40% at 85% 10%,rgba(255,181,71,.16),transparent 70%)"></div>
+    <div class="radar" style="width:900px;height:900px;left:90px;top:520px"></div>
+    <div class="radar" style="width:560px;height:560px;left:260px;top:690px"></div>
+    <div class="in">
+      <p class="kicker">Le jeu</p>
+      <h2 class="titre" style="font-size:112px"><span>L’un de vous connaît</span><br><em><span>toutes les réponses.</span></em></h2>
+    </div>
+    <div style="position:absolute;z-index:0;inset:0">
+      <div class="phone" style="position:absolute;width:410px;left:92px;top:500px;transform:rotate(-4deg)"><div class="ecran" data-statut="21:04"><img src="visuels/ecran-accueil.jpg" alt=""></div></div>
+      <div class="phone" style="position:absolute;width:410px;right:92px;top:455px;transform:rotate(4deg)"><div class="ecran" data-statut="21:06"><img src="visuels/ecran-role-taupe.jpg" alt=""></div></div>
+      <div class="fondu"></div>
+    </div>
+  </section>
+
+  <!-- 2 · Le logo -->
+  <section class="slide">
+    <div class="halo" style="background:radial-gradient(50% 34% at 50% 44%,rgba(255,181,71,.18),transparent 70%),radial-gradient(60% 30% at 50% 60%,rgba(255,59,92,.12),transparent 75%)"></div>
+    <div class="in">
+      <p class="kicker">Le logo</p>
+      <h2 class="titre">Une taupe <em>en mission.</em></h2>
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0">
+        <img src="visuels/sneaky-taupe.svg" alt="Logo Sneaky : une taupe à chapeau et lunettes noires" style="width:400px;height:400px;margin-bottom:-30px">
+        <p class="marque" style="font-size:168px;text-shadow:0 10px 50px rgba(255,59,92,.3)">SNEA<b>KY</b></p>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px">
+        <div class="tile" style="height:176px;background:var(--panneau);box-shadow:inset 0 0 0 2px rgba(236,241,248,.1)"><img src="visuels/sneaky-taupe.svg" alt="" style="width:76px;height:76px"><span class="marque" style="font-size:58px">SNEA<b>KY</b></span><span class="cap" style="color:var(--gris)">Sur nuit</span></div>
+        <div class="tile" style="height:176px;background:var(--papier);color:var(--encre)"><img src="visuels/sneaky-taupe.svg" alt="" style="width:76px;height:76px"><span class="marque" style="font-size:58px">SNEA<b style="color:var(--rouge-fonce)">KY</b></span><span class="cap" style="color:#6E6455">Sur papier</span></div>
+        <div class="tile" style="height:176px;background:linear-gradient(135deg,#1A2B47,#0C1220)"><img src="visuels/sneaky-icone.svg" alt="" style="width:112px;height:112px;border-radius:24px;box-shadow:0 14px 30px -12px rgba(0,0,0,.8)"><span class="cap" style="color:var(--gris)">Icône</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 · Les couleurs -->
+  <section class="slide papier">
+    <div class="in">
+      <p class="kicker">Les couleurs</p>
+      <h2 class="titre">Une couleur <em>par camp.</em></h2>
+      <div style="flex:1;display:grid;grid-template-columns:1.25fr 1fr;gap:20px">
+        <div class="sw" style="background:var(--nuit);color:var(--texte)"><b>Nuit</b><span>#07090D</span></div>
+        <div class="sw" style="background:var(--ambre);color:var(--nuit)"><b>Ambre</b><span>#FFB547</span></div>
+      </div>
+      <div class="pastilles">
+        <div class="pastille" style="--c:#FF3B5C"><i></i><p><b>La taupe</b><span>#FF3B5C</span></p></div>
+        <div class="pastille" style="--c:#3DFFA8"><i></i><p><b>Bonne réponse</b><span>#3DFFA8</span></p></div>
+        <div class="pastille" style="--c:#A78BFA"><i></i><p><b>La Chouette</b><span>#A78BFA</span></p></div>
+        <div class="pastille" style="--c:#5AA9FF"><i></i><p><b>Innocent</b><span>#5AA9FF</span></p></div>
+        <div class="pastille" style="--c:#EFE6D2"><i></i><p><b>Les dossiers</b><span>#EFE6D2</span></p></div>
+        <div class="pastille" style="--c:#ECF1F8"><i></i><p><b>Le texte</b><span>#ECF1F8</span></p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 · La typographie -->
+  <section class="slide ambre">
+    <div class="in" style="gap:32px">
+      <p class="kicker">La typographie</p>
+      <h2 class="titre" style="line-height:1.06"><span>Trois polices,</span><br><em><span>trois rôles.</span></em></h2>
+      <div style="border-top:3px solid var(--nuit);padding-top:24px;display:flex;justify-content:space-between;align-items:flex-end">
+        <p style="font:400 158px/.9 var(--display);letter-spacing:.02em">AA</p>
+        <div style="text-align:right"><p style="font:400 58px/1 var(--display);letter-spacing:.03em">BEBAS NEUE</p><p class="label" style="margin-top:10px">Titres</p></div>
+      </div>
+      <div style="border-top:3px solid var(--nuit);padding-top:24px;display:flex;justify-content:space-between;align-items:flex-end">
+        <p style="font:500 138px/.9 var(--ui);letter-spacing:-.03em">Aa</p>
+        <div style="text-align:right"><p style="font:700 44px/1 var(--ui)">Space Grotesk</p><p class="label" style="margin-top:12px">Interface</p></div>
+      </div>
+      <div style="border-top:3px solid var(--nuit);padding-top:24px;display:flex;justify-content:space-between;align-items:flex-end">
+        <p style="font:500 124px/.9 var(--mono);letter-spacing:-.04em">Aa</p>
+        <div style="text-align:right"><p style="font:700 40px/1 var(--mono)">JetBrains Mono</p><p class="label" style="margin-top:12px">Codes et chiffres</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 · Mockup -->
+  <section class="slide">
+    <div class="halo" style="background:radial-gradient(55% 36% at 50% 36%,rgba(255,59,92,.26),transparent 70%),radial-gradient(45% 30% at 15% 75%,rgba(255,181,71,.14),transparent 70%)"></div>
+    <div class="in" style="gap:34px">
+      <p class="kicker">Mockup</p>
+      <div style="flex:1;position:relative">
+        <div class="tv" style="width:780px;left:66px;top:10px"><img src="visuels/plateau-verdict.jpg" alt="Écran plateau : le verdict"></div>
+        <div class="phone" style="position:absolute;width:236px;left:-6px;top:260px;transform:rotate(-6deg)"><div class="ecran" data-statut="21:04" data-petit><img src="visuels/ecran-role-taupe.jpg" alt=""></div></div>
+        <div class="phone" style="position:absolute;width:236px;right:-6px;top:240px;transform:rotate(6deg)"><div class="ecran" data-statut="21:05" data-petit><img src="visuels/ecran-verdict.jpg" alt=""></div></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:18px">
+        <img src="visuels/sneaky-taupe.svg" alt="" style="width:104px;height:104px">
+        <div><p class="marque" style="font-size:88px">SNEA<b>KY</b></p><p style="font:500 24px var(--mono);letter-spacing:.24em;color:var(--ambre);margin-top:6px">QUIZ D’INFILTRATION</p></div>
+      </div>
+    </div>
+  </section>
+
+  <svg class="ruban" width="5400" height="1350" viewBox="0 0 5400 1350" aria-hidden="true">
+    <defs>
+      <path id="trace" d=""/>
+      <clipPath id="sur-ambre"><rect x="3240" y="0" width="1080" height="1350"/></clipPath>
+    </defs>
+    <g id="bande">
+      <use href="#trace" fill="none" stroke="#FFB547" stroke-width="54"/>
+      <text font-family="JetBrains Mono" font-weight="700" font-size="22" letter-spacing="7" fill="#07090D" dy="8"><textPath href="#trace" id="mots"></textPath></text>
+    </g>
+    <g clip-path="url(#sur-ambre)">
+      <use href="#trace" fill="none" stroke="#07090D" stroke-width="54"/>
+      <text font-family="JetBrains Mono" font-weight="700" font-size="22" letter-spacing="7" fill="#FFB547" dy="8"><textPath href="#trace" id="mots2"></textPath></text>
+    </g>
+  </svg>
+</div>
+
+<script>
+  // barre d'état au-dessus de chaque écran de téléphone
+  document.querySelectorAll('[data-statut]').forEach((e) => {
+    const s = document.createElement('div'); s.className = 'status';
+    if ('petit' in e.dataset) s.style.cssText = 'height:38px;font-size:12px;padding:0 22px 0 26px';
+    s.innerHTML = `<span>${e.dataset.statut}</span><span class="ic"><span class="bars"><i style="height:35%"></i><i style="height:55%"></i><i style="height:78%"></i><i style="height:100%"></i></span><span class="batt"><i></i></span></span>`;
+    e.prepend(s);
+  });
+  // en-têtes, pieds et numérotation
+  const slides = [...document.querySelectorAll('.slide')];
+  slides.forEach((s, i) => {
+    const top = document.createElement('div'); top.className = 'top';
+    top.innerHTML = `<span class="mini"><img src="visuels/sneaky-taupe.svg" alt=""><span>SNEA<b>KY</b></span></span><span class="count">${String(i + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}</span>`;
+    const foot = document.createElement('div'); foot.className = 'foot';
+    foot.innerHTML = '<span class="prog">' + slides.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('') + '</span>'
+      + (i < slides.length - 1 ? '<span class="glisse">Glisse →</span>' : '<span class="glisse">Identité visuelle par Preaky</span>');
+    s.append(top, foot);
+  });
+  // ruban : une seule courbe douce d'un bord à l'autre de la bande, le texte suit la courbe
+  let d = 'M -40 1205';
+  for (let x = -32; x <= 5440; x += 8) d += ` L ${x} ${(1205 + 16 * Math.sin((x + 40) / 2160 * Math.PI * 2)).toFixed(2)}`;
+  document.getElementById('trace').setAttribute('d', d);
+  const mots = Array(40).fill('CONFIDENTIEL').join('       ');
+  document.getElementById('mots').textContent = mots;
+  document.getElementById('mots2').textContent = mots;
+</script>
+</body>
+</html>
