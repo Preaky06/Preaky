@@ -514,9 +514,9 @@ function scene2(t) {
     }
   };
   line('UN QUIZ.', -70, C.ink, 2.42, 3);
-  line('UNE TAUPE.', 190, RED, 2.9, 9);
+  line('UNE TAUPE.', 190, RED, 3.05, 9);
   // Entourage au marqueur rouge autour de « TAUPE »
-  const km = eio(p(t, 3.3, 0.4));
+  const km = eio(p(t, 3.38, 0.36));
   if (km > 0) {
     s.font = font(px);
     const wU = s.measureText('UNE ').width, wT = s.measureText('TAUPE').width;
@@ -535,7 +535,7 @@ function scene2(t) {
     s.restore();
   }
   s.font = font(26, 'JetBrains Mono', 700); s.fillStyle = C.ink;
-  typed(s, 'L’UN DE VOUS CONNAÎT TOUTES LES RÉPONSES.', -380, 320, 0, p(t, 3.2, 0.42), t, 'left');
+  typed(s, 'L’UN DE VOUS CONNAÎT TOUTES LES RÉPONSES.', -380, 320, 0, p(t, 3.3, 0.4), t, 'left');
   const r = rng(77);
   for (let row = 0; row < 4; row++) {
     let x = -380;
@@ -988,7 +988,7 @@ function scene6(t) {
 }
 
 /* ---------- surcouches ---------- */
-function hud(t) {
+function hud(t, clock = t) {
   const a = p(t, 0.05, 0.3) * (1 - p(t, 11.8, 0.25)) * 0.9;
   if (a <= 0) return;
   s.save();
@@ -1005,7 +1005,7 @@ function hud(t) {
   s.font = font(24, 'JetBrains Mono', 700); s.fillStyle = hexA(C.text, 0.75); s.textAlign = 'left';
   s.fillText('REC', m + 60, top + 61);
   s.textAlign = 'right';
-  s.fillText(`00:${String(Math.floor(t)).padStart(2, '0')}:${String(Math.floor(t * 30) % 30).padStart(2, '0')}`, W - m - 30, top + 61);
+  s.fillText(`00:${String(Math.floor(clock)).padStart(2, '0')}:${String(Math.floor(clock * 30) % 30).padStart(2, '0')}`, W - m - 30, top + 61);
   s.font = font(22, 'JetBrains Mono', 500); s.fillStyle = hexA(C.text, 0.4);
   s.textAlign = 'left'; s.fillText('SNEAKY // DOSSIER 07', m + 30, bot - 30);
   s.textAlign = 'right'; s.fillText(`SCN 0${t < 2 ? 1 : t < 4 ? 2 : t < 7 ? 3 : t < 10 ? 4 : 5}`, W - m - 30, bot - 30);
@@ -1049,8 +1049,27 @@ function blackLevel(t) {
   return 0;
 }
 
-function render(t) {
-  t = clamp(t, 0, DUR - 1e-4);
+/*
+ * Synchro voix off (voix-off-sneaky-dossier-07.mp3) : couples [temps animation, temps voix].
+ * Repères mesurés sur la voix : respirations à 2,16–2,65 · 3,87–4,07 · 5,31–5,57 · 7,05–7,57 ·
+ * 10,16–10,60 · 11,66–12,15 s ; « Un quiz. » 2,65 s ; « Une taupe. » 3,41 s ; dernière phrase 12,15 s.
+ * Chaque coupe tombe dans une respiration, chaque révélation sur l'attaque d'une phrase.
+ */
+const VOICE_SYNC = [
+  [0, 0], [1.38, 1.38], [2.0, 2.24], [2.42, 2.6], [3.05, 3.36], [4.0, 4.06], [5.72, 5.5],
+  [7.0, 7.32], [9.46, 9.5], [10.0, 10.3], [10.42, 10.6], [12.0, 11.85], [12.3, 12.12], [12.85, 12.66], [15, 15],
+];
+function voiceToAnim(T) {
+  for (let i = 1; i < VOICE_SYNC.length; i++) {
+    const [a0, v0] = VOICE_SYNC[i - 1], [a1, v1] = VOICE_SYNC[i];
+    if (T <= v1) return a0 + ((a1 - a0) * (T - v0)) / (v1 - v0);
+  }
+  return DUR;
+}
+
+function render(T) {
+  T = clamp(T, 0, DUR - 1e-4);
+  const t = window.__sync ? clamp(voiceToAnim(T), 0, DUR - 1e-4) : T;
   s.setTransform(1, 0, 0, 1, 0, 0);
   s.globalAlpha = 1; s.globalCompositeOperation = 'source-over'; s.shadowBlur = 0;
   s.textAlign = 'left'; s.textBaseline = 'alphabetic';
@@ -1064,7 +1083,7 @@ function render(t) {
   else if (t < 12) scene5(t);
   else scene6(t);
   s.restore();
-  hud(t);
+  hud(t, T);
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
@@ -1086,6 +1105,7 @@ function render(t) {
 window.render = render;
 window.DUR = DUR;
 const params = new URLSearchParams(location.search);
+if (params.has('voix')) window.__sync = true; // ?voix : timing calé sur la voix off
 init().then((fontsOk) => {
   window.__fonts = fontsOk;
   window.__ready = true;

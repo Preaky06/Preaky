@@ -128,4 +128,12 @@ Architecture :
 node docs/teaser/export.mjs docs/teaser/sneaky-teaser.mp4   # 450 images à 30 i/s, H.264 (nécessite Playwright et ffmpeg)
 ```
 
+Version avec voix off (animation recalée sur les respirations de la voix, son ramené à −14 LUFS) :
+
+```bash
+node docs/teaser/export.mjs docs/teaser/sneaky-teaser-voix.mp4 --voix docs/teaser/voix-off-sneaky-dossier-07.mp3
+```
+
+Les points de synchro sont dans `VOICE_SYNC` (teaser.html) ; `teaser.html?voix` affiche le minutage calé sur la voix.
+
 Limites connues : les parties vivent en mémoire (un redémarrage du serveur les efface) ; la vibration n'existe pas sur iPhone ; le maintien de l'écran allumé demande iOS 16.4+ ou un Android récent.
