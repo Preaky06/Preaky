@@ -120,4 +120,12 @@ Architecture :
 - `src/` — interface React (PWA) : `screens/` un écran par phase, `components/`, `styles/global.css`.
 - `shared/` — types et constantes communs.
 
+### Teaser vidéo (motion design)
+
+`docs/teaser/teaser.html` est le teaser vertical de 15 s (1080×1920, TikTok / Reels / Stories) : ouvrez-le dans un navigateur pour le voir tourner en boucle, ou ajoutez `?t=8.5` pour figer un instant. Pour produire le MP4 :
+
+```bash
+node docs/teaser/export.mjs docs/teaser/sneaky-teaser.mp4   # 450 images à 30 i/s, H.264 (nécessite Playwright et ffmpeg)
+```
+
 Limites connues : les parties vivent en mémoire (un redémarrage du serveur les efface) ; la vibration n'existe pas sur iPhone ; le maintien de l'écran allumé demande iOS 16.4+ ou un Android récent.
