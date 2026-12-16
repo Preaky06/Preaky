@@ -27,6 +27,7 @@ const EXPORTS = [
   ['sneaky-icone-app', [1024, 512, 192, 64, 32]],
   ['sneaky-icone-app-carree', [1024, 180]],
   ['sneaky-favicon', [512, 48, 32, 16]],
+  ['sneaky-logo-fond-noir', [2048]],
 ];
 
 function intrinsic(file) {

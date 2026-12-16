@@ -254,6 +254,16 @@ def app_icon(uid, rounded=True):
     return svg((0, 0, 1024, 1024), body, defs)
 
 
+# ---------- logo principal sur fond noir, format carré ----------
+def peek_square(uid, bg='#000000', fill=0.78):
+    defs, body = peek_body(uid, TEXT, RED)
+    top, bottom = PEEK_TOP, 4.0
+    side = WORD_W / fill
+    cx, cy = WORD_W / 2, (top + bottom) / 2
+    x0, y0 = cx - side / 2, cy - side / 2
+    return svg((x0, y0, side, side), f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{side:.1f}" height="{side:.1f}" fill="{bg}"/>' + body, defs)
+
+
 # ---------- 5. favicon : tête seule, recadrée pour 16–48 px ----------
 def favicon(uid):
     k = 8.2
@@ -282,3 +292,4 @@ if __name__ == '__main__':
     write('sneaky-icone-app.svg', app_icon('ico'))
     write('sneaky-icone-app-carree.svg', app_icon('icq', rounded=False))
     write('sneaky-favicon.svg', favicon('fav'))
+    write('sneaky-logo-fond-noir.svg', peek_square('lfn'))
