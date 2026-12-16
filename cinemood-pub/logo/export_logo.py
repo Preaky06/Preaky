@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Exporte le logo CinéMood tel qu'il est sur le site : « CINÉ » + « MOOD » en Anton (src/fonts/anton.woff2),
 lettres converties en tracés (le fichier s'affiche sans la police), approche et crénage de la police.
-Quatre versions, chacune en SVG et en PNG transparent (4000 et 1000 px de large), et une planche d'aperçu.
+Quatre versions, chacune en SVG et en PNG transparent (4000 et 1000 px de large), et une planche d'aperçu ;
+plus deux carrés sur fond noir (photo de profil) : le mot sur deux lignes, et sur une ligne.
 
 usage : python3 logo/export_logo.py out/logo
 """
@@ -88,4 +89,60 @@ for k, (name, bg, im) in enumerate(tiles):
     ImageDraw.Draw(tile).text((24, th - 40), f'cinemood-logo-{name}', fill=(128, 128, 128, 255))
     sheet.paste(tile.convert('RGB'), ((k % 2) * tw, (k // 2) * th))
 sheet.save(os.path.join(OUT, 'apercu.png'))
+
+
+# ---------- carré sur fond noir (photo de profil) : le logo tient dans le cercle central, que les réseaux gardent
+def word(t):
+    """tracé d'un mot, à partir de x = 0, et sa boîte (x0, y0, x1, y1), y vers le bas"""
+    bb = hb.Buffer()
+    bb.add_str(t)
+    bb.guess_segment_properties()
+    hb.shape(hbf, bb, {'kern': True, 'liga': True})
+    pen, bp, xx = SVGPathPen(glyphs), BoundsPen(glyphs), 0
+    for info, pos in zip(bb.glyph_infos, bb.glyph_positions):
+        g = glyphs[names[info.codepoint]]
+        tr = (1, 0, 0, -1, xx + pos.x_offset, -pos.y_offset)
+        g.draw(TransformPen(pen, tr))
+        g.draw(TransformPen(bp, tr))
+        xx += pos.x_advance
+    return pen.getCommands(), bp.bounds
+
+
+SQ, BLACK = 2048, '#000000'
+cap = -word('I')[1][1]  # hauteur des capitales (sans accent)
+
+
+def square(lines, name):
+    """lines : [(mot, couleur)] empilés, centrés ; le bloc tient dans un cercle de 84 % du carré"""
+    ws = [word(t) for t, _ in lines]
+    gap = cap * 0.16
+    heights = [b[3] - b[1] for _, b in ws]
+    bw = max(b[2] - b[0] for _, b in ws)
+    bh = sum(heights) + gap * (len(ws) - 1)
+    k = 0.84 * SQ / (bw ** 2 + bh ** 2) ** 0.5
+    body, y = [], (SQ - bh * k) / 2
+    for (d, b), (_, col), h in zip(ws, lines, heights):
+        tx = (SQ - (b[2] - b[0]) * k) / 2 - b[0] * k
+        ty = y - b[1] * k
+        body.append(f'<path fill="{col}" transform="translate({tx:.2f} {ty:.2f}) scale({k:.6f})" d="{d}"/>')
+        y += (h + gap) * k
+    svgs = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SQ} {SQ}" width="{SQ}" height="{SQ}">\n<title>CinéMood</title>\n'
+            f'<rect width="{SQ}" height="{SQ}" fill="{BLACK}"/>\n' + '\n'.join(body) + '\n</svg>\n')
+    base = os.path.join(OUT, f'cinemood-logo-{name}')
+    open(base + '.svg', 'w').write(svgs)
+    for w in (2048, 1080):
+        cairosvg.svg2png(bytestring=svgs.encode(), write_to=f'{base}-{w}px.png', output_width=w, output_height=w)
+
+
+square([('CINÉ', CREAM), ('MOOD', RED)], 'carre-noir')
+# une ligne : les deux couleurs dans le même mot → on réutilise les tracés du logo complet
+k1 = 0.84 * SQ / ((vb[2] - 2 * pad) ** 2 + (vb[3] - 2 * pad) ** 2) ** 0.5
+tx1, ty1 = (SQ - (x1 - x0) * k1) / 2 - x0 * k1, (SQ - (y1 - y0) * k1) / 2 - y0 * k1
+one = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SQ} {SQ}" width="{SQ}" height="{SQ}">\n<title>CinéMood</title>\n'
+       f'<rect width="{SQ}" height="{SQ}" fill="{BLACK}"/>\n<g transform="translate({tx1:.2f} {ty1:.2f}) scale({k1:.6f})">\n'
+       f'<path fill="{CREAM}" d="{" ".join(parts["cine"])}"/>\n<path fill="{RED}" d="{" ".join(parts["mood"])}"/>\n</g>\n</svg>\n')
+base = os.path.join(OUT, 'cinemood-logo-carre-noir-une-ligne')
+open(base + '.svg', 'w').write(one)
+for w in (2048, 1080):
+    cairosvg.svg2png(bytestring=one.encode(), write_to=f'{base}-{w}px.png', output_width=w, output_height=w)
 print('écrit :', ', '.join(sorted(os.listdir(OUT))))
