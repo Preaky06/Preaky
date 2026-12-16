@@ -7,6 +7,14 @@ encodage avec ffmpeg. Deux versions : **motion design typographique** (la plus r
 et **film cinématographique** (néon, pellicule, interface), plus un carrousel, une vidéo UGC et un
 **motion design explicatif du site** (44 s, interface réelle).
 
+## Logo
+
+`out/logo/` : le logo du site, « CINÉ » + « MOOD » en Anton, lettres converties en tracés (le fichier s'affiche
+sans la police). Quatre versions : `fond-sombre` (CINÉ #f6eef0, MOOD #ff2d4f), `fond-clair` (CINÉ #0d0809,
+MOOD #ff2d4f), `blanc`, `noir` ; chacune en SVG et en PNG transparent de 4000 et 1000 px de large.
+`apercu.png` montre chaque version sur son fond ; `cinemood-logo.zip` regroupe tout.
+Reconstruire : `python3 logo/export_logo.py out/logo` (fonttools, brotli, uharfbuzz, cairosvg, Pillow).
+
 ## Version motion design (typographie seule)
 
 | Fichier | Format | Usage |
