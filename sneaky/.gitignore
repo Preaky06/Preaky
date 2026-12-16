@@ -3,3 +3,5 @@ dist/
 *.log
 .DS_Store
 docs/teaser/*.mp4
+docs/logo-kit.zip
+docs/logo/__pycache__/

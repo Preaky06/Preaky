@@ -120,6 +120,15 @@ Architecture :
 - `src/` — interface React (PWA) : `screens/` un écran par phase, `components/`, `styles/global.css`.
 - `shared/` — types et constantes communs.
 
+### Logo
+
+Kit complet dans `docs/logo/` : `svg/` (vectoriel, textes vectorisés), `png/` (fonds transparents, icônes, `favicon.ico`) et `sneaky-planche-logo.png` (déclinaisons, couleurs, règles). Pour tout régénérer :
+
+```bash
+pip install fonttools brotli uharfbuzz pillow
+python3 docs/logo/build.py && node docs/logo/export.mjs
+```
+
 ### Teaser vidéo (motion design)
 
 `docs/teaser/teaser.html` est le teaser vertical de 15 s (1080×1920, TikTok / Reels / Stories) : ouvrez-le dans un navigateur pour le voir tourner en boucle, ou ajoutez `?t=8.5` pour figer un instant. Pour produire le MP4 :
