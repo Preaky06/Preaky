@@ -147,8 +147,14 @@ export class CamRig {
     let k = this.col.rayCam(look.x, look.y, look.z, ex, ey, ez);
     const d = Math.max(1.4, len * k - (k < 1 ? 0.35 : 0));
     out.multiplyScalar(d).add(look);
-    const g = groundAt(out.x, out.z) + 0.45;
+    const g = groundAt(out.x, out.z) + 0.95;
     if (out.y < g) out.y = g;
+    // sur une pente, la caméra monte pour que le relief ne cache pas Tibo
+    for (const f of [0.35, 0.7]) {
+      const gx = look.x + (out.x - look.x) * f, gz = look.z + (out.z - look.z) * f;
+      const need = look.y + (groundAt(gx, gz) + 0.6 - look.y) / f;
+      if (out.y < need) out.y = need;
+    }
     return out;
   }
   update(dt, player, input, now) {

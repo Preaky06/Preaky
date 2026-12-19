@@ -27,14 +27,14 @@ button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
 kbd { display: inline-block; min-width: 1.9em; padding: 0.05em 0.45em; border-radius: 7px; background: var(--cream); color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 2px 0 var(--ink); font: 800 14px/1.4 var(--ui); text-align: center; margin: 0 2px; }
 
 /* ---------- Logo ---------- */
-.logo { margin: 0; display: flex; flex-direction: column; align-items: center; line-height: 1; font-family: var(--display); font-weight: 400; letter-spacing: 0.01em; filter: drop-shadow(0 6px 0 rgba(58, 29, 12, 0.35)); }
-.logo [data-t] { position: relative; display: inline-block; color: var(--ink); -webkit-text-fill-color: var(--ink); -webkit-text-stroke: 0.2em var(--ink); paint-order: stroke fill; }
+.logo { margin: 0; display: flex; flex-direction: column; align-items: center; line-height: 1; font-family: var(--display); font-weight: 400; letter-spacing: 0.01em; filter: drop-shadow(0 6px 10px rgba(16, 70, 96, 0.28)); }
+.logo [data-t] { position: relative; display: inline-block; color: #17625a; -webkit-text-fill-color: #17625a; -webkit-text-stroke: 0.14em #17625a; paint-order: stroke fill; }
 .logo [data-t]::after { content: attr(data-t); position: absolute; left: 0; top: 0; -webkit-text-stroke: 0; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
-.logo .l1 { font-size: clamp(24px, 4.4vw, 42px); margin-bottom: 0.08em; transform: rotate(-2deg); -webkit-text-stroke-width: 0.22em; }
-.logo .l1::after { background-image: linear-gradient(180deg, #e8ffb0 0%, #9fe35a 45%, #4fae2c 100%); }
+.logo .l1 { order: 2; font-size: clamp(18px, 2.8vw, 28px); margin-top: 0.35em; padding: 0.28em 0.9em 0.32em; border-radius: 999px; background: linear-gradient(180deg, #ffb347, #f07f1f); box-shadow: 0 4px 0 #b4561a; transform: rotate(-2deg); color: #fff; -webkit-text-fill-color: #fff; -webkit-text-stroke: 0; }
+.logo .l1::after { display: none; }
 .logo .l2 { display: flex; font-size: clamp(60px, 13vw, 132px); }
 .logo .l2 i { font-style: normal; }
-.logo .l2 i::after { background-image: linear-gradient(180deg, #fff6b8 0%, #ffd84a 30%, #ffa52e 68%, #f0641a 100%); }
+.logo .l2 i::after { background-image: linear-gradient(180deg, #ffffff 0%, #ffffff 55%, #fff1cf 100%); }
 .logo .l2 i:nth-child(odd) { transform: translateY(0.04em) rotate(-4deg); }
 .logo .l2 i:nth-child(even) { transform: translateY(-0.03em) rotate(3deg); }
 .logo .l2 i:nth-child(3n) { transform: translateY(0.06em) rotate(5deg); }
@@ -52,8 +52,8 @@ kbd { display: inline-block; min-width: 1.9em; padding: 0.05em 0.45em; border-ra
 #title > * { pointer-events: auto; }
 #title .logo { margin-top: calc(max(3.5vh, 14px) + env(safe-area-inset-top, 0px)); pointer-events: none; animation: bob 4s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(-6px); } }
-#title .foot { grid-row: 3; padding: 70px max(16px, env(safe-area-inset-right, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); background: linear-gradient(180deg, rgba(9, 28, 21, 0) 0%, rgba(9, 28, 21, 0.82) 38%, #08190f 100%); text-align: center; }
-.pitch { max-width: 600px; margin: 0 auto 18px; font: 700 clamp(15px, 1.8vw, 17px)/1.55 var(--ui); color: #d9ecdf; text-wrap: balance; }
+#title .foot { grid-row: 3; padding: 70px max(16px, env(safe-area-inset-right, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); background: linear-gradient(180deg, rgba(14, 52, 70, 0) 0%, rgba(14, 52, 70, 0.55) 42%, rgba(10, 38, 54, 0.88) 100%); text-align: center; }
+.pitch { max-width: 600px; margin: 0 auto 18px; font: 700 clamp(15px, 1.8vw, 17px)/1.55 var(--ui); color: #f2fbff; text-shadow: 0 1px 6px rgba(5, 30, 45, 0.6); text-wrap: balance; }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .fine { margin: 14px auto 0; font-size: 13px; color: #9fbcad; max-width: 640px; }
 .round { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; border: 3px solid var(--ink); background: var(--cream); color: var(--ink); box-shadow: 0 4px 0 var(--ink); padding: 0; position: relative; }

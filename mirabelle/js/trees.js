@@ -6,16 +6,18 @@ import { hash3, mulberry32 } from './util.js';
 
 const CELL = 70;
 
+// Boule de feuillage bosselée, aux normales arrondies pour un rendu doux.
 function jitteredBlob(detail, seed, amt) {
   const g = new THREE.IcosahedronGeometry(1, detail);
-  const p = g.attributes.position;
+  const p = g.attributes.position, n = g.attributes.normal;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
     const h = hash3(Math.round(x * 1000) + seed, Math.round(y * 1000), Math.round(z * 1000));
     const s = 1 + (h - 0.5) * amt;
     p.setXYZ(i, x * s, y * s * 0.92, z * s);
+    const l = Math.hypot(x, y, z) || 1;
+    n.setXYZ(i, x / l, (y / l) * 0.85 + 0.15, z / l);
   }
-  g.computeVertexNormals();
   return g;
 }
 
@@ -29,7 +31,8 @@ function tuftGeo() {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  g.computeVertexNormals();
+  // normales vers le ciel : les touffes prennent la même lumière que le sol
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pts.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   return g;
 }
 
@@ -76,19 +79,19 @@ class Inst {
 }
 
 const PAL = {
-  yellow: ['#c6cf58', '#b7c84e', '#d2d76c', '#adc148', '#bfcb5a'],
-  green: ['#7cbb45', '#6aaa3c', '#8bc54f', '#5f9f38', '#74b443'],
-  forest: ['#5a9640', '#4f8a3a', '#62a045', '#6b9f3e', '#9fbb4a'],
-  autumn: ['#d9a441', '#e0b84f', '#c98d3a'],
-  pine: ['#3f7a48', '#4a8752', '#36703f'],
-  bush: ['#6fae42', '#5f9d3a', '#80b94c'],
+  yellow: ['#b9d84a', '#a8cf45', '#c6df5a', '#9fca42', '#b2d64f'],
+  green: ['#6cc04a', '#5bb243', '#7bcb52', '#52a83d', '#66bb47'],
+  forest: ['#4f9a45', '#46903f', '#58a54b', '#62a845', '#93c24c'],
+  autumn: ['#e8b03f', '#efc24d', '#d99a36'],
+  pine: ['#2f8a5a', '#3a9663', '#287c50'],
+  bush: ['#5fb944', '#52a83e', '#73c650'],
 };
-const TRUNK = ['#6d4c35', '#7a5a40', '#8a7f70', '#75624f'];
+const TRUNK = ['#7a5238', '#86603f', '#9a8b78', '#81684f'];
 
 export class Vegetation {
   constructor() {
     this.rnd = mulberry32(99);
-    const mat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.9, metalness: 0 });
+    const mat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 });
     this.blobs = [0, 1, 2].map((i) => new Inst(jitteredBlob(1, i * 7919, 0.38), mat, { cast: true, lo: jitteredBlob(0, i * 7919, 0.3) }));
     this.loBlobs = new Inst(jitteredBlob(0, 31, 0.3), mat, { cast: false });
     this.trunks = new Inst(new THREE.CylinderGeometry(0.62, 1, 1, 6).translate(0, 0.5, 0), mat, { cast: true });

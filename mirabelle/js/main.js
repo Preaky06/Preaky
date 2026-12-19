@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { buildWorld, buildSky } from './world.js';
 import { groundAt } from './terrain.js';
-import { zoneAt, SPAWN } from './layout.js';
+import { zoneAt, SPAWN, TITLE_SPOT } from './layout.js';
+import { Grass } from './grass.js';
 import { Player, CamRig } from './player.js';
 import { People, Dog, Ducks, Butterflies } from './npcs.js';
 import { Treasures, ITEMS, renderThumbnails } from './items.js';
@@ -53,20 +54,22 @@ async function start(hotData) {
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.12;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  const FOG = new THREE.Color('#dcecea');
+  // brume claire et bleutée : les lointains se fondent dans le ciel
+  const FOG = new THREE.Color('#bfe6f2');
   scene.background = FOG;
-  scene.fog = new THREE.Fog(FOG, 50, 270);
+  scene.fog = new THREE.Fog(FOG, 70, 330);
   const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 1600);
-  const sunDir = new THREE.Vector3(0.55, 0.78, 0.32).normalize();
-  scene.add(new THREE.HemisphereLight('#d9eeff', '#6f8f43', 1.25));
-  const sun = new THREE.DirectionalLight('#fff0d2', 2.7);
+  const sunDir = new THREE.Vector3(0.5, 0.72, 0.42).normalize();
+  scene.add(new THREE.HemisphereLight('#cdeeff', '#86a84e', 1.5));
+  const sun = new THREE.DirectionalLight('#fff2d8', 2.9);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.radius = 3;
   const sc = sun.shadow.camera;
   sc.left = -44; sc.right = 44; sc.top = 44; sc.bottom = -44; sc.near = 5; sc.far = 320;
   sun.shadow.bias = -0.0004;
@@ -94,6 +97,9 @@ async function start(hotData) {
   const treasures = new Treasures(scene, world.W, state.found);
   const ball = new Ball(scene, col, world.W.stadium);
   const map = new MiniMap(col);
+  ui.progress(0.97, 'L\'herbe des prés');
+  await new Promise((r) => requestAnimationFrame(r));
+  const grass = new Grass(scene, col, isTouch ? { radius: 17, spacing: 0.6 } : { radius: 24, spacing: 0.55 });
   ui.progress(1, 'Les vignettes du sac');
   await new Promise((r) => requestAnimationFrame(r));
   ui.thumbs = renderThumbnails();
@@ -104,14 +110,27 @@ async function start(hotData) {
 
   // ---------- Écran titre ----------
   const titleCam = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
+  // Tibo de trois quarts dos sur la colline, la ville en contrebas.
   const titlePose = (t) => {
     const p = player.pos;
     const portrait = camera.aspect < 0.8;
-    const back = portrait ? 6.2 : 5;
-    titleCam.pos.set(p.x - back + Math.sin(t * 0.25) * 0.15, p.y + (portrait ? 1.5 : 1.05) + Math.sin(t * 0.33) * 0.05, p.z + (portrait ? 0.3 : 0.9));
-    // en portrait, la caméra plonge un peu pour que Tibo reste au-dessus du texte
-    titleCam.look.set(p.x + 10, p.y + (portrait ? -2.75 : 1.0), p.z - 0.35);
+    const sway = Math.sin(t * 0.22) * 0.25;
+    if (portrait) {
+      titleCam.pos.set(p.x + 6.2 + sway * 0.5, p.y + 2.6, p.z - 0.3);
+      titleCam.look.set(p.x - 20, p.y - 9.9, p.z - 1.4);
+    } else {
+      titleCam.pos.set(p.x + 4.2 + sway, p.y + 2.0 + Math.sin(t * 0.31) * 0.06, p.z - 0.8);
+      titleCam.look.set(p.x - 25, p.y - 4.4, p.z - 4.2);
+    }
+    // jamais sous le sol de la colline
+    const gy = groundAt(titleCam.pos.x, titleCam.pos.z) + 1.4;
+    if (titleCam.pos.y < gy) titleCam.pos.y = gy;
   };
+  const toTitleSpot = () => {
+    player.place(TITLE_SPOT.x, TITLE_SPOT.z, TITLE_SPOT.facing);
+    dog.pos.set(TITLE_SPOT.x + 0.2, player.pos.y, TITLE_SPOT.z - 1.3);
+  };
+  toTitleSpot();
   let mode = 'title';
   let lodTimer = 0;
   let t = 0, last = performance.now();
@@ -152,26 +171,20 @@ async function start(hotData) {
     snd.init();
     snd.click();
     ui.close();
-    const resume = state.pos && Math.hypot(state.pos[0] - SPAWN.x, state.pos[1] - SPAWN.z) > 8;
+    const at = state.pos || [SPAWN.x, SPAWN.z, SPAWN.facing];
     showPlayUI(true);
-    if (resume) {
-      ui.el.fade.classList.add('on');
-      mode = 'trans';
-      setTimeout(() => {
-        player.place(state.pos[0], state.pos[1], state.pos[2] ?? player.facing);
-        dog.pos.set(player.pos.x - 1, player.pos.y, player.pos.z - 1);
-        rig.snap(player);
-        camera.position.copy(rig.desired(player));
-        camera.lookAt(rig.target);
-        ui.el.fade.classList.remove('on');
-        mode = 'play';
-        zoneId = null;
-      }, 480);
-    } else {
+    ui.el.fade.classList.add('on');
+    mode = 'trans';
+    setTimeout(() => {
+      player.place(at[0], at[1], at[2] ?? SPAWN.facing);
+      dog.pos.set(player.pos.x - 1, player.pos.y, player.pos.z - 1);
       rig.snap(player);
-      trans = { t: 0, from: camera.position.clone(), look: titleCam.look.clone() };
-      mode = 'trans';
-    }
+      camera.position.copy(rig.desired(player));
+      camera.lookAt(rig.target);
+      ui.el.fade.classList.remove('on');
+      mode = 'play';
+      zoneId = null;
+    }, 480);
     helpTimer = 9;
     ui.setHint(isTouch ? 'Joystick pour marcher, glisse l\'écran pour regarder autour.' : 'ZQSD ou flèches pour marcher, Maj pour courir, Espace pour sauter. Glisse la souris pour tourner la caméra.');
   }
@@ -183,8 +196,7 @@ async function start(hotData) {
     exitScope();
     state.pos = [player.pos.x, player.pos.z, player.facing];
     save();
-    player.place(SPAWN.x, SPAWN.z, SPAWN.facing);
-    dog.pos.set(SPAWN.x + 0.8, groundAt(SPAWN.x, SPAWN.z), SPAWN.z - 1.6);
+    toTitleSpot();
     showPlayUI(false);
     ui.prompt(null);
     ui.refreshCounts();
@@ -466,7 +478,8 @@ async function start(hotData) {
     // le reste du monde vit en permanence
     for (const a of world.anims) a(t, dt);
     people.update(t, dt, player);
-    dog.update(t, dt, player, mode === 'title' ? [player.pos.x + 1.3, player.pos.z - 1.0] : null);
+    dog.update(t, dt, player, mode === 'title' ? [TITLE_SPOT.x + 0.2, TITLE_SPOT.z - 1.3] : null);
+    grass.update(t, player.pos, mode === 'play' || mode === 'dialog' ? player.pos : null, camera.position);
     ducks.update(t, dt);
     flies.update(t);
     if (mode !== 'play' || paused) treasures.update(t, 0, { pos: { x: 1e9, y: 0, z: 1e9 } });

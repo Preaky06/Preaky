@@ -12,7 +12,7 @@ import * as P from './props.js';
 import * as L from './landmarks.js';
 import { placeSign } from './signs.js';
 
-const SOLID_MAT = () => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.82, metalness: 0 });
+const SOLID_MAT = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
 
 export async function buildWorld(scene, progress = () => {}) {
   const rnd = mulberry32(2024);
@@ -105,7 +105,7 @@ export async function buildWorld(scene, progress = () => {}) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     m.receiveShadow = true;
     scene.add(m);
   };
@@ -431,7 +431,7 @@ export async function buildWorld(scene, progress = () => {}) {
 
   // ---------- Belvédère ----------
   W.belvedere = L.belvedere(k, col, 158, -10);
-  keep.push([158, -10, 7]);
+  keep.push([158, -10, 7], [153, -5, 9]); // dégagé pour la vue de l'accueil
   interact.push({ x: W.belvedere.telescope[0], z: W.belvedere.telescope[1], r: 1.8, label: 'Regarder', kind: 'telescope' });
   P.bench(k, col, 156, -7.2, 0);
 
@@ -451,8 +451,8 @@ export async function buildWorld(scene, progress = () => {}) {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#5fb6c8', roughness: 0.2, metalness: 0.05, transparent: true, opacity: 0.8, flatShading: true }));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#52c6d8', roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.78 }));
     m.receiveShadow = true;
     scene.add(m);
   }
@@ -481,7 +481,8 @@ export async function buildWorld(scene, progress = () => {}) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
     g.setIndex(idx);
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#4fb0c6', roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.84, flatShading: true }));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(verts.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#3fbfd6', roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.8 }));
     m.receiveShadow = true;
     scene.add(m);
     const base = verts.slice();
@@ -559,7 +560,7 @@ export async function buildWorld(scene, progress = () => {}) {
   }
   for (const [x, z, r] of veg.trunkColliders) {
     const y = groundAt(x, z);
-    if (Math.hypot(x, z) < 190) col.circle(x, z, r, y - 1, y + 6);
+    if (Math.hypot(x, z) < 190) col.circle(x, z, r, y - 1, y + 6, { cam: true });
   }
   scene.add(veg.build());
 
@@ -567,7 +568,7 @@ export async function buildWorld(scene, progress = () => {}) {
   progress(0.97, 'Les dernières touches');
   await nextFrame();
   scene.add(solid.build(SOLID_MAT(), { name: 'solid' }));
-  const dm = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const dm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   scene.add(decal.build(dm, { cast: false, name: 'decal' }));
 
   return { col, anims, interact, W, veg };
@@ -581,14 +582,14 @@ export function buildSky(scene, sunDir) {
     depthWrite: false,
     fog: false,
     uniforms: {
-      top: { value: new THREE.Color('#4f9fe0') },
-      mid: { value: new THREE.Color('#9fd0ef') },
-      hor: { value: new THREE.Color('#e4f1ee') },
+      top: { value: new THREE.Color('#1592e6') },
+      mid: { value: new THREE.Color('#5cc2f2') },
+      hor: { value: new THREE.Color('#bfe6f2') },
       sun: { value: sunDir.clone().normalize() },
     },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 hor; uniform vec3 sun; varying vec3 vP;
-      void main(){ float h = vP.y; vec3 c = mix(hor, mid, smoothstep(-0.02, 0.18, h)); c = mix(c, top, smoothstep(0.18, 0.75, h));
+      void main(){ float h = vP.y; vec3 c = mix(hor, mid, smoothstep(-0.01, 0.22, h)); c = mix(c, top, smoothstep(0.22, 0.8, h));
       float s = max(dot(vP, sun), 0.0); c += vec3(1.0,0.93,0.75) * (pow(s, 400.0) * 1.6 + pow(s, 12.0) * 0.18);
       gl_FragColor = vec4(c, 1.0); }`,
   });
@@ -597,17 +598,19 @@ export function buildSky(scene, sunDir) {
   scene.add(sky);
 
   const clouds = new THREE.Group();
-  const cm = new THREE.MeshStandardMaterial({ color: '#ffffff', flatShading: true, roughness: 1, emissive: '#dfe9f3', emissiveIntensity: 0.35 });
-  const cg = new THREE.IcosahedronGeometry(1, 1);
+  // gros nuages ronds et lumineux, à base aplatie
+  const cm = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#d9ecf8', emissiveIntensity: 0.55, fog: false });
+  const cg = new THREE.IcosahedronGeometry(1, 2);
   const rnd = mulberry32(5);
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 18; i++) {
     const c = new THREE.Group();
-    const n = 4 + Math.floor(rnd() * 4);
+    const n = 5 + Math.floor(rnd() * 5);
     for (let j = 0; j < n; j++) {
       const m = new THREE.Mesh(cg, cm);
-      const s = 5 + rnd() * 6;
-      m.scale.set(s * 1.3, s * 0.7, s);
-      m.position.set((j - n / 2) * 7 + rnd() * 3, rnd() * 3, rnd() * 6);
+      const mid = 1 - Math.abs(j - (n - 1) / 2) / n;
+      const s = (5 + rnd() * 5) * (0.7 + mid * 0.7);
+      m.scale.set(s * 1.25, s * 0.85, s);
+      m.position.set((j - n / 2) * 6.5 + rnd() * 3, s * 0.25 + rnd() * 2, (rnd() - 0.5) * 7);
       c.add(m);
     }
     const a = rnd() * TAU, r = 120 + rnd() * 260;

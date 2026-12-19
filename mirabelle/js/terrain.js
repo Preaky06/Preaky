@@ -26,7 +26,7 @@ function rawHeight(x, z) {
   let h = (fbm(x * 0.018 + 3.1, z * 0.018 - 7.3, 3) - 0.5) * 3.2;
   h += smoothstep(150, 215, r) * (5 + 12 * fbm(x * 0.012 + 9, z * 0.012, 2));
   h += 6.5 * gauss(x + 100, z - 94, 30);
-  h += 5.5 * gauss(x - 158, z + 10, 20);
+  h += 11 * gauss(x - 158, z + 10, 15);
   h += 1.8 * gauss(x - 120, z + 130, 30);
   return h;
 }
@@ -80,6 +80,8 @@ export function groundAt(x, z) {
   return hc + (hb - hc) * (1 - u) + (hd - hc) * (1 - v);
 }
 
+// Grille de hauteurs partagée avec le shader de l'herbe.
+export const GRID = { N, S, H0, H };
 export const isDeepWater = (x, z) => pondDp(x, z) < 1.05 && groundAt(x, z) < WATER_Y - 0.45;
 export const inStream = (x, z) => streamDist(x, z) < 2.8;
 
@@ -95,54 +97,68 @@ function onPath(x, z) {
 }
 export const isOpenGround = (x, z) => !onRoad(x, z) && !onPath(x, z);
 
-const GRASS = ['#8fbb4f', '#9cc457', '#a9c95c', '#86b04a', '#94bd52', '#b2cc60'].map((c) => new THREE.Color(c));
-const FOREST = ['#6e9a40', '#7aa545', '#668f3b', '#82a94a'].map((c) => new THREE.Color(c));
-const DRY = new THREE.Color('#bdc465');
-const SAND = new THREE.Color('#d9c991');
+const GRASS = ['#86c443', '#93cc48', '#a0d34f', '#8bc845', '#a9d653', '#b8da5a'].map((c) => new THREE.Color(c));
+const FOREST = ['#6aa83e', '#76b243', '#629f3a', '#80b847'].map((c) => new THREE.Color(c));
+const DRY = new THREE.Color('#d8c463');
+const SAND = new THREE.Color('#ead7a0');
 const MUD = new THREE.Color('#7f8c63');
 const BED = new THREE.Color('#8f8a6c');
 
+// Sol lissé : une grille indexée (mêmes triangles que groundAt) aux couleurs
+// interpolées entre les sommets, pour des prés doux et lumineux.
+export function groundColor(x, z, y, out) {
+  const n = fbm(x * 0.035 + 11, z * 0.035 - 4, 2);
+  const t = clamp(n * 1.25 - 0.1, 0, 0.999) * (GRASS.length - 1);
+  const i = Math.floor(t);
+  out.copy(GRASS[i]).lerp(GRASS[Math.min(i + 1, GRASS.length - 1)], t - i);
+  const fd = forestDensity(x, z);
+  if (fd > 0.35) out.lerp(FOREST[Math.floor(fbm(x * 0.2, z * 0.2, 1) * FOREST.length * 0.999)], smoothstep(0.35, 0.8, fd));
+  const r = Math.hypot(x, z);
+  out.lerp(DRY, dryness(x, z) * 0.55);
+  if (r > 140) out.lerp(DRY, 0.25 * smoothstep(140, 200, r) * fbm(x * 0.05, z * 0.05, 1));
+  const dp = pondDp(x, z);
+  if (dp < 1.25) {
+    if (y < WATER_Y - 0.1) out.copy(MUD);
+    else if (y < WATER_Y + 0.7) out.lerp(SAND, 0.85);
+  }
+  const sd = streamDist(x, z);
+  if (sd < 4) out.lerp(BED, 1 - smoothstep(2, 4, sd));
+  out.multiplyScalar(0.96 + fbm(x * 0.3, z * 0.3, 1) * 0.08);
+  return out;
+}
+// Herbes sèches et dorées sur les hauteurs (belvédère, colline du moulin).
+export function dryness(x, z) {
+  const a = 1 - smoothstep(10, 30, Math.hypot(x - 158, z + 10));
+  const b = 1 - smoothstep(14, 36, Math.hypot(x + 100, z - 94));
+  return Math.max(a, b * 0.7) * (1 - coreMask(x, z));
+}
+
 export function buildTerrain() {
-  const rnd = mulberry32(42);
-  const pos = new Float32Array(N * N * 18);
-  const col = new Float32Array(N * N * 18);
-  const c = new THREE.Color(), tmp = new THREE.Color();
+  const V = N + 1;
+  const pos = new Float32Array(V * V * 3);
+  const col = new Float32Array(V * V * 3);
+  const c = new THREE.Color();
+  for (let iz = 0; iz < V; iz++)
+    for (let ix = 0; ix < V; ix++) {
+      const i = iz * V + ix, x = H0 + ix * S, z = H0 + iz * S, y = H[i];
+      pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
+      groundColor(x, z, y, c);
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    }
+  const idx = new Uint32Array(N * N * 6);
   let o = 0;
-  const vtx = (ix, iz) => [H0 + ix * S, H[iz * (N + 1) + ix], H0 + iz * S];
-  const face = (a, b, d) => {
-    const cx = (a[0] + b[0] + d[0]) / 3, cz = (a[2] + b[2] + d[2]) / 3, cy = (a[1] + b[1] + d[1]) / 3;
-    const n = fbm(cx * 0.035 + 11, cz * 0.035 - 4, 2);
-    const gi = Math.floor(clamp(n * 1.25 - 0.1, 0, 0.999) * GRASS.length);
-    c.copy(GRASS[gi]);
-    const fd = forestDensity(cx, cz);
-    if (fd > 0.35) c.lerp(FOREST[Math.floor(rnd() * FOREST.length)], smoothstep(0.35, 0.8, fd));
-    const r = Math.hypot(cx, cz);
-    if (r > 140) c.lerp(DRY, 0.25 * smoothstep(140, 200, r) * fbm(cx * 0.05, cz * 0.05, 1));
-    const dp = pondDp(cx, cz);
-    if (dp < 1.25) {
-      if (cy < WATER_Y - 0.1) c.copy(MUD);
-      else if (cy < WATER_Y + 0.7) c.lerp(SAND, 0.85);
-    }
-    if (streamDist(cx, cz) < 4) c.lerp(BED, 1 - smoothstep(2, 4, streamDist(cx, cz)));
-    const f = 0.9 + rnd() * 0.2;
-    tmp.copy(c).multiplyScalar(f);
-    for (const p of [a, b, d]) {
-      pos[o] = p[0]; pos[o + 1] = p[1]; pos[o + 2] = p[2];
-      col[o] = tmp.r; col[o + 1] = tmp.g; col[o + 2] = tmp.b;
-      o += 3;
-    }
-  };
   for (let iz = 0; iz < N; iz++)
     for (let ix = 0; ix < N; ix++) {
-      const a = vtx(ix, iz), d = vtx(ix + 1, iz), b = vtx(ix, iz + 1), cc = vtx(ix + 1, iz + 1);
-      face(a, b, d);
-      face(b, cc, d);
+      const a = iz * V + ix, d = a + 1, b = a + V, cc = b + 1;
+      idx[o++] = a; idx[o++] = b; idx[o++] = d;
+      idx[o++] = b; idx[o++] = cc; idx[o++] = d;
     }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.computeVertexNormals();
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95, metalness: 0 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
   const mesh = new THREE.Mesh(g, m);
   mesh.receiveShadow = true;
   mesh.name = 'terrain';

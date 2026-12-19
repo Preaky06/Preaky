@@ -5,17 +5,28 @@ import * as THREE from 'three';
 import { mulberry32 } from './util.js';
 
 const cache = new Map();
-function positionsOf(geo) {
+// Chaque forme est gardée avec ses normales : lissées pour les formes rondes
+// (rendu doux), absentes pour les formes à facettes (calculées à l'ajout).
+function entryOf(geo, radial) {
   const g = geo.index ? geo.toNonIndexed() : geo;
-  return g.attributes.position.array;
+  const p = g.attributes.position.array;
+  let n = null;
+  if (radial) {
+    n = new Float32Array(p.length);
+    for (let i = 0; i < p.length; i += 3) {
+      const l = Math.hypot(p[i], p[i + 1], p[i + 2]) || 1;
+      n[i] = p[i] / l; n[i + 1] = p[i + 1] / l; n[i + 2] = p[i + 2] / l;
+    }
+  } else if (g.attributes.normal) n = g.attributes.normal.array;
+  return { p, n };
 }
-function unit(key, make) {
-  let p = cache.get(key);
-  if (!p) {
-    p = positionsOf(make());
-    cache.set(key, p);
+function unit(key, make, radial = false) {
+  let e = cache.get(key);
+  if (!e) {
+    e = entryOf(make(), radial);
+    cache.set(key, e);
   }
-  return p;
+  return e;
 }
 
 function prismGeo() {
@@ -34,14 +45,14 @@ export const G = {
   cyl: (rt = 1, rb = 1, seg = 8, open = false) =>
     unit(`cyl${rt}|${rb}|${seg}|${open}`, () => new THREE.CylinderGeometry(rt, rb, 1, seg, 1, open).translate(0, 0.5, 0)),
   cone: (seg = 8) => unit('cone' + seg, () => new THREE.ConeGeometry(1, 1, seg).translate(0, 0.5, 0)),
-  ico: (d = 0) => unit('ico' + d, () => new THREE.IcosahedronGeometry(1, d)),
-  dode: () => unit('dode', () => new THREE.DodecahedronGeometry(1, 0)),
+  ico: (d = 0) => unit('ico' + d, () => new THREE.IcosahedronGeometry(1, d), true),
+  dode: () => unit('dode', () => { const g = new THREE.DodecahedronGeometry(1, 0); g.deleteAttribute('normal'); return g; }),
   sph: (w = 8, h = 6) => unit(`sph${w}|${h}`, () => new THREE.SphereGeometry(1, w, h)),
   hemi: (w = 10, h = 5) => unit(`hemi${w}|${h}`, () => new THREE.SphereGeometry(1, w, h, 0, Math.PI * 2, 0, Math.PI / 2)),
   torus: (r = 1, t = 0.3, rs = 6, ts = 12, arc = Math.PI * 2) =>
     unit(`tor${r}|${t}|${rs}|${ts}|${arc}`, () => new THREE.TorusGeometry(r, t, rs, ts, arc)),
   prism: () => unit('prism', prismGeo),
-  geo: (key, make) => unit(key, make),
+  geo: (key, make, radial = false) => unit(key, make, radial),
 };
 
 const _m = new THREE.Matrix4();
@@ -51,6 +62,7 @@ const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _c = new THREE.Color();
+const _nm = new THREE.Matrix3();
 
 export function compose(m, x, y, z, rx, ry, rz, sx, sy, sz) {
   _e.set(rx, ry, rz, 'YXZ');
@@ -70,23 +82,46 @@ export class Batch {
     const k = Math.floor(x / this.cell) + ',' + Math.floor(z / this.cell);
     let b = this.buckets.get(k);
     if (!b) {
-      b = { p: [], c: [] };
+      b = { p: [], c: [], n: [] };
       this.buckets.set(k, b);
     }
     return b;
   }
-  add(pos, m, color, jit = 0.06) {
+  // src : { p, n } (positions, normales ou null) ou un simple tableau de positions.
+  add(src, m, color, jit = 0.04) {
+    const pos = src.p || src, nrm = src.p ? src.n : null;
     const e = m.elements;
     const b = this.bucket(e[12], e[14]);
     _c.set(color);
     const r = _c.r, g = _c.g, bl = _c.b;
-    const P = b.p, C = b.c;
+    const P = b.p, C = b.c, N = b.n;
+    const ne = _nm.getNormalMatrix(m).elements;
+    const t = [0, 0, 0, 0, 0, 0, 0, 0, 0];
     for (let i = 0; i < pos.length; i += 9) {
-      const f = 1 + (this.rnd() - 0.5) * jit;
       for (let k = 0; k < 9; k += 3) {
         const x = pos[i + k], y = pos[i + k + 1], z = pos[i + k + 2];
-        P.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
-        C.push(r * f, g * f, bl * f);
+        t[k] = e[0] * x + e[4] * y + e[8] * z + e[12];
+        t[k + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+        t[k + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+        P.push(t[k], t[k + 1], t[k + 2]);
+      }
+      // les formes à facettes gardent une très légère variation de teinte
+      const f = nrm ? 1 : 1 + (this.rnd() - 0.5) * jit;
+      for (let k = 0; k < 9; k += 3) C.push(r * f, g * f, bl * f);
+      if (nrm) {
+        for (let k = 0; k < 9; k += 3) {
+          const x = nrm[i + k], y = nrm[i + k + 1], z = nrm[i + k + 2];
+          let nx = ne[0] * x + ne[3] * y + ne[6] * z, ny = ne[1] * x + ne[4] * y + ne[7] * z, nz = ne[2] * x + ne[5] * y + ne[8] * z;
+          const l = Math.hypot(nx, ny, nz) || 1;
+          N.push(nx / l, ny / l, nz / l);
+        }
+      } else {
+        const ux = t[3] - t[0], uy = t[4] - t[1], uz = t[5] - t[2];
+        const vx = t[6] - t[0], vy = t[7] - t[1], vz = t[8] - t[2];
+        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        const l = Math.hypot(nx, ny, nz) || 1;
+        nx /= l; ny /= l; nz /= l;
+        N.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
       }
     }
   }
@@ -98,7 +133,7 @@ export class Batch {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
       g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
-      g.computeVertexNormals();
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
       g.computeBoundingSphere();
       const mesh = new THREE.Mesh(g, material);
       mesh.castShadow = cast;
@@ -117,7 +152,7 @@ export class Kit {
   constructor(batch) {
     this.b = batch;
     this.stack = [new THREE.Matrix4()];
-    this.jit = 0.06;
+    this.jit = 0.04;
   }
   get m() {
     return this.stack[this.stack.length - 1];

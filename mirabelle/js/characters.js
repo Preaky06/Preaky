@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { buildMesh, G } from './kit.js';
 import { damp, lerp } from './util.js';
 
-const MAT = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.78, metalness: 0 });
+const MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 });
 
 function eyes(k, y, z, sep = 0.11, h = 0.075) {
   for (const s of [-1, 1]) {

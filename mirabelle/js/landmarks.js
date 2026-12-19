@@ -98,7 +98,7 @@ export function swings(scene, k, col, x, z, ry) {
     const p = toWorld(x, z, ry, sx, 0);
     col.circle(p[0], p[1], 0.25, y - 1, y + 2.8);
   }
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8 });
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
   const seats = [];
   for (const sx of [-1, 1]) {
     const piv = new THREE.Group();
@@ -271,7 +271,7 @@ export function windmill(scene, k, col, x, z, ry) {
   const hp = toWorld(x, z, ry, 0, 3.25);
   hub.position.set(hp[0], y + 8.3, hp[1]);
   hub.rotation.y = ry;
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85 });
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
   const blades = buildMesh((kk) => {
     kk.sph(0.45, 0.45, 0.45, '#5e3d28', 0, 0, 0, 8, 6);
     for (let i = 0; i < 4; i++) {

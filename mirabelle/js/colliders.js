@@ -127,6 +127,19 @@ export class Colliders {
     const minz = Math.min(az, bz) - 12, maxz = Math.max(az, bz) + 12;
     for (const c of this.all) {
       if (!c.cam || c.x < minx || c.x > maxx || c.z < minz || c.z > maxz) continue;
+      if (c.t === 'c') {
+        // segment contre cercle (vue de dessus), un peu élargi
+        const dx = bx - ax, dz = bz - az, fx = ax - c.x, fz = az - c.z, r = c.r + 0.25;
+        const A = dx * dx + dz * dz, B = 2 * (fx * dx + fz * dz), C = fx * fx + fz * fz - r * r;
+        if (C < 0 || A < 1e-8) continue;
+        const D = B * B - 4 * A * C;
+        if (D < 0) continue;
+        const t0 = (-B - Math.sqrt(D)) / (2 * A);
+        if (t0 < 0 || t0 > 1) continue;
+        const y = ay + (by - ay) * t0;
+        if (y >= c.y0 && y <= c.y1 && t0 < tMin) tMin = t0;
+        continue;
+      }
       if (c.t !== 'b') continue;
       const [lax, laz] = Colliders.local(c, ax, az);
       const [lbx, lbz] = Colliders.local(c, bx, bz);

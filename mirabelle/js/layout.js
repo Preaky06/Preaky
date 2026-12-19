@@ -72,3 +72,5 @@ export function zoneAt(x, z) {
 }
 
 export const SPAWN = { x: -147, z: 0.5, facing: Math.PI / 2 };
+// Accueil : Tibo sur le ponton du belvédère, face à la ville en contrebas.
+export const TITLE_SPOT = { x: 155.4, z: -8.6, facing: -Math.PI / 2 + 0.12 };
