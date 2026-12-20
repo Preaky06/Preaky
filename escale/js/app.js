@@ -8,7 +8,7 @@ const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '
 const WHEN = { b: 'Petit-déjeuner', l: 'Déjeuner', d: 'Dîner', ld: 'Déjeuner ou dîner' };
 const LVL = { eco: 'Économe', equi: 'Équilibré', prem: 'Premium' };
 const LKEY = 'escale.v1';
-const PHOTOS = window.ESCALE_PHOTOS || {};
+const PH = window.PhotoAPI || null;
 
 let S, ctx, dest, plan, fl, globe, sample = null, lim = null, undoStack = [], planTimer = 0, filter = 'all';
 
@@ -79,7 +79,7 @@ function recompute(o = {}) {
   fl = floorCost(dest, ctx);
   plan = buildPlan(dest, S.sel, ctx);
   if (o.ctx || o.dest) { renderCaption(); renderMarquee(); renderComposer(); globe && globe.route(ctx.orig, dest, !!o.anim); }
-  renderSelState(); renderDiag(); renderDock();
+  renderSelState(); renderDiag(); renderDock(); hydrate();
   clearTimeout(planTimer); planTimer = setTimeout(renderPlan, o.now ? 0 : 140);
   save();
 }
@@ -90,16 +90,13 @@ function renderCaption() {
   const km = hav(ctx.orig.lat, ctx.orig.lon, dest.lat, dest.lon);
   $('gcap').innerHTML = `<span>${esc(ctx.orig.name)} ${ic('arrow-right')} ${esc(dest.name)}</span><span class="num">${R(km).toLocaleString('fr-FR')} km</span>` + (tr && tr.dur ? `<span>${ic(tr.icon)} ${fmtDur(tr.dur)}</span>` : '');
 }
-function photo(d, key) { const p = PHOTOS[d.id]; if (!p) return null; return key && p[key] ? p[key] : p.hero || null; }
-function art(d, o = {}, key) {
-  const ph = photo(d, key);
-  if (ph && !o.night) return `<img src="${esc(ph.src)}" alt="${esc(ph.alt || d.name)}" loading="lazy" decoding="async">`;
-  return poster(d, o);
-}
+// Illustration vectorielle immédiate, photo réelle par-dessus dès que l'API photos répond.
+function art(d, o = {}, spec) { return poster(d, o) + (PH && spec ? PH.slot(spec, o.big ? 'big' : '') : ''); }
+const hydrate = el => { if (PH) PH.hydrate(el || document); };
 function renderMarquee() {
   const cards = DESTS.map(d => {
     const f = floorCost(d, ctx);
-    return `<button type="button" class="dc${d.id === dest.id ? ' on' : ''}" data-d="${esc(d.id)}">${art(d, { seed: 'm' })}<span class="t"><b>${esc(d.name)}</b><small>${esc(d.country)} · dès ${eur(f.lo)}</small></span></button>`;
+    return `<button type="button" class="dc${d.id === dest.id ? ' on' : ''}" data-d="${esc(d.id)}">${art(d, { seed: 'm' }, PH && PH.city(d))}<span class="t"><b>${esc(d.name)}</b><small>${esc(d.country)} · dès ${eur(f.lo)}</small></span></button>`;
   }).join('');
   $('track').innerHTML = cards + (reduce ? '' : `<span style="display:contents" aria-hidden="true">${cards.replace(/<button /g, '<button tabindex="-1" ')}</span>`);
 }
@@ -127,7 +124,7 @@ function renderDiag() {
   const icon = { ok: 'circle-check', under: 'circle-check', tight: 'triangle-alert', over: 'circle-x', no: 'circle-x' }[v.k];
   $('vd').innerHTML = `<span class="pill k-${v.k}">${ic(icon)} ${esc(v.label)}</span><h2>${title}</h2><p>${esc(v.msg)}</p><p class="note" style="margin-top:10px">Soit ${eur(ppd)} par personne et par jour. Fourchette réaliste de ta sélection : ${eur(tot.lo)} à ${eur(tot.hi)}.${dest.ai ? ' Fiche générée par Claude.' : ''}</p>`;
   const m = ctx.month, hi = dest.hi[m - 1];
-  $('dpost').innerHTML = art(dest, { seed: 'diag' }) + `<div class="cap"><span>${esc(dest.country)}</span><span>${MONTHS[m - 1]} : ≈ ${hi} °C</span>${dest.best.includes(m) ? '<span>Bonne saison</span>' : '<span>Hors saison idéale</span>'}</div>`;
+  $('dpost').innerHTML = art(dest, { seed: 'diag', big: true }, PH && PH.city(dest)) + `<div class="cap"><span>${esc(dest.country)}</span><span>${MONTHS[m - 1]} : ≈ ${hi} °C</span>${dest.best.includes(m) ? '<span>Bonne saison</span>' : '<span>Hors saison idéale</span>'}</div>`;
 
   // Scénarios
   const sc = ['eco', 'equi', 'prem'].map(k => { const s = compose(dest, ctx, k), t = buildPlan(dest, s, ctx).totals; return { k, s, t, v: verdict(t, fl, ctx) }; });
@@ -168,7 +165,7 @@ function renderDiag() {
     const need = Math.ceil((v.k === 'no' ? fl.est : tot.est) / 50) * 50;
     btns.push(`<button type="button" class="btn ghost sm" data-alt="b" data-v="${need}">Monter mon maximum à ${eur(need)}</button>`);
     alts = `<div><h3>Ce qui marcherait</h3></div><div class="alt-row">${btns.join('')}</div>`;
-    if (a.dests.length) alts += `<div><h3 style="font-size:19px;margin-bottom:12px">Même budget, ailleurs</h3><div class="alt-d">${a.dests.map(r => `<button type="button" class="ad" data-d="${esc(r.x.id)}"><span class="th">${poster(r.x, { seed: 'alt' })}</span><span><b>${esc(r.x.name)}</b><br><span class="note">Économe ${eur(r.eco)} · équilibré ${eur(r.equi)}</span></span></button>`).join('')}</div></div>`;
+    if (a.dests.length) alts += `<div><h3 style="font-size:19px;margin-bottom:12px">Même budget, ailleurs</h3><div class="alt-d">${a.dests.map(r => `<button type="button" class="ad" data-d="${esc(r.x.id)}"><span class="th">${art(r.x, { seed: 'alt' }, PH && PH.city(r.x))}</span><span><b>${esc(r.x.name)}</b><br><span class="note">Économe ${eur(r.eco)} · équilibré ${eur(r.equi)}</span></span></button>`).join('')}</div></div>`;
   }
   $('alts').innerHTML = alts;
   renderLive();
@@ -199,20 +196,20 @@ function renderComposer() {
     <p class="note">Fourchette ${eur(t.lo)} – ${eur(t.hi)}${t.live ? ' · <span class="live-b">' + ic('circle-check') + ' vérifié en ligne</span>' : ''}</p>
     <div class="co2"><span>${R(t.co2)} kg CO₂e par personne</span><span class="bar"><span style="width:${t.co2 / maxCo2 * 100}%"></span></span></div>
     <div class="row" style="padding-top:0"><a href="${esc(L[t.id.replace('+', '')] || L.plane)}" target="_blank" rel="noopener">Voir les offres ${ic('external-link')}</a></div></article>`).join('');
-  $('g-st').innerHTML = dest.stay.map(s => { const c = stayCost(dest, s, ctx); return `<article class="card" data-g="st" data-id="${s.tier}">${pickBtn(false, s.label)}<div class="ph">${art(dest, { seed: 'stay' + s.tier, night: s.tier === 3 }, 'stay')}<span class="tag">${ic('bed-double')} ${TIERS[s.tier]}</span></div>
+  $('g-st').innerHTML = dest.stay.map(s => { const c = stayCost(dest, s, ctx); return `<article class="card" data-g="st" data-id="${s.tier}">${pickBtn(false, s.label)}<div class="ph">${art(dest, { seed: 'stay' + s.tier, night: s.tier === 3 }, PH && PH.stay(dest, s))}<span class="tag">${ic('bed-double')} ${TIERS[s.tier]}</span></div>
     <div class="cb"><h4>${esc(s.label)}</h4><p class="meta">${esc(s.area)} · ${s.tier === 0 ? 'lit par personne' : c.units + ' chambre' + (c.units > 1 ? 's' : '')}</p>
     <div class="row"><b class="num">${eur(c.night)}</b><span class="mut">/ nuit</span><span class="sp"></span><span class="num">${eur(c.est)} au total</span></div>
     <div class="row" style="padding-top:0"><a href="${esc(L.stay.replace(encodeURIComponent(plan.stay.area), encodeURIComponent(s.area)))}" target="_blank" rel="noopener">Voir les offres ${ic('external-link')}</a></div></div></article>`; }).join('');
   const sorted = dest.pl.map((p, i) => ({ p, s: score(p, i, dest.pl.length, ctx) })).sort((a, b) => b.s - a.s).map(x => x.p);
-  $('g-pl').innerHTML = sorted.map(p => `<article class="card" data-g="pl" data-id="${esc(p.id)}" data-cat="${p.cat}">${pickBtn(false, p.name)}<div class="ph">${art(dest, { seed: p.name, night: p.flag === 'e', cat: p.cat, focus: p.cat === 'mon' }, p.id)}<span class="tag">${ic(CATS[p.cat][1])} ${CATS[p.cat][0]}</span>${p.flag ? `<span class="flag">${p.flag === 'd' ? 'Journée entière' : 'En soirée'}</span>` : ''}</div>
+  $('g-pl').innerHTML = sorted.map(p => `<article class="card" data-g="pl" data-id="${esc(p.id)}" data-cat="${p.cat}">${pickBtn(false, p.name)}<div class="ph">${art(dest, { seed: p.name, night: p.flag === 'e', cat: p.cat, focus: p.cat === 'mon' }, PH && PH.item(dest, p, 'place'))}<span class="tag">${ic(CATS[p.cat][1])} ${CATS[p.cat][0]}</span>${p.flag ? `<span class="flag">${p.flag === 'd' ? 'Journée entière' : 'En soirée'}</span>` : ''}</div>
     <div class="cb"><h4>${esc(p.name)}</h4><p class="meta">${esc(p.area)} · ${fmtDur(p.h)}</p><p class="txt">${esc(p.txt)}</p>
     <div class="row"><b class="num">${p.price ? eur(p.price) : 'Gratuit'}</b>${p.price ? '<span class="mut">/ pers.</span>' : ''}<span class="sp"></span><a href="${esc(L.place(p))}" target="_blank" rel="noopener">${ic('map-pin')} Carte</a></div></div></article>`).join('');
   const cats = [...new Set(dest.pl.map(p => p.cat))];
   $('flt').innerHTML = [['all', 'Tous', 'globe'], ['mine', 'Mes envies', 'heart'], ...cats.map(c => [c, CATS[c][0], CATS[c][1]])].map(([k, l, i]) => `<button type="button" data-f="${k}" aria-pressed="${filter === k}">${ic(i)} ${l}</button>`).join('');
-  $('g-fd').innerHTML = dest.fd.map(f => `<article class="card" data-g="fd" data-id="${esc(f.id)}">${pickBtn(false, f.name)}<div class="ph">${art(dest, { seed: f.name, night: f.when === 'd' }, f.id)}<span class="tag">${ic(f.when === 'b' ? 'coffee' : f.when === 'd' ? 'wine' : 'utensils')} ${esc(f.kind)}</span></div>
+  $('g-fd').innerHTML = dest.fd.map(f => `<article class="card" data-g="fd" data-id="${esc(f.id)}">${pickBtn(false, f.name)}<div class="ph">${art(dest, { seed: f.name, night: f.when === 'd' }, PH && PH.item(dest, f, 'food'))}<span class="tag">${ic(f.when === 'b' ? 'coffee' : f.when === 'd' ? 'wine' : 'utensils')} ${esc(f.kind)}</span></div>
     <div class="cb"><h4>${esc(f.name)}</h4><p class="meta">${esc(f.area)} · ${WHEN[f.when] || ''}</p><p class="txt">${esc(f.txt)}</p>
     <div class="row"><b class="num">${eur(f.price)}</b><span class="mut">/ pers.</span><span class="sp"></span><a href="${esc(L.place(f))}" target="_blank" rel="noopener">${ic('map-pin')} Carte</a></div></div></article>`).join('');
-  $('g-xp').innerHTML = dest.xp.map(x => `<article class="card" data-g="xp" data-id="${esc(x.id)}">${pickBtn(false, x.name)}<div class="ph">${art(dest, { seed: x.name, night: x.when === 's', cat: x.cat }, x.id)}<span class="tag">${ic(CATS[x.cat] ? CATS[x.cat][1] : 'ticket')} ${x.when === 's' ? 'En soirée' : 'En journée'}</span></div>
+  $('g-xp').innerHTML = dest.xp.map(x => `<article class="card" data-g="xp" data-id="${esc(x.id)}">${pickBtn(false, x.name)}<div class="ph">${art(dest, { seed: x.name, night: x.when === 's', cat: x.cat }, PH && PH.item(dest, x, 'xp'))}<span class="tag">${ic(CATS[x.cat] ? CATS[x.cat][1] : 'ticket')} ${x.when === 's' ? 'En soirée' : 'En journée'}</span></div>
     <div class="cb"><h4>${esc(x.name)}</h4><p class="meta">${fmtDur(x.h)}${x.area ? ' · ' + esc(x.area) : ''}</p><p class="txt">${esc(x.txt)}</p>
     <div class="row"><b class="num">${eur(x.price)}</b><span class="mut">/ pers.</span></div></div></article>`).join('');
   applyFilter();
@@ -258,41 +255,85 @@ function renderDock() {
   $('d-rl').textContent = 'Fourchette ' + eur(ctx.budget[0]) + ' – ' + eur(ctx.budget[1]);
 }
 
-/* ---------- Rendu : itinéraire ---------- */
+/* ---------- Rendu : le voyage construit, en board ---------- */
+let planView = 'board';
+const LANES = [['Matin', 'sunrise', 0, 12], ['Après-midi', 'sun', 12, 18], ['Soir', 'moon', 18, 99]];
+const evSpec = e => PH && e.ref && e.ref.id ? PH.item(dest, e.ref, e.type === 'food' ? 'food' : e.ref.isXp ? 'xp' : 'place') : null;
+function boardCard(e) {
+  const sp = evSpec(e), tm = e.t != null ? fmtH(e.t) : '';
+  return `<li class="bc t-${e.type}${e.ref ? '' : ' mini'}"><span class="bi">${ic(e.icon)}${sp ? PH.slot(sp) : ''}</span><span class="bt"><b>${esc(e.name)}</b><small>${tm}${tm && e.sub ? ' · ' : ''}${esc(e.sub || '')}</small></span>${e.cost ? `<span class="bp num">${eur(e.cost)}</span>` : ''}</li>`;
+}
+function boardCol(d, i, L) {
+  // Le board garde l'essentiel : sans trajets ni petit-déjeuner générique (ils restent dans « Horaires » et dans le total du jour).
+  const evs = d.ev_.filter(e => e.type !== 'hop' && !(e.type === 'food' && !e.ref && e.icon === 'coffee'));
+  const lead = evs.find(e => e.ref && e.type !== 'food') || evs.find(e => e.ref);
+  const sp = lead ? evSpec(lead) : null;
+  let h = `<section class="col" style="--i:${i}" aria-label="Jour ${i + 1}"><header class="ch"><div class="bg">${poster(dest, { seed: 'day' + i, night: !!d.ev && i % 2 === 1, w: 800 })}${sp ? PH.slot(sp) : ''}</div><div class="ov"><span class="n">Jour ${i + 1} · ${fmtDay(d.date)}</span><h4>${esc(d.title)}</h4></div><span class="c num">${eur(d.cost)}</span></header>`;
+  for (const [nm, icn, a, b] of LANES) {
+    const xs = evs.filter(e => { const t = e.t ?? (e.type === 'go' && i === 0 ? 8 : 14); return t >= a && t < b; });
+    h += `<div class="ln"><h5>${ic(icn)} ${nm}</h5>${xs.length ? `<ol>${xs.map(boardCard).join('')}</ol>` : '<p class="free">Temps libre</p>'}</div>`;
+  }
+  const pts = d.trip ? 1 : d.items.length;
+  h += `<footer>${pts ? `<a href="${esc(L.day(d))}" target="_blank" rel="noopener">${ic('map')} Itinéraire du jour</a>` : `<span>${d.kind === 'dep' ? 'Bagages à la réception' : 'Journée pour ralentir'}</span>`}</footer></section>`;
+  return h;
+}
+function detailDay(d, i, L) {
+  let h = `<article class="day" style="--i:${i}"><div class="dh"><div class="bg">${poster(dest, { seed: 'day' + i, night: !!d.ev && i % 2 === 1, w: 1300 })}</div><div class="ov"><div><div class="n">Jour ${i + 1} · ${fmtDay(d.date)}</div><h3>${esc(d.title)}</h3></div><div class="c num">${eur(d.cost)}</div></div></div><ol class="its">`;
+  for (const e of d.ev_) {
+    if (e.type === 'hop') { h += `<li class="hop"><span></span><span></span><span>${ic(e.icon)} ${R(e.min)} min ${esc(e.how)} · ${e.km.toFixed(1).replace('.', ',')} km</span></li>`; continue; }
+    const name = e.ref && e.ref.lat != null ? `<a href="${esc(L.place(e.ref))}" target="_blank" rel="noopener"><h4>${esc(e.name)}</h4></a>` : `<h4>${esc(e.name)}</h4>`;
+    h += `<li class="it ${e.type}"><time>${e.t != null ? fmtH(e.t) : ''}</time><span class="dt">${ic(e.icon)}</span><div>${name}<p class="s">${esc(e.sub)}</p></div><span class="p num">${e.cost ? eur(e.cost) : ''}</span></li>`;
+  }
+  const pts = d.trip ? 1 : d.items.length;
+  h += `</ol><div class="df"><span class="mut">${d.kind === 'dep' ? 'Garde tes bagages à la réception jusqu’au départ.' : d.trip ? 'Départ tôt, retour en fin d’après-midi.' : pts ? pts + ' étape' + (pts > 1 ? 's' : '') + ' groupée' + (pts > 1 ? 's' : '') + ' par quartier' : 'Journée sans programme : idéale pour ralentir.'}</span>${pts ? `<a href="${esc(L.day(d))}" target="_blank" rel="noopener">${ic('map')} Itinéraire du jour</a>` : ''}</div></article>`;
+  return h;
+}
 function renderPlan() {
   if (!dest) return;
   const P = plan, tot = P.totals, v = verdict(tot, fl, ctx), L = links(dest, P, ctx);
-  const end = addDays(ctx.start, ctx.nights);
-  let h = `<div class="ph-hero"><div class="bg">${art(dest, { seed: 'hero', w: 1000 })}</div><div class="ov">
-    <div class="chips" style="display:flex;gap:8px;flex-wrap:wrap"><span>${ic('calendar')} Du ${fmtDay(ctx.start)} au ${fmtDay(end)} ${end.getFullYear()}</span><span>${ic('users')} ${ctx.pax} voyageur${ctx.pax > 1 ? 's' : ''}</span><span>${ic('footprints')} ≈ ${R(P.walkKm + P.days.length * 2)} km à pied</span></div>
-    <h2>${esc(dest.name)} en ${ctx.nights + 1} jours</h2>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span class="pill k-${v.k}">${esc(v.label)}</span><span style="font-size:20px;font-weight:800">${eur(tot.est)}</span><span style="opacity:.8">fourchette ${eur(tot.lo)} – ${eur(tot.hi)}</span></div>
-  </div></div><div class="pgrid"><div class="days" id="days">`;
-  if (P.over.length) h += `<div class="warn">${ic('triangle-alert')}<div><b>${P.over.length} élément${P.over.length > 1 ? 's' : ''} ne rentre${P.over.length > 1 ? 'nt' : ''} pas dans ${ctx.nights + 1} jours :</b> ${P.over.map(p => esc(p.name)).join(', ')}. Ajoute une nuit, passe au rythme intense ou retire-les. Leur prix reste compté.</div></div>`;
-  if (P.unfed.length) h += `<div class="warn">${ic('info')}<div>Pas de créneau pour ${P.unfed.map(f => esc(f.name)).join(', ')} : trop d’adresses pour le nombre de repas. Elles ne sont pas comptées.</div></div>`;
-  P.days.forEach((d, i) => {
-    const night = !!d.ev && i % 2 === 1;
-    h += `<article class="day" style="--i:${i}"><div class="dh"><div class="bg">${poster(dest, { seed: 'day' + i, night, w: 1300 })}</div><div class="ov"><div><div class="n">Jour ${i + 1} · ${fmtDay(d.date)}</div><h3>${esc(d.title)}</h3></div><div class="c num">${eur(d.cost)}</div></div></div><ol class="its">`;
-    for (const e of d.ev_) {
-      if (e.type === 'hop') { h += `<li class="hop"><span></span><span></span><span>${ic(e.icon)} ${R(e.min)} min ${esc(e.how)} · ${e.km.toFixed(1).replace('.', ',')} km</span></li>`; continue; }
-      const name = e.ref && e.ref.lat != null ? `<a href="${esc(L.place(e.ref))}" target="_blank" rel="noopener"><h4>${esc(e.name)}</h4></a>` : `<h4>${esc(e.name)}</h4>`;
-      h += `<li class="it ${e.type}"><time>${e.t != null ? fmtH(e.t) : ''}</time><span class="dt">${ic(e.icon)}</span><div>${name}<p class="s">${esc(e.sub)}</p></div><span class="p num">${e.cost ? eur(e.cost) : ''}</span></li>`;
-    }
-    const dayPts = d.trip ? 1 : d.items.length;
-    h += `</ol><div class="df"><span class="mut">${d.kind === 'dep' ? 'Garde tes bagages à la réception jusqu’au départ.' : d.trip ? 'Départ tôt, retour en fin d’après-midi.' : dayPts ? dayPts + ' étape' + (dayPts > 1 ? 's' : '') + ' groupée' + (dayPts > 1 ? 's' : '') + ' par quartier' : 'Journée sans programme : idéale pour ralentir.'}</span>${dayPts ? `<a href="${esc(L.day(d))}" target="_blank" rel="noopener">${ic('map')} Itinéraire du jour</a>` : ''}</div></article>`;
-  });
-  // Colonne latérale
+  const end = addDays(ctx.start, ctx.nights), days = ctx.nights + 1;
+  const ln = k => tot.lines.find(l => l.k === k) || { est: 0 };
   const tr = P.tr, stay = P.stay, sc = stayCost(dest, stay, ctx), linkTr = L[tr.id.replace('+', '')] || L.plane;
-  h += `</div><aside class="side"><div class="pass"><div class="a"><div class="rt"><div><div class="code">${code(ctx.orig.id, ctx.orig.name)}</div><div class="city">${esc(ctx.orig.name)}</div></div><div class="ln">${ic(tr.icon)}</div><div style="text-align:right"><div class="code">${code(dest.id, dest.name)}</div><div class="city">${esc(dest.name)}</div></div></div><div class="city">${esc(tr.mode)} · ${esc(tr.label)}</div></div>
-    <div class="b"><div>Aller<b>${ctx.start.getDate()} ${MON3[ctx.start.getMonth()]}</b></div><div>Retour<b>${end.getDate()} ${MON3[end.getMonth()]}</b></div><div>Durée<b>${tr.dur ? fmtDur(tr.dur) : '—'}</b></div><div>Prix<b class="num">${eur(tr.est)}</b></div><div>Par pers.<b class="num">${eur(tr.est / ctx.pax)}</b></div><div>CO₂e<b class="num">${R(tr.co2)} kg</b></div></div>
-    <div class="c"><a class="btn hot sm" href="${esc(linkTr)}" target="_blank" rel="noopener">Voir les offres ${ic('external-link')}</a></div></div>
-    <div class="box"><h3>${ic('bed-double')} ${esc(stay.label)}, ${esc(stay.area)}</h3><p class="mut">${ctx.nights} nuit${ctx.nights > 1 ? 's' : ''} × ${eur(sc.night)}${stay.tier === 0 ? ' × ' + ctx.pax + ' lits' : sc.units > 1 ? ' × ' + sc.units + ' chambres' : ''} = <b class="num" style="color:var(--ink)">${eur(sc.est)}</b></p><a class="btn ghost sm" href="${esc(L.stay)}" target="_blank" rel="noopener">Disponibilités à ces dates ${ic('external-link')}</a></div>
-    <div class="box"><h3>Budget</h3><div class="brk">${tot.lines.map(l => `<div class="r">${ic(l.icon)}<span>${esc(l.label)}</span><b class="num">${eur(l.est)}</b><div class="bar"><span style="width:${l.est / tot.est * 100}%;background:var(--c-${l.k})"></span></div></div>`).join('')}<div class="t"><span>Total</span><span class="num">${eur(tot.est)}</span></div><p class="note">Prix bas trouvables ${eur(tot.lo)} · prix hauts ${eur(tot.hi)} · ta fourchette ${eur(ctx.budget[0])} – ${eur(ctx.budget[1])}</p></div></div>`;
+  const nPl = S.sel.pl.length, nXp = S.sel.xp.length, nFd = S.sel.fd.length, walk = R(P.walkKm + P.days.length * 2);
+  const pl = (n, a, b) => n + ' ' + (n > 1 ? b : a);
+  const d2 = dt => dt.getDate() + ' ' + MON3[dt.getMonth()];
+
+  let h = `<div class="ph-hero"><div class="bg">${art(dest, { seed: 'hero', w: 1000, big: true }, PH && PH.city(dest))}</div><div class="ov">
+    <div class="chips"><span>${ic('calendar')} Du ${fmtDay(ctx.start)} au ${fmtDay(end)} ${end.getFullYear()}</span><span>${ic('users')} ${pl(ctx.pax, 'voyageur', 'voyageurs')}</span><span>${ic('footprints')} ≈ ${walk} km à pied</span></div>
+    <h2>${esc(dest.name)} en ${days} jours</h2>
+    <div class="hv"><span class="pill k-${v.k}">${esc(v.label)}</span><span class="num" style="font-size:20px;font-weight:800">${eur(tot.est)}</span><span style="opacity:.8">fourchette ${eur(tot.lo)} – ${eur(tot.hi)}</span></div>
+  </div></div>`;
+
+  // L'essentiel : cinq tuiles, une décision par tuile.
+  h += `<div class="ess">
+    <article class="es tr"><small>${ic(tr.icon)} Transport</small><div class="rt"><b>${code(ctx.orig.id, ctx.orig.name)}</b><span class="dl"></span><b>${code(dest.id, dest.name)}</b></div><p>${esc(tr.mode)}, ${esc(tr.label.toLowerCase())}</p><p class="m">${d2(ctx.start)} → ${d2(end)}${tr.dur ? ' · ' + fmtDur(tr.dur) : ''}</p><div class="ft"><b class="num">${eur(tr.est)}</b><a href="${esc(linkTr)}" target="_blank" rel="noopener">Offres ${ic('external-link')}</a></div></article>
+    <article class="es st"><div class="eph">${art(dest, { seed: 'stay' + stay.tier, w: 520 }, PH && PH.stay(dest, stay))}</div><small>${ic('bed-double')} Logement</small><h4>${esc(stay.label)}</h4><p class="m">${esc(stay.area)} · ${pl(ctx.nights, 'nuit', 'nuits')}${sc.units > 1 && stay.tier ? ' · ' + sc.units + ' chambres' : ''}</p><div class="ft"><b class="num">${eur(sc.est)}</b><a href="${esc(L.stay)}" target="_blank" rel="noopener">Dispos ${ic('external-link')}</a></div></article>
+    <article class="es act"><small>${ic('ticket')} Au programme</small><h4>${pl(nPl, 'visite', 'visites')}${nXp ? ' et ' + pl(nXp, 'expérience', 'expériences') : ''}</h4><p class="m">≈ ${walk} km à pied, étapes regroupées par quartier</p><div class="ft"><b class="num">${eur(ln('act').est)}</b></div></article>
+    <article class="es food"><small>${ic('utensils')} À table</small><h4>${nFd ? pl(nFd, 'adresse choisie', 'adresses choisies') : 'Repas libres'}</h4><p class="m">Autres repas ≈ ${eur(dest.meal[1])} par personne</p><div class="ft"><b class="num">${eur(ln('food').est)}</b></div></article>
+    <article class="es tot k-${v.k}"><small>${ic('wallet')} Total pour ${ctx.pax}</small><b class="big num">${eur(tot.est)}</b><span class="pill k-${v.k}">${esc(v.short || v.label)}</span><p class="m">${eur(tot.est / ctx.pax / days)} par personne et par jour, dont ${eur(ln('loc').est + ln('buf').est)} de transports sur place et d’imprévus</p></article>
+  </div>`;
+
+  if (P.over.length) h += `<div class="warn">${ic('triangle-alert')}<div><b>${pl(P.over.length, 'élément ne rentre', 'éléments ne rentrent')} pas dans ${days} jours :</b> ${P.over.map(p => esc(p.name)).join(', ')}. Ajoute une nuit, passe au rythme intense ou retire-les. Leur prix reste compté.</div></div>`;
+  if (P.unfed.length) h += `<div class="warn">${ic('info')}<div>Pas de créneau pour ${P.unfed.map(f => esc(f.name)).join(', ')} : trop d’adresses pour le nombre de repas. Elles ne sont pas comptées.</div></div>`;
+
+  const isB = planView === 'board';
+  h += `<div class="bh"><div><h3>Jour par jour</h3><p class="note">Chaque journée tient dans un ou deux quartiers. Matin, après-midi, soir.</p></div><div class="pv" role="group" aria-label="Affichage du programme"><button type="button" data-pv="board" aria-pressed="${isB}">${ic('columns-3')} Board</button><button type="button" data-pv="detail" aria-pressed="${!isB}">${ic('list')} Horaires</button></div></div>`;
+  h += `<div class="board" id="pv-board"${isB ? '' : ' hidden'}>${P.days.map((d, i) => boardCol(d, i, L)).join('')}</div>`;
+  h += `<div class="days" id="pv-detail"${isB ? ' hidden' : ''}>${P.days.map((d, i) => detailDay(d, i, L)).join('')}</div>`;
+
+  // Budget, infos pratiques, export.
   const m = ctx.month - 1, mx = Math.max(...dest.hi), mn = Math.min(...dest.hi, 0);
-  h += `<div class="box"><h3>Sur place</h3><div class="facts"><div><small>${ic('banknote')} Monnaie</small>${esc(dest.cur)}</div><div><small>${ic('languages')} Langue</small>${esc(dest.lang)}</div><div><small>${ic('plug')} Prises</small>${esc(dest.plug)}</div><div><small>${ic('clock')} Fuseau</small>${esc(dest.utc)}</div><div style="grid-column:1/-1"><small>${ic('wallet')} Pourboire</small>${esc(dest.tip)}</div></div>
-    <div><small class="note">Températures maximales moyennes ; en couleur, les meilleurs mois ; en corail, ton mois (${dest.hi[m]} °C).</small><div class="clim" style="margin-top:10px">${dest.hi.map((t, i) => `<span class="${i === m ? 'm' : dest.best.includes(i + 1) ? 'b' : ''}" style="height:${12 + (t - mn) / (mx - mn || 1) * 84}%" title="${MONTHS[i]} : ${t} °C"></span>`).join('')}</div><div class="clm">${MONTHS.map(x => `<span>${x[0].toUpperCase()}</span>`).join('')}</div></div></div>
-    <div class="box"><h3>Emporter le plan</h3><p class="note">Copie le programme complet avec horaires, prix et liens.</p><div class="acts"><button type="button" class="btn blue sm" id="copy">${ic('copy')} Copier le plan</button><a class="btn ghost sm" href="#composer">Modifier</a></div></div></aside></div>`;
+  h += `<div class="trio"><div class="box"><h3>Budget</h3><div class="brk">${tot.lines.map(l => `<div class="r">${ic(l.icon)}<span>${esc(l.label)}</span><b class="num">${eur(l.est)}</b><div class="bar"><span style="width:${l.est / tot.est * 100}%;background:var(--c-${l.k})"></span></div></div>`).join('')}<div class="t"><span>Total</span><span class="num">${eur(tot.est)}</span></div><p class="note">Prix bas trouvables ${eur(tot.lo)} · prix hauts ${eur(tot.hi)} · ta fourchette ${eur(ctx.budget[0])} – ${eur(ctx.budget[1])}</p></div></div>
+    <div class="box"><h3>Sur place</h3><div class="facts"><div><small>${ic('banknote')} Monnaie</small>${esc(dest.cur)}</div><div><small>${ic('languages')} Langue</small>${esc(dest.lang)}</div><div><small>${ic('plug')} Prises</small>${esc(dest.plug)}</div><div><small>${ic('clock')} Fuseau</small>${esc(dest.utc)}</div><div style="grid-column:1/-1"><small>${ic('wallet')} Pourboire</small>${esc(dest.tip)}</div></div>
+      <div><small class="note">Températures maximales moyennes ; en couleur, les meilleurs mois ; en corail, ton mois (${dest.hi[m]} °C).</small><div class="clim" style="margin-top:10px">${dest.hi.map((t, i) => `<span class="${i === m ? 'm' : dest.best.includes(i + 1) ? 'b' : ''}" style="height:${12 + (t - mn) / (mx - mn || 1) * 84}%" title="${MONTHS[i]} : ${t} °C"></span>`).join('')}</div><div class="clm">${MONTHS.map(x => `<span>${x[0].toUpperCase()}</span>`).join('')}</div></div></div>
+    <div class="box"><h3>Emporter le plan</h3><p class="note">Copie le programme complet avec horaires, prix et liens de réservation.</p><div class="acts"><button type="button" class="btn blue sm" id="copy">${ic('copy')} Copier le plan</button><a class="btn ghost sm" href="#composer">Modifier mes choix</a></div></div></div>`;
   $('plan').innerHTML = h;
+  hydrate($('plan'));
+}
+function setPlanView(v) {
+  planView = v;
+  for (const b of document.querySelectorAll('[data-pv]')) b.setAttribute('aria-pressed', String(b.dataset.pv === v));
+  $('pv-board').hidden = v !== 'board'; $('pv-detail').hidden = v === 'board';
 }
 
 function planText() {
@@ -469,6 +510,7 @@ function bind() {
   addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !/input|textarea/i.test(document.activeElement.tagName)) { e.preventDefault(); undo(); } });
   $('build-b').onclick = build;
   $('plan').addEventListener('click', async e => {
+    const pv = e.target.closest('[data-pv]'); if (pv) return setPlanView(pv.dataset.pv);
     if (!e.target.closest('#copy')) return;
     try { await navigator.clipboard.writeText(planText()); toast('Plan copié'); } catch (err) { toast('Copie refusée par le navigateur'); }
   });
@@ -514,7 +556,7 @@ function start(data) {
   globe.pins(DESTS);
   recompute({ ctx: true, dest: true, anim: true, now: true });
   window.claude?.hot?.snapshot?.(() => ({ S }));
-  credits();
+  if (PH) { PH.config.onCredit = credits; credits(PH.credits()); }
   (async () => {
     try { sample = await window.claude?.use?.('sample'); } catch (e) { sample = null; }
     if (!sample) return;
@@ -524,9 +566,10 @@ function start(data) {
     hintTo(); renderLive();
   })();
 }
-function credits() {
-  const c = Object.values(PHOTOS).flatMap(p => Object.values(p)).filter(p => p && p.credit);
-  if (c.length) $('credits').innerHTML = 'Photos : ' + c.map(p => `<a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.credit)}</a>`).join(', ') + '.';
+// Crédits des photos affichées (auteur et licence, lien vers la page du fichier).
+function credits(list) {
+  const c = (list || []).filter(p => p && p.credit && /^https:\/\//.test(p.page || ''));
+  $('credits').innerHTML = c.length ? 'Photos sous licence libre : ' + c.map(p => `<a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.credit)}</a>`).join(' · ') + '.' : '';
 }
 const hot = window.claude?.hot;
 if (hot && hot.ready) { hot.ready(d => start(d || {})); setTimeout(() => start({}), 2500); }
