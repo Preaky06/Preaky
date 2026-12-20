@@ -2,20 +2,20 @@
 import * as THREE from 'three';
 import { buildWorld, buildSky } from './world.js';
 import { groundAt } from './terrain.js';
-import { zoneAt, SPAWN, TITLE_SPOT } from './layout.js';
+import { zoneAt, SPAWN, TITLE_SPOT, BUS_STOPS } from './layout.js';
 import { Grass } from './grass.js';
 import { Player, CamRig } from './player.js';
 import { People, Dog, Ducks, Butterflies } from './npcs.js';
-import { Treasures, ITEMS, renderThumbnails } from './items.js';
+import { Pieces, Treasure, PIECES, DIG, drawing } from './pieces.js';
 import { Ball } from './ball.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
-import { UI, SECRETS } from './ui.js';
+import { UI, SECRETS, plural } from './ui.js';
 import { MiniMap } from './minimap.js';
 import { smoothstep, lerp, damp } from './util.js';
 
-const KEY = 'mirabelle-tibo-v1';
-const DEFAULTS = { found: {}, talked: {}, secrets: {}, pos: null, music: true, sfx: true, seenHelp: false };
+const KEY = 'mirabelle-tibo-v2';
+const DEFAULTS = { pieces: {}, secrets: {}, visited: {}, dug: false, pos: null, music: true, sfx: true };
 
 function readSaved() {
   try {
@@ -25,11 +25,11 @@ function readSaved() {
   }
 }
 function normalize(s) {
-  return { ...DEFAULTS, ...s, found: { ...(s.found || {}) }, talked: { ...(s.talked || {}) }, secrets: { ...(s.secrets || {}) } };
+  return { ...DEFAULTS, ...s, pieces: { ...(s.pieces || {}) }, secrets: { ...(s.secrets || {}) }, visited: { ...(s.visited || {}) } };
 }
 
 async function start(hotData) {
-  const state = normalize(hotData && hotData.found ? hotData : readSaved());
+  const state = normalize(hotData && hotData.pieces ? hotData : readSaved());
   const save = () => {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* stockage indisponible */ }
   };
@@ -62,8 +62,8 @@ async function start(hotData) {
   // brume claire et bleutée : les lointains se fondent dans le ciel
   const FOG = new THREE.Color('#bfe6f2');
   scene.background = FOG;
-  scene.fog = new THREE.Fog(FOG, 70, 330);
-  const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 1600);
+  scene.fog = new THREE.Fog(FOG, 70, 380);
+  const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 480);
   const sunDir = new THREE.Vector3(0.5, 0.72, 0.42).normalize();
   scene.add(new THREE.HemisphereLight('#cdeeff', '#86a84e', 1.5));
   const sun = new THREE.DirectionalLight('#fff2d8', 2.9);
@@ -90,19 +90,24 @@ async function start(hotData) {
   const col = world.col;
   const player = new Player(scene, col);
   const rig = new CamRig(camera, col);
-  const people = new People(scene, col, state.talked);
+  const people = new People(scene, col);
   const dog = new Dog(scene, col, SPAWN.x + 0.8, SPAWN.z - 1.6);
   const ducks = new Ducks(scene);
   const flies = new Butterflies(scene, [[-153, 6], [-9, 58], [9, 58], [-86, 101], [-6.5, -71], [-100, -90], [40, 80], [-50, 40]]);
-  const treasures = new Treasures(scene, world.W, state.found);
+  const pieces = new Pieces(scene, world.W, world.spots, state.pieces);
+  const chest = new Treasure(scene);
+  if (state.dug) chest.showOpen();
+  else if (PIECES.every((d) => state.pieces[d.id])) chest.reveal();
   const ball = new Ball(scene, col, world.W.stadium);
-  const map = new MiniMap(col);
+  const inter = world.inter;
+  const map = new MiniMap(col, inter.footprints());
+  map.treasure = PIECES.every((d) => state.pieces[d.id]);
   ui.progress(0.97, 'L\'herbe des prés');
   await new Promise((r) => requestAnimationFrame(r));
   const grass = new Grass(scene, col, isTouch ? { radius: 17, spacing: 0.6 } : { radius: 24, spacing: 0.55 });
-  ui.progress(1, 'Les vignettes du sac');
+  ui.progress(1, 'Le vieux dessin');
   await new Promise((r) => requestAnimationFrame(r));
-  ui.thumbs = renderThumbnails();
+  drawing();
   const snd = new Sound();
   snd.musicOn = state.music;
   snd.sfxOn = state.sfx;
@@ -132,11 +137,11 @@ async function start(hotData) {
   };
   toTitleSpot();
   let mode = 'title';
-  let lodTimer = 0;
+  let lodTimer = 0, digT = 0;
   let t = 0, last = performance.now();
   let trans = null;
   let zoneId = null, zoneTimer = 0, saveTimer = 0, birdTimer = 3, quackTimer = 4, helpTimer = 0;
-  let talking = null, scopeView = null;
+  let scopeView = null, inside = null, busTo = null, washT = 0;
   let fpsAcc = 0, fpsN = 0, tuned = false;
 
   const events = {
@@ -191,8 +196,6 @@ async function start(hotData) {
 
   function goTitle() {
     ui.close();
-    ui.hideDialog();
-    endTalk();
     exitScope();
     state.pos = [player.pos.x, player.pos.z, player.facing];
     save();
@@ -204,13 +207,15 @@ async function start(hotData) {
   }
 
   function resetGame() {
-    state.found = {};
-    state.talked = {};
+    state.pieces = {};
     state.secrets = {};
+    state.visited = {};
+    state.dug = false;
     state.pos = null;
     save();
-    treasures.reset();
-    people.reset();
+    pieces.reset();
+    chest.reset();
+    map.treasure = false;
     ui.newOnes.clear();
     ui.refreshCounts();
     goTitle();
@@ -218,58 +223,16 @@ async function start(hotData) {
 
   // ---------- Interactions ----------
   function currentAction() {
-    const n = people.nearest(player.pos);
-    if (n) return { label: `Parler à ${n.d.name.split(',')[0]}`, run: () => talkTo(n) };
+    if (chest.near(player.pos)) return { label: 'Creuser', run: () => doThing({ kind: 'dig' }) };
     for (const it of world.interact) {
+      if (Math.abs(player.pos.y - (it.y ?? player.pos.y)) > 2.5) continue;
       if (Math.hypot(player.pos.x - it.x, player.pos.z - it.z) < it.r) return { label: it.label, run: () => doThing(it) };
     }
     if (dog.pos.distanceTo(player.pos) < 1.8) return { label: 'Caresser Biscotte', run: () => doThing({ kind: 'pet' }) };
     return null;
   }
 
-  function talkTo(n) {
-    talking = { n, i: 0 };
-    mode = 'dialog';
-    player.vel.set(0, player.vel.y, 0);
-    player.facing = Math.atan2(n.d.x - player.pos.x, n.d.z - player.pos.z);
-    // caméra de trois quarts qui cadre Tibo et la personne
-    talking.cam = { yaw: rig.yaw, dist: rig.dist, pitch: rig.pitch };
-    rig.yaw = Math.atan2(player.pos.x - n.d.x, player.pos.z - n.d.z) + 1.0;
-    rig.dist = 5.2;
-    rig.pitch = 0.22;
-    rig.focus = new THREE.Vector3((player.pos.x + n.d.x) / 2, Math.max(player.pos.y, n.y) + 1.15, (player.pos.z + n.d.z) / 2);
-    ui.prompt(null);
-    ui.say(n.d.name, n.d.lines[0]);
-    snd.blip(n.d.voice);
-  }
-  function advanceDialog() {
-    if (!talking) return;
-    if (ui.finishTyping()) return;
-    talking.i++;
-    const n = talking.n;
-    if (talking.i >= n.d.lines.length) {
-      ui.hideDialog();
-      if (!state.talked[n.d.id]) {
-        state.talked[n.d.id] = Date.now();
-        n.mark.visible = false;
-        save();
-      }
-      endTalk();
-      return;
-    }
-    ui.say(n.d.name, n.d.lines[talking.i]);
-  }
-
-  function endTalk() {
-    if (talking?.cam) {
-      rig.dist = talking.cam.dist;
-      rig.pitch = talking.cam.pitch;
-    }
-    rig.focus = null;
-    talking = null;
-    if (mode === 'dialog') mode = 'play';
-  }
-
+  let tvOn = false;
   function doThing(it) {
     switch (it.kind) {
       case 'bell':
@@ -293,8 +256,63 @@ async function start(hotData) {
         ui.note('Biscotte', 'Elle te lèche la main. Ouaf !');
         secret('pet');
         break;
+      case 'tv': {
+        tvOn = !tvOn;
+        const m = world.W.tvScreen?.material;
+        if (m) { m.emissive.set(tvOn ? '#7fd0ff' : '#000000'); m.emissiveIntensity = tvOn ? 0.9 : 0; m.color.set(tvOn ? '#9adfff' : '#15171a'); }
+        snd.click();
+        if (tvOn) { ui.note('La télé', 'C\'est l\'heure du dessin animé du goûter !'); secret('tv'); }
+        break;
+      }
+      case 'horn':
+        snd.horn();
+        rig.shake = 0.25;
+        ui.note('Tchou-tchou !', 'La locomotive te répond d\'un grand coup de klaxon.');
+        secret('horn');
+        break;
+      case 'crepe':
+        snd.pickup();
+        ui.note('Crêpe au sucre', 'Encore chaude, avec plein de sucre. Miam !');
+        secret('crepe');
+        break;
+      case 'bus':
+        ui.renderBus(it.stop);
+        ui.show('bus');
+        break;
+      case 'dig':
+        if (chest.dig()) {
+          snd.dig();
+          rig.focus = new THREE.Vector3(DIG.x, chest.y + 0.8, DIG.z);
+          player.facing = Math.atan2(DIG.x - player.pos.x, DIG.z - player.pos.z);
+          ui.prompt(null);
+          mode = 'dig';
+        }
+        break;
     }
   }
+
+  // Le bus : fondu au noir, Tibo descend à l'arrêt choisi.
+  function takeBus(id) {
+    const s = BUS_STOPS.find((x) => x.id === id);
+    if (!s) return;
+    ui.close();
+    snd.bus();
+    ui.el.fade.classList.add('on');
+    mode = 'trans';
+    busTo = s;
+    setTimeout(() => {
+      player.place(s.out[0], s.out[1], s.ry + Math.PI);
+      dog.pos.set(player.pos.x - 1, player.pos.y, player.pos.z - 1);
+      rig.snap(player);
+      camera.position.copy(rig.desired(player));
+      camera.lookAt(rig.target);
+      ui.el.fade.classList.remove('on');
+      mode = 'play';
+      zoneId = null;
+      busTo = null;
+    }, 900);
+  }
+  ui.onBus = takeBus;
 
   function enterScope(it) {
     mode = 'scope';
@@ -314,21 +332,34 @@ async function start(hotData) {
   }
 
   function onPick(def) {
-    state.found[def.id] = Date.now();
+    state.pieces[def.id] = Date.now();
     ui.newOnes.add(def.id);
+    ui.sel = def.id;
     save();
     snd.pickup();
     const n = ui.count();
     ui.toast(def, n);
     ui.refreshCounts();
-    if (n === ITEMS.length) {
+    if (n === PIECES.length) {
+      map.treasure = true;
+      chest.reveal();
       setTimeout(() => {
         snd.fanfare();
-        document.getElementById('doneSecrets').textContent = `Petits secrets découverts : ${Object.keys(state.secrets).length} sur ${SECRETS.length}.`;
-        ui.show('done');
-        ui.confetti();
-      }, 1600);
+        ui.sel = '_all';
+        ui.note('Le dessin est complet !', 'Une croix rouge au pied du Vieux Chêne, dans la Grande Forêt… C\'est là qu\'il faut creuser !');
+      }, 1500);
     }
+  }
+
+  function onTreasure() {
+    state.dug = true;
+    save();
+    snd.fanfare();
+    setTimeout(() => {
+      document.getElementById('doneSecrets').textContent = `Petits secrets découverts : ${Object.keys(state.secrets).length} sur ${SECRETS.length}.`;
+      ui.show('done');
+      ui.confetti();
+    }, 900);
   }
 
   // ---------- Boutons et touches ----------
@@ -351,11 +382,13 @@ async function start(hotData) {
   on('pNo', () => { ui.el.pConfirm.hidden = true; });
   on('pYes', resetGame);
   on('dKeep', () => ui.close());
-  on('dBag', () => ui.show('bag'));
-  ui.el.dialog.addEventListener('click', advanceDialog);
+  on('dBag', () => { ui.sel = '_all'; ui.show('bag'); });
   ui.onModal = (name) => {
-    if (name === 'map') map.drawBig(ui.el.bigmap, player, people.list);
+    if (name === 'map') map.drawBig(ui.el.bigmap, player, state.visited);
     ui.prompt(null);
+  };
+  inter.onDoor = (b, open) => {
+    if (mode === 'play' && Math.hypot(player.pos.x - b.doorPos[0], player.pos.z - b.doorPos[1]) < 6) snd.door(open);
   };
   input.onKey = (code) => {
     if (code === 'Escape' || code === 'KeyP') {
@@ -409,22 +442,52 @@ async function start(hotData) {
     } else if (mode === 'play' && !paused) {
       player.update(dt, t, input, rig.yaw, events);
       rig.update(dt, player, input, now / 1000);
-      const got = treasures.update(t, dt, player);
+      const got = pieces.update(t, dt, player);
       if (got) onPick(got);
       ball.update(dt, player, events);
+      // dans un bâtiment : le toit s'efface, la caméra passe au-dessus des murs
+      const io = inter.update(dt, player);
+      if (io.entered) {
+        inside = io.entered;
+        rig.ignore = inside.id;
+        rig.indoorWant = 1;
+        ui.zone(inside.name, '');
+        zoneId = 'in:' + inside.id;
+      } else if (io.left && !io.current) {
+        inside = null;
+        rig.ignore = null;
+        rig.indoorWant = 0;
+        zoneId = null;
+        zoneTimer = 0;
+      }
       // zone
       zoneTimer -= dt;
-      if (zoneTimer <= 0) {
+      if (zoneTimer <= 0 && !inside) {
         zoneTimer = 0.3;
         const z = zoneAt(player.pos.x, player.pos.z);
         if (z.id !== zoneId) {
           zoneId = z.id;
-          const left = ITEMS.filter((d) => d.zone === z.name && !state.found[d.id]).length;
-          const total = ITEMS.filter((d) => d.zone === z.name).length;
-          const sub = total === 0 ? '' : left === 0 ? 'Tous les trésors d\'ici sont dans ton sac' : left === 1 ? 'Il reste 1 trésor caché par ici' : `Il reste ${left} trésors cachés par ici`;
+          let sub = '';
+          if (z.id !== 'pres' && !state.visited[z.id]) {
+            state.visited[z.id] = Date.now();
+            save();
+            if (BUS_STOPS.some((b) => b.zone === z.id)) sub = 'Nouvel arrêt de bus débloqué';
+          }
+          const here = PIECES.filter((d) => d.zone === z.name);
+          const left = here.filter((d) => !state.pieces[d.id]).length;
+          if (!sub && here.length) sub = left === 0 ? 'Le morceau de dessin d\'ici est dans ton sac' : `${left} ${plural(left, 'morceau', 'morceaux')} de dessin ${plural(left, 'caché', 'cachés')} par ici`;
           ui.zone(z.name, sub);
         }
       }
+      // station de lavage : les rouleaux tournent quand Tibo passe dessous
+      const cw = world.W.carWash;
+      if (cw) {
+        const under = Math.abs(player.pos.x - cw.x) < 4 && Math.abs(player.pos.z - cw.z) < 2.4;
+        washT = under ? washT + dt : 0;
+        cw.spin = under ? 6 : 0.4;
+        if (washT > 1.2) { washT = -1e9; if (!state.secrets.wash) { snd.splash(); ui.note('Tout propre !', 'Les rouleaux t\'ont brossé de la tête aux pieds.'); secret('wash'); } }
+      }
+      if (player.inLake && !state.secrets.swim) { snd.splash(); ui.note('Plouf !', 'L\'eau du lac est fraîche. Brrr !'); secret('swim'); }
       // action possible
       const act = currentAction();
       ui.prompt(act ? act.label : null, isTouch);
@@ -459,12 +522,13 @@ async function start(hotData) {
           }
         }
       }
-    } else if (mode === 'dialog') {
+    } else if (mode === 'dig') {
       player.update(dt, t, { move: { x: 0, y: 0 }, run: false, jump: false }, rig.yaw, {});
-      rig.update(dt, player, { camDX: input.camDX, camDY: input.camDY, zoom: input.zoom, move: { x: 0, y: 0 }, lastCam: input.lastCam }, now / 1000);
-      ui.typing(dt, () => snd.blip(talking?.n.d.voice || 300));
-      if (talking) talking.n.c.anim.talk = 0.2;
-      if ((input.act || input.jump) && !paused) advanceDialog();
+      rig.update(dt, player, { camDX: input.camDX, camDY: input.camDY, zoom: 0, move: { x: 0, y: 0 }, lastCam: input.lastCam }, now / 1000);
+      player.c.anim.look = Math.sin(t * 14) * 0.15;
+      digT = (digT || 0) + dt;
+      if (digT > 0.45) { digT = 0; if (!chest.opened) snd.dig(); }
+      if (chest.opened) { mode = 'play'; rig.focus = null; }
     } else if (mode === 'scope') {
       scopeView.yaw -= input.move.x * dt * 0.5 - input.camDX * 0.3;
       scopeView.pitch = Math.max(-0.3, Math.min(0.3, scopeView.pitch + input.move.y * dt * 0.3 - input.camDY * 0.3));
@@ -477,27 +541,31 @@ async function start(hotData) {
 
     // le reste du monde vit en permanence
     for (const a of world.anims) a(t, dt);
-    people.update(t, dt, player);
+    people.update(t, dt, camera.position);
+    if (chest.update(t, dt) === 'open') onTreasure();
     dog.update(t, dt, player, mode === 'title' ? [TITLE_SPOT.x + 0.2, TITLE_SPOT.z - 1.3] : null);
-    grass.update(t, player.pos, mode === 'play' || mode === 'dialog' ? player.pos : null, camera.position);
+    grass.update(t, player.pos, mode === 'play' || mode === 'dig' ? player.pos : null, camera.position);
     ducks.update(t, dt);
     flies.update(t);
-    if (mode !== 'play' || paused) treasures.update(t, 0, { pos: { x: 1e9, y: 0, z: 1e9 } });
+    if (mode !== 'play' || paused) {
+      pieces.update(t, 0, null);
+      if (mode !== 'title') inter.update(0.016, player);
+    }
     skyTick(t, dt, camera.position);
     lodTimer -= dt;
-    if (lodTimer <= 0) { lodTimer = 0.25; world.veg.updateLod(camera.position); }
+    if (lodTimer <= 0) { lodTimer = 0.25; world.veg.updateLod(camera.position); pieces.cull(camera.position); }
     // le soleil suit Tibo pour garder des ombres nettes
     const sx = Math.round(player.pos.x), sz = Math.round(player.pos.z);
     sun.target.position.set(sx, player.pos.y, sz);
     sun.position.set(sx + sunDir.x * 140, player.pos.y + sunDir.y * 140, sz + sunDir.z * 140);
-    if (!ui.el.hud.hidden && (Math.floor(t * 20) % 2 === 0)) map.drawMini(ui.el.minimap, player, people.list);
+    if (!ui.el.hud.hidden && (Math.floor(t * 20) % 2 === 0)) map.drawMini(ui.el.minimap, player);
     renderer.render(scene, camera);
     input.endFrame();
   }
   requestAnimationFrame(frame);
 
   // pour les tests automatisés
-  window.__game = { player, rig, treasures, state, ui, people, dog, ball, world, get mode() { return mode; }, startPlay, goTitle, renderer, scene, camera };
+  window.__game = { player, rig, pieces, chest, state, ui, people, dog, ball, world, inter, map, get mode() { return mode; }, startPlay, goTitle, takeBus, doThing, renderer, scene, camera };
 }
 
 const hot = window.claude?.hot;

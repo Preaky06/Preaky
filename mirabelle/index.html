@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Les balades de Tibo</title>
-<meta name="claude:search" content="Jeu d'exploration en 3D low-poly : on dirige Tibo, un garçon au bonnet orange, dans la petite ville de Mirabelle, entre l'école, le parc de l'étang, la chapelle du bois et le moulin. On parle aux habitants et on cherche 16 trésors cachés qui se rangent dans un sac à dos. Style cartoon coloré, vue à la troisième personne, jouable au clavier, à la souris, à la manette ou au doigt.">
+<meta name="claude:search" content="Jeu d'exploration en 3D low-poly : on dirige Tibo, un garçon au bonnet orange, dans la grande ville de Mirabelle et ses quartiers (village, gare, station-service, centre commercial, résidence, ferme, lac, grande forêt). On entre dans les maisons et les magasins, on retrouve les 16 morceaux d'un vieux dessin qui mène au trésor de la ville, et on se déplace aussi en bus. Style cartoon coloré, vue à la troisième personne, jouable au clavier, à la souris, à la manette ou au doigt.">
 <meta name="theme-color" content="#0f2a22">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -28,7 +28,7 @@
     <span class="l2"><i data-t="M">M</i><i data-t="i">i</i><i data-t="r">r</i><i data-t="a">a</i><i data-t="b">b</i><i data-t="e">e</i><i data-t="l">l</i><i data-t="l">l</i><i data-t="e">e</i></span>
   </h1>
   <div class="foot">
-    <p class="pitch">Tibo a toute la journée pour explorer Mirabelle, sa petite ville entre les bois et l'étang. Parle aux habitants, fouille chaque recoin et retrouve les 16 trésors cachés pour remplir ton sac à dos.</p>
+    <p class="pitch">Un vieux dessin de Mirabelle a été déchiré en 16 morceaux, éparpillés de la gare à la ferme, du lac à la grande forêt. Entre dans les maisons et les magasins, retrouve chaque morceau et le dessin te montrera où est enterré le trésor de la ville.</p>
     <div class="actions">
       <button id="play" class="btn big" type="button">Jouer</button>
       <button id="titleBag" class="btn bagbtn" type="button">
@@ -53,21 +53,15 @@
     </div>
   </div>
   <div id="banner" aria-live="polite"></div>
-  <div id="prompt" hidden><kbd>E</kbd><span id="promptText">Parler</span></div>
+  <div id="prompt" hidden><kbd>E</kbd><span id="promptText">Agir</span></div>
   <div id="toasts" aria-live="polite"></div>
   <p id="hint" class="hint"></p>
 </div>
 
 <div id="touch" hidden>
   <div id="joy" aria-label="Joystick"><div id="knob"></div></div>
-  <button id="tAct" class="tbtn act" type="button" hidden>Parler</button>
+  <button id="tAct" class="tbtn act" type="button" hidden>Agir</button>
   <button id="tJump" class="tbtn" type="button" aria-label="Sauter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l7 8h-4.5v7h-5v-7H5z" fill="currentColor"/></svg></button>
-</div>
-
-<div id="dialog" hidden>
-  <p class="who" id="dlgWho"></p>
-  <p class="text" id="dlgText"></p>
-  <p class="next">Suite</p>
 </div>
 
 <div id="scope" hidden><p>Tu vois tout Mirabelle d'ici ! <kbd>E</kbd> pour arrêter</p></div>
@@ -79,16 +73,16 @@
     <div class="flap"><span class="buckle"></span></div>
     <header>
       <h2 id="bagTitle">Mon sac à dos</h2>
-      <p class="progress"><b id="bagCount">0</b> <span id="bagWord">trésor</span> sur 16</p>
+      <p class="progress"><b id="bagCount">0</b> <span id="bagWord">morceau</span> de dessin sur 16</p>
       <div class="bar"><i id="bagBar"></i></div>
       <button class="x" type="button" data-close aria-label="Fermer">×</button>
     </header>
     <div class="pocket">
-      <div class="grid" id="bagGrid"></div>
+      <div class="grid puzzle" id="bagGrid"></div>
       <aside class="detail" id="bagDetail"></aside>
     </div>
     <div class="secrets">
-      <h3>Petits secrets <span id="secCount">0/6</span></h3>
+      <h3>Petits secrets <span id="secCount">0/11</span></h3>
       <div class="chips" id="secChips"></div>
       <p class="sechint" id="secHint"></p>
     </div>
@@ -100,7 +94,7 @@
   <div class="sheet mapsheet">
     <header><h2 id="mapTitle">Carte de Mirabelle</h2><button class="x" type="button" data-close aria-label="Fermer">×</button></header>
     <canvas id="bigmap" width="900" height="900"></canvas>
-    <p class="fine">La flèche orange, c'est toi. Les points d'exclamation sont les habitants à qui tu n'as pas encore parlé.</p>
+    <p class="fine">La flèche orange, c'est toi. Les « B » sont les arrêts de bus : bleus quand tu y es déjà passé.</p>
   </div>
 </div>
 
@@ -115,7 +109,7 @@
           <dt><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches</dt><dd>Marcher (aussi W A S D)</dd>
           <dt><kbd>Maj</kbd></dt><dd>Courir</dd>
           <dt><kbd>Espace</kbd></dt><dd>Sauter</dd>
-          <dt><kbd>E</kbd></dt><dd>Parler, agir</dd>
+          <dt><kbd>E</kbd></dt><dd>Agir (bus, télé, cloche…)</dd>
           <dt>Glisser la souris</dt><dd>Tourner la caméra</dd>
           <dt>Molette</dt><dd>Zoomer</dd>
           <dt><kbd>B</kbd> / <kbd>M</kbd></dt><dd>Sac à dos / carte</dd>
@@ -127,11 +121,11 @@
         <dl class="keys">
           <dt>Joystick à gauche</dt><dd>Marcher, pousser à fond pour courir</dd>
           <dt>Flèche à droite</dt><dd>Sauter</dd>
-          <dt>Bouton Parler</dt><dd>Apparaît près d'un habitant</dd>
+          <dt>Bouton d'action</dt><dd>Apparaît près d'un objet ou d'un arrêt de bus</dd>
           <dt>Glisser sur l'écran</dt><dd>Tourner la caméra</dd>
         </dl>
         <h3>Astuce</h3>
-        <p>Les trésors brillent. Les habitants donnent des indices, et le sac à dos garde un indice pour chaque trésor manquant.</p>
+        <p>Les morceaux de dessin brillent et flottent. Le sac à dos garde un indice pour chaque morceau manquant. Les portes s'ouvrent toutes seules quand tu t'approches. Pour les longues distances, prends le bus : il t'emmène dans les quartiers que tu as déjà visités.</p>
       </div>
     </div>
   </div>
@@ -152,9 +146,18 @@
       <button class="btn ghost danger" type="button" id="pReset">Recommencer la partie</button>
     </div>
     <div class="confirm" id="pConfirm" hidden>
-      <p>Effacer ta progression ? Les trésors retourneront à leur place.</p>
+      <p>Effacer ta progression ? Les morceaux de dessin retourneront à leur place.</p>
       <div class="row"><button class="btn ghost" type="button" id="pNo">Annuler</button><button class="btn danger" type="button" id="pYes">Effacer</button></div>
     </div>
+  </div>
+</div>
+
+<!-- Bus -->
+<div class="modal" id="bus" hidden role="dialog" aria-modal="true" aria-labelledby="busTitle">
+  <div class="sheet small">
+    <header><h2 id="busTitle">Le bus de Mirabelle</h2><button class="x" type="button" data-close aria-label="Fermer">×</button></header>
+    <p class="busnote">Choisis un arrêt. Le bus ne va que dans les quartiers où tu es déjà passé à pied.</p>
+    <ul class="stops" id="busList"></ul>
   </div>
 </div>
 
@@ -162,10 +165,10 @@
 <div class="modal" id="done" hidden role="dialog" aria-modal="true" aria-labelledby="doneTitle">
   <canvas id="confetti"></canvas>
   <div class="sheet small center">
-    <h2 id="doneTitle">Sac à dos rempli !</h2>
-    <p>Tu as retrouvé les 16 trésors de Mirabelle. Biscotte remue la queue si fort qu'elle en tourne sur elle-même.</p>
+    <h2 id="doneTitle">Le trésor de Mirabelle !</h2>
+    <p>Le coffre est plein de pièces d'or en chocolat, d'une boussole en laiton et d'une vieille photo de la ville. Biscotte remue la queue si fort qu'elle en tourne sur elle-même.</p>
     <p class="fine" id="doneSecrets"></p>
-    <div class="row"><button class="btn big" type="button" id="dKeep">Continuer à explorer</button><button class="btn ghost" type="button" id="dBag">Voir mon sac</button></div>
+    <div class="row"><button class="btn big" type="button" id="dKeep">Continuer à explorer</button><button class="btn ghost" type="button" id="dBag">Voir le dessin</button></div>
   </div>
 </div>
 

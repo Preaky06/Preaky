@@ -21,12 +21,12 @@ export class Colliders {
   }
   // Boîte : centre (x,z), largeur w (x local), profondeur d (z local), rotation ry, de y0 à y1.
   box(x, z, w, d, ry, y0, y1, opts = {}) {
-    const c = { t: 'b', x, z, hw: w / 2, hd: d / 2, cos: Math.cos(ry), sin: Math.sin(ry), y0, y1, cam: opts.cam ?? y1 - y0 > 2.2, id: opts.id };
+    const c = { t: 'b', x, z, hw: w / 2, hd: d / 2, cos: Math.cos(ry), sin: Math.sin(ry), y0, y1, cam: opts.cam ?? y1 - y0 > 2.2, id: opts.id, noMask: opts.noMask, grass0: opts.grass0 };
     const r = Math.hypot(c.hw, c.hd);
     return this._insert(c, x - r, z - r, x + r, z + r);
   }
   circle(x, z, r, y0, y1, opts = {}) {
-    const c = { t: 'c', x, z, r, y0, y1, cam: opts.cam ?? false, id: opts.id };
+    const c = { t: 'c', x, z, r, y0, y1, cam: opts.cam ?? false, id: opts.id, noMask: opts.noMask };
     return this._insert(c, x - r, z - r, x + r, z + r);
   }
   near(x, z, out) {
@@ -121,12 +121,19 @@ export class Colliders {
     return best;
   }
   // Rayon caméra : distance au premier obstacle "cam" entre a et b (0..1), en 3D simplifiée.
-  rayCam(ax, ay, az, bx, by, bz) {
+  // `ignore` : identifiant d'obstacles à traverser (les murs du bâtiment où se trouve Tibo).
+  rayCam(ax, ay, az, bx, by, bz, ignore = null) {
     let tMin = 1;
-    const minx = Math.min(ax, bx) - 12, maxx = Math.max(ax, bx) + 12;
-    const minz = Math.min(az, bz) - 12, maxz = Math.max(az, bz) + 12;
-    for (const c of this.all) {
-      if (!c.cam || c.x < minx || c.x > maxx || c.z < minz || c.z > maxz) continue;
+    const stamp = (this._stamp = (this._stamp || 0) + 1);
+    const list = this._ray || (this._ray = []);
+    list.length = 0;
+    for (let gx = Math.floor((Math.min(ax, bx) - 1) / CELL); gx <= Math.floor((Math.max(ax, bx) + 1) / CELL); gx++)
+      for (let gz = Math.floor((Math.min(az, bz) - 1) / CELL); gz <= Math.floor((Math.max(az, bz) + 1) / CELL); gz++) {
+        const arr = this.grid.get(gx * 100003 + gz);
+        if (arr) for (const c of arr) if (c._s !== stamp) { c._s = stamp; list.push(c); }
+      }
+    for (const c of list) {
+      if (!c.cam || (ignore && c.id === ignore)) continue;
       if (c.t === 'c') {
         // segment contre cercle (vue de dessus), un peu élargi
         const dx = bx - ax, dz = bz - az, fx = ax - c.x, fz = az - c.z, r = c.r + 0.25;

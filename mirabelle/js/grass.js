@@ -3,11 +3,11 @@
 // bâtiments) et le vent sont calculés dans le shader, l'herbe s'écarte au
 // passage de Tibo.
 import * as THREE from 'three';
-import { WORLD } from './layout.js';
-import { GRID, isOpenGround, pondDp, streamDist, forestDensity, groundAt, dryness } from './terrain.js';
+import { WORLD, LAKE } from './layout.js';
+import { GRID, isOpenGround, pondDp, lakeDp, streamDist, forestDensity, groundAt, dryness, fieldAt } from './terrain.js';
 import { hash3, smoothstep } from './util.js';
 
-const RES = 1; // un texel de masque par mètre
+const RES = 2; // un texel de masque tous les deux mètres
 
 function buildMask(col) {
   const n = Math.round(WORLD.size / RES);
@@ -18,7 +18,15 @@ function buildMask(col) {
       const x = GRID.H0 + (ix + 0.5) * RES, z = GRID.H0 + (iz + 0.5) * RES;
       const o = (iz * n + ix) * 4;
       if (Math.hypot(x, z) > R) continue;
-      if (!isOpenGround(x, z) || pondDp(x, z) < 1.12 || streamDist(x, z) < 3.3) continue;
+      if (!isOpenGround(x, z) || pondDp(x, z) < 1.12 || lakeDp(x, z) < 1.1 || streamDist(x, z) < 3.3) continue;
+      const fld = fieldAt(x, z);
+      if (fld && fld !== 'wheat') continue;
+      // pas d'herbe sur la plage du lac
+      const dl = lakeDp(x, z);
+      if (dl < 1.6) {
+        const beach = smoothstep(0.2, 0.6, -(z - LAKE.z) / Math.hypot(x - LAKE.x, z - LAKE.z));
+        if ((1 - smoothstep(1.08, 1.4 + beach * 0.15, dl)) * (0.5 + beach * 0.5) > 0.35) continue;
+      }
       const fd = forestDensity(x, z);
       data[o] = Math.round(255 * (1 - 0.45 * smoothstep(0.5, 0.95, fd)));
       data[o + 1] = Math.round(255 * dryness(x, z));
@@ -30,9 +38,9 @@ function buildMask(col) {
     if (ix >= 0 && iz >= 0 && ix < n && iz < n) data[(iz * n + ix) * 4] = 0;
   };
   for (const c of col.all) {
-    if (c.id === 'npc') continue;
+    if (c.id === 'npc' || c.noMask) continue;
     const g = groundAt(c.x, c.z);
-    if (c.y0 > g + 0.6 || c.y1 < g + 0.15) continue;
+    if (!c.grass0 && (c.y0 > g + 0.6 || c.y1 < g + 0.15)) continue;
     if (c.t === 'c') {
       const r = c.r + 0.2;
       for (let z = c.z - r; z <= c.z + r; z += RES * 0.5)

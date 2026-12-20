@@ -253,6 +253,30 @@ export class Sound {
     const t = this.t;
     for (let i = 0; i < 8; i++) this.tone(this.midi(84 + ((i * 5) % 12)), t + i * 0.06, 0.3, 0.06, 'sine');
   }
+  door(open) {
+    if (!this.ctx) return;
+    this.hiss(this.t, 0.28, 0.06, open ? 700 : 500, 'bandpass', 1.4);
+    this.tone(open ? 170 : 140, this.t, 0.14, 0.04, 'triangle', this.sfx, open ? 210 : 110);
+  }
+  horn() {
+    if (!this.ctx) return;
+    const t = this.t;
+    for (const [d, len] of [[0, 0.45], [0.55, 1.1]])
+      for (const f of [311, 392, 466]) this.tone(f, t + d, len, 0.05, 'sawtooth', this.sfx);
+  }
+  dig() {
+    if (!this.ctx) return;
+    this.hiss(this.t, 0.22, 0.22, 420, 'lowpass', 0.7);
+    this.tone(95, this.t, 0.12, 0.12, 'sine', this.sfx, 60);
+  }
+  bus() {
+    if (!this.ctx) return;
+    const t = this.t;
+    this.tone(62, t, 1.3, 0.14, 'sawtooth', this.sfx, 120);
+    this.hiss(t, 1.2, 0.06, 300, 'lowpass', 0.6);
+    this.tone(880, t + 0.05, 0.12, 0.05, 'sine');
+    this.tone(660, t + 0.2, 0.16, 0.05, 'sine');
+  }
   splash() {
     if (!this.ctx) return;
     this.hiss(this.t, 0.35, 0.25, 900, 'lowpass', 0.6);

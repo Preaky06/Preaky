@@ -1,7 +1,7 @@
 // Tibo : déplacement, saut, collisions, et caméra à la troisième personne.
 import * as THREE from 'three';
 import { makeCharacter, TIBO } from './characters.js';
-import { groundAt, isDeepWater, inStream, isOpenGround } from './terrain.js';
+import { groundAt, isDeepWater, inStream, isOpenGround, pondDp, lakeDp } from './terrain.js';
 import { WORLD, WATER_Y, SPAWN } from './layout.js';
 import { damp, dampAngle, angleDiff, clamp, lerp } from './util.js';
 
@@ -50,7 +50,9 @@ export class Player {
     let mx = fx * iy + rx * ix, mz = fz * iy + rz * ix;
     const ml = Math.hypot(mx, mz);
     if (ml > 1) { mx /= ml; mz /= ml; }
-    this.water = inStream(p.x, p.z) && p.y < groundAt(p.x, p.z) + 0.5;
+    const gy0 = groundAt(p.x, p.z);
+    this.inLake = lakeDp(p.x, p.z) < 1.1 && gy0 < WATER_Y - 0.02 && p.y < WATER_Y + 0.3;
+    this.water = (inStream(p.x, p.z) && p.y < gy0 + 0.5) || this.inLake || (pondDp(p.x, p.z) < 1.1 && gy0 < WATER_Y - 0.02 && p.y < WATER_Y + 0.3);
     const max = (input.run ? 7.6 : 4.4) * (this.water ? 0.6 : 1);
     const acc = this.onGround ? 14 : 5;
     v.x = damp(v.x, mx * max, acc, dt);
@@ -132,19 +134,25 @@ export class CamRig {
     this.target = new THREE.Vector3();
     this.shake = 0;
     this.override = null;
-    this.focus = null; // point regardé pendant un dialogue
+    this.focus = null; // point regardé (trésor déterré)
+    this.ignore = null; // murs traversés par la caméra (bâtiment où se trouve Tibo)
+    this.indoor = 0; // 0 dehors, 1 dedans : caméra plus haute et plus proche
+    this.indoorWant = 0;
   }
+  effPitch() { return lerp(this.pitch, Math.max(this.pitch, 0.98), this.indoor); }
+  effDist() { return lerp(this.dist, Math.min(Math.max(this.dist, 7), 8.5), this.indoor); }
   snap(player) {
     this.yaw = player.facing + Math.PI;
     this.target.copy(player.pos).add(new THREE.Vector3(0, 1.25, 0));
   }
   desired(player, out = new THREE.Vector3(), look = new THREE.Vector3()) {
     look.copy(this.target);
-    const cp = Math.cos(this.pitch);
-    out.set(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp);
-    const len = this.dist;
+    const pitch = this.effPitch();
+    const cp = Math.cos(pitch);
+    out.set(Math.sin(this.yaw) * cp, Math.sin(pitch), Math.cos(this.yaw) * cp);
+    const len = this.effDist();
     const ex = look.x + out.x * len, ey = look.y + out.y * len, ez = look.z + out.z * len;
-    let k = this.col.rayCam(look.x, look.y, look.z, ex, ey, ez);
+    let k = this.col.rayCam(look.x, look.y, look.z, ex, ey, ez, this.ignore);
     const d = Math.max(1.4, len * k - (k < 1 ? 0.35 : 0));
     out.multiplyScalar(d).add(look);
     const g = groundAt(out.x, out.z) + 0.95;
@@ -158,6 +166,7 @@ export class CamRig {
     return out;
   }
   update(dt, player, input, now) {
+    this.indoor = damp(this.indoor, this.indoorWant, 3.5, dt);
     this.yaw += input.camDX;
     this.pitch = clamp(this.pitch + input.camDY, -0.12, 1.15);
     this.dist = clamp(this.dist * (1 + input.zoom), 3.2, 13);

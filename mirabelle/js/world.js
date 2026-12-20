@@ -6,7 +6,10 @@ import { Vegetation } from './trees.js';
 import {
   buildTerrain, groundAt, forestDensity, isOpenGround, pondDp, streamDist, coreMask,
 } from './terrain.js';
-import { ROADS, ROAD_W, PATHS, PLAZA, CULDESAC, STREAM, BRIDGE, POND, WATER_Y } from './layout.js';
+import { ROADS, ROAD_W, PATHS, PLAZA, CULDESAC, STREAM, BRIDGE, POND, WATER_Y, FOREST, LAKE, WORLD } from './layout.js';
+import { Interiors, F } from './interiors.js';
+import { buildDistricts, xyz } from './districts.js';
+import { lakeDp, fieldAt } from './terrain.js';
 import { mulberry32, resample, nextFrame, TAU } from './util.js';
 import * as P from './props.js';
 import * as L from './landmarks.js';
@@ -27,14 +30,15 @@ export async function buildWorld(scene, progress = () => {}) {
   const keep = []; // zones sans arbres [x, z, r]
   const interact = [];
   const W = {};
-
-  progress(0.1, 'Le relief');
+  const inter = new Interiors(scene, col);
+  const spots = {}; // emplacements des morceaux de dessin
+  progress(0.05, 'Le relief');
   await nextFrame();
   const terrain = buildTerrain();
   scene.add(terrain);
 
   // ---------- Routes ----------
-  progress(0.2, 'Les rues');
+  progress(0.1, 'Les rues');
   await nextFrame();
   const asphalt = '#64676d', walk = '#cfc8b9', curb = '#e6e0d3', paint = '#f1ede1';
   for (const r of ROADS) {
@@ -45,10 +49,25 @@ export async function buildWorld(scene, progress = () => {}) {
     kd.push(cx, 0, cz, ry);
     kd.box(ROAD_W, 0.09, len, asphalt, 0, -0.05, 0);
     for (let d = -len / 2 + 2; d < len / 2 - 1; d += 4.5) kd.box(0.18, 0.1, 2.0, paint, 0, -0.05, d);
+    // trottoirs, coupés aux carrefours
+    const pieces = [];
+    let from = -len / 2;
+    for (const gx of r.gaps || []) {
+      const at = (gx - cx) * Math.sin(ry) + 0;
+      pieces.push([from, at - ROAD_W / 2 - 0.1]);
+      from = at + ROAD_W / 2 + 0.1;
+    }
+    pieces.push([from, len / 2]);
     for (const s of [-1, 1]) {
       const sw = wide ? 11 : 2.6;
-      kd.box(sw, 0.12, len, walk, s * (ROAD_W / 2 + sw / 2), -0.05, 0);
-      kd.box(0.22, 0.17, len, curb, s * (ROAD_W / 2 + 0.05), -0.05, 0);
+      for (const [p0, p1] of pieces) {
+        kd.box(sw, 0.12, p1 - p0, walk, s * (ROAD_W / 2 + sw / 2), -0.05, (p0 + p1) / 2);
+        kd.box(0.22, 0.17, p1 - p0, curb, s * (ROAD_W / 2 + 0.05), -0.05, (p0 + p1) / 2);
+      }
+    }
+    for (const gx of r.gaps || []) {
+      const at = (gx - cx) * Math.sin(ry);
+      for (const s of [-1, 1]) kd.box(ROAD_W, 0.1, 2.9, asphalt, s * (ROAD_W / 2 + 1.45), -0.05, at, Math.PI / 2);
     }
     kd.pop();
     // passages piétons près de la place
@@ -120,9 +139,36 @@ export async function buildWorld(scene, progress = () => {}) {
   ribbon([[0, 53], [6, 58.6]], 2.8, '#d8c9a4');
 
   // ---------- Maison de Tibo ----------
-  progress(0.3, 'Les maisons');
+  progress(0.15, 'Les maisons');
   await nextFrame();
-  P.house(k, col, -160, 0, Math.PI / 2, { w: 11, d: 9, wall: '#f2cf6b', roof: '#c8553d', door: '#3d7ab8', shutter: '#4f9a8a' });
+  const home = inter.add(k, {
+    id: 'maison', name: 'Chez Tibo', x: -160, z: 0, ry: Math.PI / 2, w: 11, d: 9, h: 6.2,
+    wall: '#f2cf6b', trim: '#f5f2ea', inner: '#fbf1dc', floor: '#c9a77a',
+    roof: { kind: 'gable', color: '#c8553d', h: 3.4 }, shutter: '#4f9a8a',
+    door: { x: -1.98, w: 1.2, h: 2.2, kind: 'swing', color: '#3d7ab8' },
+    facade: (ks) => {
+      P.win(ks, 2.75, 1.2, 4.5, 1.5, 1.25, P.C.white, P.C.glass, '#4f9a8a');
+      for (const x of [-2.75, 2.75]) P.win(ks, x, 4.1, 4.5, 1.3, 1.3, P.C.white, P.C.glass, '#4f9a8a');
+      ks.box(1.9, 0.14, 1.1, '#c8553d', -1.98, 2.7, 5.0);
+      ks.box(0.9, 4.4, 0.9, '#a65a43', 3.1, 6.2, -1.1);
+      ks.box(1.1, 0.2, 1.1, P.C.stoneDark, 3.1, 10.6, -1.1);
+    },
+    furnish: (kk, bb) => {
+      F.rug(kk, -2.2, -0.6, 3.2, 2.4, '#e76f51', '#f4a261');
+      F.sofa(kk, bb, -2.2, 1.6, Math.PI, '#3f7d9a');
+      W.tvScreen = F.tv(kk, bb, -2.2, -3.6, 0);
+      F.table(kk, bb, 2.2, 1.4, 1.6, 1.0, '#b98a5e', 4, '#4f9a8a');
+      F.counter(kk, bb, 3.4, -3.75, 0, 3, 0.7, '#f5f2ea', '#c8b79a', false);
+      F.fridge(kk, bb, 5.0 - 0.1, -1.9, -Math.PI / 2, 0.9, 2);
+      F.stairs(kk, bb, -4.85, 1.6, Math.PI, 7, 0.9);
+      F.bookshelf(kk, bb, -0.2, -3.85, 0, 1.4, 1.8, 6);
+      F.plant(kk, bb, 4.6, 3.6, 0.9);
+      F.lamp(kk, -4.6, -3.6);
+    },
+  });
+  scene.add(W.tvScreen);
+  spots.maison = [...xyz(home, 2.2, 0.8, 1.4)];
+  interact.push({ x: xyz(home, -2.2, 0, -2.6)[0], z: xyz(home, -2.2, 0, -2.6)[2], r: 1.6, label: 'Allumer la télé', kind: 'tv' });
   keep.push([-160, 0, 9]);
   P.fenceLine(k, col, [[-151.5, -8], [-151.5, 0.6]]);
   P.fenceLine(k, col, [[-151.5, 3.4], [-151.5, 8]]);
@@ -153,26 +199,36 @@ export async function buildWorld(scene, progress = () => {}) {
       keep.push([x, z, 9]);
       const fz = side * 8.6;
       const fc = hi % 3 === 0 ? '#f5f2ea' : hi % 3 === 1 ? '#e7d7b4' : '#d2e3d8';
-      P.fenceLine(k, col, [[x - 9, fz], [x - 1.3, fz]], { color: fc });
-      P.fenceLine(k, col, [[x + 1.3, fz], [x + 9, fz]], { color: fc });
+      // les clôtures s'arrêtent au carrefour (x de -50 à -40)
+      for (const [a0, b0] of [[x - 9, x - 1.3], [x + 1.3, x + 9]]) {
+        const parts = b0 <= -50 || a0 >= -40 ? [[a0, b0]] : [[a0, Math.min(b0, -50)], [Math.max(a0, -40), b0]];
+        for (const [a1, b1] of parts) if (b1 - a1 > 0.8) P.fenceLine(k, col, [[a1, fz], [b1, fz]], { color: fc });
+      }
       P.mailbox(k, col, x + 2.2, side * 7.9, side < 0 ? 0 : Math.PI, ['#d24b3e', '#3d7ab8', '#2f6a5a'][hi % 3]);
       for (let i = 0; i < 5; i++) veg.stone(x, 0.03, side * (9.5 + i * 0.9), 0.34, '#e8e1cf', 0.2);
       veg.bush(x - 4, 0, side * 14, 1.1);
       veg.bush(x + 4.5, 0, side * 14.2, 0.9);
-      if (hi % 2 === 0) P.garage(k, col, x + 8.2, side * 21, ry, walls[(hi + 3) % walls.length], roofs[(hi * 5) % roofs.length]);
+      const nearCross = Math.abs(x + 8.2 + 45) < 7;
+      if (nearCross) { /* carrefour de la route de la Gare et de la route du Lac */ }
+      else if (hi % 2 === 0) P.garage(k, col, x + 8.2, side * 21, ry, walls[(hi + 3) % walls.length], roofs[(hi * 5) % roofs.length]);
       else veg.round(x + 8, 0, side * 22, 0.85, hi % 4 === 1 ? 'yellow' : 'green');
       if (hi % 3 === 0) P.flowerBed(k, veg, x - 5.5, side * 11, 3, 1.1, 0, ['#ff8fab', '#ffd166', '#ffffff', '#c77dff']);
       hi++;
     }
   }
   // arbres d'alignement
-  for (let x = -124; x <= -26; x += 20) for (const s of [-1, 1]) veg.round(x, 0, s * 7.2, 0.62, 'green');
+  for (let x = -124; x <= -26; x += 20) for (const s of [-1, 1]) if (Math.abs(x + 45) > 5) veg.round(x, 0, s * 7.2, 0.62, 'green');
+  // panneaux du carrefour
+  for (const [z, txt, ry] of [[-6.6, ['Gare', 'Station-service'], Math.PI], [6.6, ['Lac des Saules', 'Coquelicots'], 0]]) {
+    k.box(0.12, 2.4, 0.12, '#4d5660', -40.6, 0, z);
+    placeSign(scene, txt, -40.6, 2.25, z + (z < 0 ? -0.08 : 0.08), ry, 1.7, 0.62, { bg: '#2f5d8a', fg: '#fff', double: true, thick: 0.02, texH: 80 });
+  }
   // abri de jardin du robot en carton
   P.shed(k, col, -74, -31.5, 0);
   P.fenceLine(k, col, [[-84, -34], [-64, -34]], { color: '#e7d7b4' });
 
   // ---------- Place des Tilleuls ----------
-  progress(0.4, 'La place et la Grand-Rue');
+  progress(0.2, 'La place et la Grand-Rue');
   await nextFrame();
   anims.push(L.fountain(scene, k, col, 0, 0));
   col.circle(0, 0, 3.1, -1, 0.15);
@@ -211,8 +267,67 @@ export async function buildWorld(scene, progress = () => {}) {
     { x: 79, s: 1, name: 'Cinéma Le Lux', wall: '#9a4242', aw: ['#1d1d1d', '#ffd84a'], sign: '#1d1d1d', fg: '#ffd84a', w: 15, h: 8 },
     { x: 102, s: 1, name: 'Café des Amis', wall: '#e8d4b8', aw: ['#ffffff', '#3d7a6a'], sign: '#3d7a6a', fg: '#ffffff' },
   ];
+  // façade de commerce (vitrine, auvent rayé, étage, enseigne) sur une coque visitable
+  const shopFacade = (sh) => (ks, bb) => {
+    const Wd = 13, fz = 5;
+    ks.box(Wd - 0.2, 0.6, 0.3, '#6b4a3a', 0, 0.03, fz);
+    ks.box(Wd * 0.62, 2.2, 0.14, P.C.white, -Wd * 0.12, 0.63, fz);
+    ks.box(Wd * 0.62 - 0.3, 1.9, 0.2, P.C.glass, -Wd * 0.12, 0.78, fz + 0.01);
+    for (let i = 1; i < 3; i++) ks.box(0.08, 1.9, 0.22, P.C.white, -Wd * 0.12 - Wd * 0.31 + (Wd * 0.62 * i) / 3, 0.78, fz + 0.02);
+    const n = 10, aw = Wd * 0.9;
+    for (let i = 0; i < n; i++) {
+      ks.box(aw / n + 0.01, 0.1, 1.8, i % 2 ? sh.aw[0] : sh.aw[1], -aw / 2 + (aw / n) * (i + 0.5), 2.98, fz + 0.85, 0, 0.42, 0);
+      ks.box(aw / n + 0.01, 0.35, 0.08, i % 2 ? sh.aw[0] : sh.aw[1], -aw / 2 + (aw / n) * (i + 0.5), 2.45, fz + 1.62);
+    }
+    for (let i = 0; i < 3; i++) P.win(ks, -Wd / 3 + (i * Wd) / 3, 4.13, fz, 1.3, 1.5, P.C.white, P.C.glass);
+    ks.box(Wd * 0.7, 1.15, 0.12, sh.sign, 0, 5.13, fz + 0.02);
+    bb.sign(sh.name, 0, 5.71, fz + 0.1, Wd * 0.66, 1.0, { bg: sh.sign, fg: sh.fg, texH: 96 });
+  };
+  const furnishShop = {
+    Boulangerie: (kk, bb) => {
+      F.counter(kk, bb, -1, 0.6, Math.PI, 5.2, 0.9, '#8a5a3b', '#f3e6c8', true);
+      for (let i = 0; i < 7; i++) kk.ico(0.09, 0.07, 0.42, '#d9a25b', -3.2 + i * 0.5, 1.05, 0.6, 1, 0.3);
+      for (const x of [-2.8, -1.6]) {
+        kk.cyl(0.26, 0.16, '#f3e6c8', x, 0.99, 0.5, 12);
+        kk.cyl(0.24, 0.06, '#ef8fb1', x, 1.15, 0.5, 12);
+        kk.sph(0.04, 0.04, 0.04, '#d62828', x, 1.23, 0.5, 5, 4);
+      }
+      F.shelf(kk, bb, -1.5, -4.2, 0, 4.5, 0.6, 1.8, '#b98a5e', 4);
+      for (let i = 0; i < 6; i++) F.basket(kk, -3.4 + i * 0.75, -3.9, 0.2, '#c9963f');
+      kk.box(2.2, 2.2, 1.2, '#5c5f66', 4, 0, -3.9);
+      kk.box(1.4, 0.8, 0.06, '#2b2f35', 4, 0.8, -3.28);
+      kk.box(1.2, 0.5, 0.04, '#ff9f43', 4, 0.95, -3.25);
+      bb.cbox(4, -3.9, 2.2, 1.2, 2.2);
+      F.table(kk, bb, -4.2, 3, 0.9, 0.9, '#b98a5e', 2, '#d7a64a', true);
+      F.plant(kk, bb, 5.6, 3.8, 0.9);
+    },
+    Librairie: (kk, bb) => {
+      for (const [x, z, r] of [[-3.5, -4.25, 0], [0, -4.25, 0], [3.5, -4.25, 0]]) F.bookshelf(kk, bb, x, z, r, 3.2, 2.2, Math.round(x + 9));
+      F.bookshelf(kk, bb, -6.05, -1, Math.PI / 2, 3.4, 2.2, 13);
+      kk.box(2.4, 0.8, 1.4, '#8a5a3b', -1.6, 0, 0.6);
+      for (let i = 0; i < 6; i++) kk.box(0.34, 0.06 + (i % 3) * 0.04, 0.46, ['#e63946', '#2a9d8f', '#e9c46a', '#457b9d', '#6a4c93', '#ff8c42'][i], -2.4 + (i % 3) * 0.8, 0.8, 0.3 + Math.floor(i / 3) * 0.6);
+      bb.cbox(-1.6, 0.6, 2.4, 1.4, 0.85);
+      F.sofa(kk, bb, -4.4, 3, Math.PI / 2, '#c9862a', 1.4);
+      F.lamp(kk, -5.4, 1.6);
+      F.counter(kk, bb, 3.4, 0.4, Math.PI, 2.6, 0.8, '#1f3d5a', '#e6f2ff', true);
+      F.plant(kk, bb, 5.6, 3.8, 0.9);
+    },
+  };
   for (const sh of shops) {
     const z = sh.s * 19.5, ry = sh.s < 0 ? 0 : Math.PI;
+    if (furnishShop[sh.name]) {
+      const bb = inter.add(k, {
+        id: sh.name.toLowerCase(), name: sh.name === 'Boulangerie' ? 'Boulangerie Dorée' : 'Librairie du Coin', x: sh.x, z, ry, w: 13, d: 10, h: 7,
+        wall: sh.wall, trim: P.C.white, inner: sh.name === 'Boulangerie' ? '#fbf1dc' : '#eef5f0', floor: sh.name === 'Boulangerie' ? '#d9c3a0' : '#b98a5e',
+        floorTiles: sh.name === 'Boulangerie' ? '#c9ad84' : null,
+        roof: { kind: 'flat', color: '#9a9a94' }, door: { x: 13 * 0.33, w: 1.4, h: 2.4, kind: 'swing', color: '#7a3b2e' },
+        facade: shopFacade(sh), furnish: furnishShop[sh.name],
+      });
+      if (sh.name === 'Boulangerie') spots.boulangerie = [...xyz(bb, 0.6, 1.05, 0.6)];
+      keep.push([sh.x, z, 11]);
+      P.trashBin(k, col, sh.x - 7.5, sh.s * 6.4);
+      continue;
+    }
     const r = P.shop(k, col, sh.x, z, ry, { wall: sh.wall, awning: sh.aw, signBg: sh.sign, w: sh.w, h: sh.h, roof: sh.roof, shutter: sh.name === 'Mairie' ? '#3c5a8a' : null });
     placeSign(scene, sh.name, r.signPos[0], r.signY, r.signPos[1], ry, r.signW, 1.0, { bg: sh.sign, fg: sh.fg, texH: 96 });
     keep.push([sh.x, z, 11]);
@@ -238,7 +353,7 @@ export async function buildWorld(scene, progress = () => {}) {
   // lampadaires
   for (let x = -120; x <= 120; x += 24) {
     if (Math.abs(x) < 20) continue;
-    P.lamp(k, col, x, x % 48 === 0 ? -5.4 : 5.4);
+    if (Math.abs(x + 45) > 5) P.lamp(k, col, x, x % 48 === 0 ? -5.4 : 5.4);
   }
   for (let z = -52; z <= 48; z += 22) if (Math.abs(z) > 20) P.lamp(k, col, z % 44 === 0 ? -5.4 : 5.4, z);
   // derrière la pizzeria
@@ -247,7 +362,7 @@ export async function buildWorld(scene, progress = () => {}) {
   P.crate(k, col, 27.5, 25.2, 0, 0.9, 0.3);
 
   // ---------- École ----------
-  progress(0.5, "L'école");
+  progress(0.25, "L'école");
   await nextFrame();
   const sc = L.school(k, col, 0, -86);
   placeSign(scene, 'École des Mirabelles', sc.signX, sc.signY, sc.signZ, 0, 4.6, 1.15, { bg: '#2f5d8a', fg: '#fff', texH: 96 });
@@ -273,7 +388,7 @@ export async function buildWorld(scene, progress = () => {}) {
   P.bench(k, col, -32, -64, Math.PI / 2);
 
   // ---------- Parc de l'Étang ----------
-  progress(0.6, "Le parc de l'étang");
+  progress(0.3, "Le parc de l'étang");
   await nextFrame();
   keep.push([POND.x, POND.z, 25]);
   for (const s of [-1, 1]) {
@@ -332,7 +447,7 @@ export async function buildWorld(scene, progress = () => {}) {
   }
 
   // ---------- Chapelle du bois ----------
-  progress(0.68, 'La chapelle du bois');
+  progress(0.34, 'La chapelle du bois');
   await nextFrame();
   const ch = L.chapel(k, col, -100, -100, -0.25);
   keep.push([-100, -102, 12], [-104, -86, 6]);
@@ -354,7 +469,7 @@ export async function buildWorld(scene, progress = () => {}) {
   }
 
   // ---------- Bois des Murmures ----------
-  progress(0.74, 'Le bois des Murmures');
+  progress(0.38, 'Le bois des Murmures');
   await nextFrame();
   const bry = Math.atan2(24, -12);
   W.bridgeDeck = L.bridge(k, col, BRIDGE.x, BRIDGE.z, bry);
@@ -398,7 +513,7 @@ export async function buildWorld(scene, progress = () => {}) {
   }
 
   // ---------- Colline du Moulin ----------
-  progress(0.8, 'La colline du moulin');
+  progress(0.42, 'La colline du moulin');
   await nextFrame();
   const wry = Math.atan2(-3, -14);
   anims.push(L.windmill(scene, k, col, -100, 94, wry));
@@ -422,7 +537,7 @@ export async function buildWorld(scene, progress = () => {}) {
   keep.push([-121, 96, 15]);
 
   // ---------- Stade ----------
-  progress(0.85, 'Le stade');
+  progress(0.46, 'Le stade');
   await nextFrame();
   W.stadium = L.stadium(k, col, 102, 84);
   placeSign(scene, ['MIRABELLE  3', 'VISITEURS  2'], W.stadium.board.x, W.stadium.board.y, W.stadium.board.z, -Math.PI / 2, 4.3, 1.9, { bg: '#26313b', fg: '#ffd84a', texH: 128 });
@@ -436,7 +551,7 @@ export async function buildWorld(scene, progress = () => {}) {
   P.bench(k, col, 156, -7.2, 0);
 
   // ---------- Ruisseau ----------
-  progress(0.88, "L'eau");
+  progress(0.5, "L'eau");
   await nextFrame();
   const sPts = resample(STREAM, 2.5);
   {
@@ -498,30 +613,50 @@ export async function buildWorld(scene, progress = () => {}) {
   anims.push(pond);
 
   // ---------- Végétation ----------
-  progress(0.92, 'Les arbres');
+  // les nouveaux quartiers
+  await buildDistricts({ scene, k, kd, col, veg, keep, interact, anims, W, inter, rnd, spots }, progress, nextFrame);
+  progress(0.82, 'Les arbres');
   await nextFrame();
-  const blocked = (x, z, m = 0) => {
-    for (const [kx, kz, kr] of keep) if (Math.hypot(x - kx, z - kz) < kr + m) return true;
+  // grille des zones sans arbres
+  const KC = 32, kgrid = new Map();
+  for (const e of keep) {
+    const [kx, kz, kr] = e;
+    for (let gx = Math.floor((kx - kr) / KC); gx <= Math.floor((kx + kr) / KC); gx++)
+      for (let gz = Math.floor((kz - kr) / KC); gz <= Math.floor((kz + kr) / KC); gz++) {
+        const key = gx * 7919 + gz;
+        if (!kgrid.has(key)) kgrid.set(key, []);
+        kgrid.get(key).push(e);
+      }
+  }
+  const blocked2 = (x, z) => {
+    const a = kgrid.get(Math.floor(x / KC) * 7919 + Math.floor(z / KC));
+    if (a) for (const [kx, kz, kr] of a) if (Math.hypot(x - kx, z - kz) < kr) return true;
     return false;
   };
-  for (let x = -230; x < 230; x += 4.3)
-    for (let z = -230; z < 230; z += 4.3) {
+  const R = WORLD.radius + 25;
+  for (let x = -R; x < R; x += 4.3)
+    for (let z = -R; z < R; z += 4.3) {
       const px = x + (rnd() - 0.5) * 3.8, pz = z + (rnd() - 0.5) * 3.8;
       const r = Math.hypot(px, pz);
-      if (r > 222) continue;
+      if (r > R) continue;
       const d = forestDensity(px, pz);
-      const rim = r > 168;
-      const prob = rim ? d * 0.24 : d * 0.58;
+      const rim = r > 470;
+      const inForest = Math.hypot(px - FOREST.x, pz - FOREST.z) < FOREST.r + 5;
+      const prob = rim ? d * 0.5 : inForest ? d * 0.62 : d * 0.55;
       if (rnd() > prob) continue;
-      if (!isOpenGround(px, pz) || blocked(px, pz)) continue;
-      if (pondDp(px, pz) < 1.5 || streamDist(px, pz) < 4.5) continue;
+      if (!isOpenGround(px, pz) || blocked2(px, pz)) continue;
+      if (pondDp(px, pz) < 1.5 || lakeDp(px, pz) < 1.25 || streamDist(px, pz) < 4.5) continue;
       const y = groundAt(px, pz);
       const inBois = Math.hypot(px - 100, pz + 108) < 66;
       const inChap = Math.hypot(px + 100, pz + 98) < 72;
       const q = rnd();
       if (rim) {
-        if (q < 0.45) veg.pine(px, y, pz, 1.2 + rnd() * 0.6);
-        else veg.tall(px, y, pz, 1.1 + rnd() * 0.5, rnd() < 0.5 ? 'yellow' : 'forest', true);
+        if (q < 0.5) veg.pine(px, y, pz, 1.3 + rnd() * 0.7);
+        else veg.tall(px, y, pz, 1.2 + rnd() * 0.5, rnd() < 0.5 ? 'yellow' : 'forest', true);
+      } else if (inForest) {
+        if (q < 0.4) veg.tall(px, y, pz, 1.0 + rnd() * 0.5, rnd() < 0.7 ? 'forest' : 'yellow');
+        else if (q < 0.75) veg.pine(px, y, pz, 1.0 + rnd() * 0.6);
+        else veg.round(px, y, pz, 0.9 + rnd() * 0.45, rnd() < 0.25 ? 'autumn' : 'green');
       } else if (inChap) {
         if (q < 0.8) veg.tall(px, y, pz, 0.9 + rnd() * 0.4, 'yellow');
         else veg.round(px, y, pz, 0.9 + rnd() * 0.3, 'green');
@@ -534,49 +669,53 @@ export async function buildWorld(scene, progress = () => {}) {
         else if (q < 0.75) veg.tall(px, y, pz, 0.8 + rnd() * 0.4, 'yellow');
         else veg.bush(px, y, pz, 1 + rnd() * 0.6);
       }
-      if (!rim && rnd() < 0.5) veg.bush(px + (rnd() - 0.5) * 5, groundAt(px, pz), pz + (rnd() - 0.5) * 5, 0.8 + rnd() * 0.5);
+      if (!rim && rnd() < (inForest ? 0.3 : 0.5)) veg.bush(px + (rnd() - 0.5) * 5, groundAt(px, pz), pz + (rnd() - 0.5) * 5, 0.8 + rnd() * 0.5);
     }
   // herbes et fleurs
-  for (let i = 0; i < 9000; i++) {
-    const a = rnd() * TAU, r = Math.sqrt(rnd()) * 175;
+  for (let i = 0; i < 26000; i++) {
+    const a = rnd() * TAU, r = Math.sqrt(rnd()) * 460;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (!isOpenGround(x, z) || pondDp(x, z) < 1.1) continue;
+    if (!isOpenGround(x, z) || pondDp(x, z) < 1.1 || lakeDp(x, z) < 1.1 || fieldAt(x, z)) continue;
     if (coreMask(x, z) > 0.5 && Math.abs(z) < 9 && x > -150 && x < 130) continue;
     if (Math.hypot(x, z) < PLAZA.r + 1) continue;
     if (x > 78 && x < 126 && z > 68 && z < 100) continue;
+    if (blocked2(x, z) && coreMask(x, z) > 0.5) continue;
     veg.tuft(x, groundAt(x, z), z);
   }
   const fcol = ['#ffffff', '#ffd166', '#ff8fab', '#c77dff', '#ffffff', '#8ecae6'];
-  for (let p = 0; p < 70; p++) {
-    const a = rnd() * TAU, r = 30 + rnd() * 140;
+  for (let p = 0; p < 240; p++) {
+    const a = rnd() * TAU, r = 30 + rnd() * 430;
     const cx = Math.cos(a) * r, cz = Math.sin(a) * r;
     if (coreMask(cx, cz) > 0.8) continue;
-    const c = fcol[p % fcol.length];
+    // coquelicots rouges autour de leur quartier
+    const poppy = Math.hypot(cx + 300, cz - 205) < 150;
+    const c = poppy && p % 3 ? '#e63946' : fcol[p % fcol.length];
     for (let i = 0; i < 12; i++) {
       const x = cx + (rnd() - 0.5) * 6, z = cz + (rnd() - 0.5) * 6;
-      if (!isOpenGround(x, z) || pondDp(x, z) < 1.2 || streamDist(x, z) < 3) continue;
+      if (!isOpenGround(x, z) || pondDp(x, z) < 1.2 || lakeDp(x, z) < 1.2 || streamDist(x, z) < 3 || fieldAt(x, z)) continue;
       veg.flower(x, groundAt(x, z), z, c);
     }
   }
   for (const [x, z, r] of veg.trunkColliders) {
     const y = groundAt(x, z);
-    if (Math.hypot(x, z) < 190) col.circle(x, z, r, y - 1, y + 6, { cam: true });
+    col.circle(x, z, r, y - 1, y + 6, { cam: true });
   }
   scene.add(veg.build());
 
   // ---------- Fusion ----------
-  progress(0.97, 'Les dernières touches');
+  progress(0.9, 'Les dernières touches');
   await nextFrame();
   scene.add(solid.build(SOLID_MAT(), { name: 'solid' }));
   const dm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   scene.add(decal.build(dm, { cast: false, name: 'decal' }));
 
-  return { col, anims, interact, W, veg };
+  W.lake = LAKE;
+  return { col, anims, interact, W, veg, inter, spots };
 }
 
 // ---------- Ciel, nuages, rayons de soleil ----------
 export function buildSky(scene, sunDir) {
-  const geo = new THREE.SphereGeometry(700, 32, 16);
+  const geo = new THREE.SphereGeometry(440, 32, 16);
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -613,8 +752,8 @@ export function buildSky(scene, sunDir) {
       m.position.set((j - n / 2) * 6.5 + rnd() * 3, s * 0.25 + rnd() * 2, (rnd() - 0.5) * 7);
       c.add(m);
     }
-    const a = rnd() * TAU, r = 120 + rnd() * 260;
-    c.position.set(Math.cos(a) * r, 85 + rnd() * 50, Math.sin(a) * r);
+    const a = rnd() * TAU, r = 110 + rnd() * 250;
+    c.position.set(Math.cos(a) * r, 80 + rnd() * 45, Math.sin(a) * r);
     c.rotation.y = rnd() * TAU;
     clouds.add(c);
   }
@@ -638,7 +777,7 @@ export function buildSky(scene, sunDir) {
   const tex = new THREE.CanvasTexture(cv);
   const rmat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
   const rays = new THREE.Group();
-  const spots = [[-100, -96, 5], [-90, -110, 4], [-112, -100, 3], [100, -100, 4], [116, -120, 3], [86, -94, 3], [12, 76, 2], [-160, 0, 1]];
+  const spots = [[-100, -96, 5], [-90, -110, 4], [-112, -100, 3], [100, -100, 4], [116, -120, 3], [86, -94, 3], [12, 76, 2], [-160, 0, 1], [-345, -290, 6], [-300, -250, 4], [-380, -330, 4], [-260, -300, 3]];
   const tilt = Math.atan2(Math.hypot(sunDir.x, sunDir.z), sunDir.y);
   const yaw = Math.atan2(sunDir.x, sunDir.z);
   for (const [x, z, n] of spots) {
@@ -660,9 +799,11 @@ export function buildSky(scene, sunDir) {
   scene.add(rays);
   return (t, dt, camPos) => {
     sky.position.copy(camPos);
+    // les nuages entourent toujours Tibo et dérivent doucement
+    clouds.position.set(camPos.x, 0, camPos.z);
     for (const c of clouds.children) {
       c.position.x += dt * 1.6;
-      if (c.position.x > 420) c.position.x = -420;
+      if (c.position.x > 380) c.position.x = -380;
     }
   };
 }

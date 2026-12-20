@@ -1,8 +1,10 @@
-// Interface : accueil, HUD, sac à dos, dialogues, carte, menus.
-import { ITEMS } from './items.js';
+// Interface : accueil, HUD, sac à dos (le dessin en morceaux), carte, bus, menus.
+import { PIECES, drawing } from './pieces.js';
+import { BUS_STOPS } from './layout.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const N = PIECES.length;
 
 export const SECRETS = [
   { id: 'bell', name: 'La cloche du bois', hint: 'Sonne la cloche à la porte de la chapelle.' },
@@ -11,29 +13,35 @@ export const SECRETS = [
   { id: 'goal', name: 'But !', hint: 'Marque un but au stade.' },
   { id: 'pet', name: 'Bonne chienne', hint: 'Caresse Biscotte.' },
   { id: 'duck', name: 'Coin-coin', hint: 'Va saluer les canards au bout du ponton.' },
+  { id: 'tv', name: 'Dessin animé', hint: 'Allume la télé du salon, chez toi.' },
+  { id: 'horn', name: 'Tchou-tchou', hint: 'Fais klaxonner la locomotive à la gare.' },
+  { id: 'wash', name: 'Tout propre', hint: 'Traverse les rouleaux du lavage, à la station-service.' },
+  { id: 'crepe', name: 'Crêpe au sucre', hint: 'Goûte une crêpe aux Arcades.' },
+  { id: 'swim', name: 'Plouf', hint: 'Va te baigner dans le lac des Saules.' },
 ];
+
+export const plural = (n, one, many) => (n > 1 ? many : one);
 
 export class UI {
   constructor(state) {
     this.state = state;
-    this.thumbs = {};
     this.el = {
       loading: $('loading'), loadBar: $('loadBar'), loadText: $('loadText'),
       title: $('title'), play: $('play'), titleBag: $('titleBag'), titleHelp: $('titleHelp'), titleCount: $('titleCount'), titleSound: $('titleSound'),
       hud: $('hud'), zone: $('zoneName'), minimap: $('minimap'), hMap: $('hMap'), hBag: $('hBag'), hPause: $('hPause'), hudCount: $('hudCount'),
       banner: $('banner'), prompt: $('prompt'), promptText: $('promptText'), toasts: $('toasts'), hint: $('hint'),
       touch: $('touch'), joy: $('joy'), knob: $('knob'), tJump: $('tJump'), tAct: $('tAct'),
-      dialog: $('dialog'), dlgWho: $('dlgWho'), dlgText: $('dlgText'),
       scope: $('scope'), fade: $('fade'),
       bag: $('bag'), bagGrid: $('bagGrid'), bagDetail: $('bagDetail'), bagCount: $('bagCount'), bagBar: $('bagBar'), secCount: $('secCount'), secChips: $('secChips'), secHint: $('secHint'),
       map: $('map'), bigmap: $('bigmap'), help: $('help'), pause: $('pause'), done: $('done'), confetti: $('confetti'),
+      bus: $('bus'), busList: $('busList'),
       pMusic: $('pMusic'), pSfx: $('pSfx'), pConfirm: $('pConfirm'),
     };
     this.openModal = null;
     this.sel = null;
     this.newOnes = new Set();
     this.bannerTimer = 0;
-    for (const m of [this.el.bag, this.el.map, this.el.help, this.el.pause, this.el.done]) {
+    for (const m of [this.el.bag, this.el.map, this.el.help, this.el.pause, this.el.done, this.el.bus]) {
       m.addEventListener('click', (e) => {
         if (e.target === m || e.target.closest('[data-close]')) this.close();
       });
@@ -45,6 +53,14 @@ export class UI {
       this.newOnes.delete(this.sel);
       this.renderBag();
     });
+    this.el.busList.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-stop]');
+      if (!b || b.disabled) return;
+      this.onBus?.(b.dataset.stop);
+    });
+  }
+  get art() {
+    return drawing();
   }
   progress(f, text) {
     this.el.loadBar.style.width = Math.round(f * 100) + '%';
@@ -55,11 +71,11 @@ export class UI {
     setTimeout(() => (this.el.loading.hidden = true), 700);
   }
   count() {
-    return ITEMS.filter((d) => this.state.found[d.id]).length;
+    return PIECES.filter((d) => this.state.pieces[d.id]).length;
   }
   refreshCounts() {
     const n = this.count();
-    this.el.titleCount.textContent = `${n}/16`;
+    this.el.titleCount.textContent = `${n}/${N}`;
     this.el.hudCount.textContent = String(n);
     this.el.play.textContent = n > 0 || this.state.pos ? 'Continuer' : 'Jouer';
   }
@@ -71,29 +87,56 @@ export class UI {
     this.el.pSfx.textContent = `Bruitages : ${this.state.sfx ? 'oui' : 'non'}`;
   }
 
-  // ---------- Sac à dos ----------
+  // ---------- Sac à dos : le dessin à reconstituer ----------
   renderBag() {
     const n = this.count();
+    const all = n === N;
     this.el.bagCount.textContent = String(n);
-    document.getElementById('bagWord').textContent = n > 1 ? 'trésors' : 'trésor';
-    this.el.bagBar.style.width = (n / 16) * 100 + '%';
-    this.el.bagGrid.innerHTML = ITEMS.map((d, i) => {
-      const got = this.state.found[d.id];
+    $('bagWord').textContent = plural(n, 'morceau', 'morceaux');
+    this.el.bagBar.style.width = (n / N) * 100 + '%';
+    const art = this.art;
+    const byTile = [];
+    for (const d of PIECES) byTile[d.tile] = d;
+    this.el.bagGrid.classList.toggle('whole', all);
+    this.el.bagGrid.innerHTML = all
+      ? `<img class="art" src="${art.full}" alt="Le vieux dessin de Mirabelle, reconstitué : une croix rouge au pied du Vieux Chêne">`
+      : byTile.map((d) => {
+      const got = this.state.pieces[d.id];
+      const num = PIECES.indexOf(d) + 1;
       const cls = ['slot', got ? 'got' : '', this.sel === d.id ? 'sel' : '', got && this.newOnes.has(d.id) ? 'new' : ''].join(' ');
-      const label = got ? esc(d.name) : `Trésor ${i + 1}, pas encore trouvé`;
-      return `<button type="button" class="${cls}" data-id="${d.id}" aria-label="${label}">${got && this.thumbs[d.id] ? `<img src="${this.thumbs[d.id]}" alt="">` : got ? `<span class="q">★</span>` : '<span class="q">?</span>'}</button>`;
+      const label = got ? `Morceau ${num}, trouvé : ${esc(d.zone)}` : `Morceau ${num}, pas encore trouvé`;
+      return `<button type="button" class="${cls}" data-id="${d.id}" aria-label="${label}">${got ? `<img src="${art.urls[d.tile]}" alt="">` : '<span class="q">?</span>'}</button>`;
     }).join('');
-    const d = ITEMS.find((x) => x.id === this.sel) || ITEMS.find((x) => this.state.found[x.id]) || ITEMS[0];
-    const got = this.state.found[d.id];
-    const idx = ITEMS.indexOf(d) + 1;
-    this.el.bagDetail.innerHTML = got
-      ? `<div class="pic">${this.thumbs[d.id] ? `<img src="${this.thumbs[d.id]}" alt="">` : ''}</div><h3>${esc(d.name)}</h3><p>${esc(d.desc)}</p><p class="where">Trouvé : ${esc(d.zone)}</p>`
-      : `<div class="pic locked">?</div><h3>Trésor ${idx}</h3><p>Pas encore trouvé.</p><p class="where">Indice : ${esc(d.hint)}</p>`;
+    let html;
+    if (all) {
+      html = '<h3>Le dessin est complet !</h3>'
+        + (this.state.dug
+          ? '<p>Tu as déterré le trésor de Mirabelle. Le coffre ouvert t\'attend toujours au pied du Vieux Chêne.</p>'
+          : '<p>La croix rouge est au pied du Vieux Chêne, au cœur de la Grande Forêt. Va creuser là-bas !</p><p class="where">Indice : suis le chemin pointillé rouge sur la carte.</p>');
+    } else {
+      const d = PIECES.find((x) => x.id === this.sel) || PIECES.find((x) => !this.state.pieces[x.id]) || PIECES[0];
+      const got = this.state.pieces[d.id];
+      const num = PIECES.indexOf(d) + 1;
+      html = got
+        ? `<div class="pic"><img src="${art.urls[d.tile]}" alt=""></div><h3>Morceau ${num}</h3><p>Un bout du vieux dessin de la ville.</p><p class="where">Trouvé : ${esc(d.zone)}</p>`
+        : `<div class="pic locked">?</div><h3>Morceau ${num}</h3><p>Pas encore trouvé.</p><p class="where">Indice : ${esc(d.hint)}</p>`;
+    }
+    this.el.bagDetail.innerHTML = html;
     const sc = SECRETS.filter((s) => this.state.secrets[s.id]).length;
     this.el.secCount.textContent = `${sc}/${SECRETS.length}`;
     this.el.secChips.innerHTML = SECRETS.map((s) => `<span class="chip ${this.state.secrets[s.id] ? 'got' : ''}">${this.state.secrets[s.id] ? esc(s.name) : '?'}</span>`).join('');
     const next = SECRETS.find((s) => !this.state.secrets[s.id]);
     this.el.secHint.textContent = next ? `Indice : ${next.hint}` : 'Tous les petits secrets sont découverts !';
+  }
+
+  // ---------- Bus ----------
+  renderBus(here) {
+    this.el.busList.innerHTML = BUS_STOPS.map((s) => {
+      const known = this.state.visited[s.zone];
+      const cur = s.id === here;
+      const lab = cur ? 'Tu es ici' : known ? 'Y aller' : 'Pas encore visité';
+      return `<li><button type="button" class="stop ${cur ? 'here' : ''}" data-stop="${s.id}" ${cur || !known ? 'disabled' : ''}><b>${esc(s.name)}</b><span>${lab}</span></button></li>`;
+    }).join('');
   }
 
   // ---------- Fenêtres ----------
@@ -131,17 +174,19 @@ export class UI {
     }
     if (isTouch) {
       this.el.tAct.hidden = false;
-      this.el.tAct.textContent = text;
+      if (this.el.tAct.textContent !== text) this.el.tAct.textContent = text;
       this.el.prompt.hidden = true;
     } else {
-      this.el.promptText.textContent = text;
+      if (this.el.promptText.textContent !== text) this.el.promptText.textContent = text;
       this.el.prompt.hidden = false;
     }
   }
   toast(def, n) {
     const t = document.createElement('div');
     t.className = 'toast';
-    t.innerHTML = `${this.thumbs[def.id] ? `<img src="${this.thumbs[def.id]}" alt="">` : '<span></span>'}<div><b>Trésor trouvé !</b><span>${esc(def.name)}</span><br><small>${n} sur 16 dans ton sac</small></div>`;
+    const left = N - n;
+    const sub = left === 0 ? 'Le dessin est complet !' : `${n} sur ${N} · encore ${left} ${plural(left, 'morceau', 'morceaux')}`;
+    t.innerHTML = `<img src="${this.art.urls[def.tile]}" alt=""><div><b>Morceau de dessin !</b><span>${esc(def.zone)}</span><br><small>${sub}</small></div>`;
     this._pushToast(t, 3600);
   }
   note(title, text) {
@@ -158,37 +203,6 @@ export class UI {
   setHint(text) {
     this.el.hint.textContent = text;
     this.el.hint.style.opacity = text ? 1 : 0;
-  }
-
-  // ---------- Dialogue ----------
-  say(who, text) {
-    this.el.dialog.hidden = false;
-    this.el.dlgWho.textContent = who;
-    this.el.dlgText.textContent = '';
-    this._full = text;
-    this._shown = 0;
-  }
-  typing(dt, blip) {
-    if (this.el.dialog.hidden || this._shown >= this._full.length) return false;
-    const before = Math.floor(this._shown);
-    this._shown = Math.min(this._full.length, this._shown + dt * 55);
-    const now = Math.floor(this._shown);
-    if (now !== before) {
-      this.el.dlgText.textContent = this._full.slice(0, now);
-      if (now % 3 === 0 && /\S/.test(this._full[now - 1])) blip?.();
-    }
-    return true;
-  }
-  finishTyping() {
-    if (this._shown < this._full.length) {
-      this._shown = this._full.length;
-      this.el.dlgText.textContent = this._full;
-      return true;
-    }
-    return false;
-  }
-  hideDialog() {
-    this.el.dialog.hidden = true;
   }
 
   // ---------- Confettis ----------

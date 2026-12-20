@@ -1,4 +1,4 @@
-// Les habitants de Mirabelle et ce qu'ils racontent.
+// Les habitants de Mirabelle : ils vivent leur vie, Tibo se promène autour.
 import * as THREE from 'three';
 import { makeCharacter, makeDog, makeDuck, makeButterfly } from './characters.js';
 import { groundAt } from './terrain.js';
@@ -9,104 +9,42 @@ const ADULT = { legH: 0.52, headR: 0.3 };
 
 export const NPCS = [
   {
-    id: 'maman', name: 'Maman', x: -153.2, z: -3.6, face: Math.PI / 2, voice: 300,
+    id: 'maman', name: 'Maman', x: -153.2, z: -3.6, face: Math.PI / 2,
     spec: { ...ADULT, skin: '#f1c39e', top: '#e76f51', bottom: '#3d405b', shoes: '#5a3e2b', hair: '#7a4426', hairStyle: 'bun', scale: 1.0 },
-    lines: [
-      'Bonjour mon grand ! Tu as vu ? Il y a une enveloppe toute neuve près de la boîte aux lettres.',
-      'Va faire un tour en ville, mais sois rentré pour le goûter.',
-      'Et emmène Biscotte, elle tourne en rond depuis ce matin.',
-    ],
   },
   {
-    id: 'gerard', name: 'Gérard, le facteur', x: -6.2, z: 9.6, face: 2.6, voice: 180,
+    id: 'gerard', name: 'Gérard, le facteur', x: -6.2, z: 9.6, face: 2.6,
     spec: { ...ADULT, skin: '#e0ac85', top: '#3c5a8a', bottom: '#2c3e66', shoes: '#222222', hair: '#4a3a2a', hairStyle: 'short', hat: 'postcap', hatColor: '#2c3e66', mustache: '#5a4030', mailbag: true, scale: 1.08 },
-    lines: [
-      'Salut Tibo ! Moi, je connais chaque boîte aux lettres de Mirabelle.',
-      'Ce matin, un pigeon s\'est posé sur le toit de l\'abribus de la Grand-Rue. Les caisses de livraison à côté font un drôle d\'escalier…',
-      'Et les enfants jettent des billes dans la fontaine pour faire un vœu. Il paraît que l\'une d\'elles brille.',
-    ],
   },
   {
-    id: 'rose', name: 'Mamie Rose', x: 52, z: -11.2, face: 0, voice: 380,
+    id: 'rose', name: 'Mamie Rose', x: 52, z: -11.2, face: 0,
     spec: { ...ADULT, skin: '#f3cdb0', top: '#9b6bb5', cardigan: '#c9a0dc', bottom: '#5a4a6a', shoes: '#4a3a4a', hair: '#dcdcdc', hairStyle: 'bun', glasses: '#3a3a3a', scale: 0.98, width: 1.1 },
-    lines: [
-      'Bonjour mon petit Tibo. Tu veux un bonbon à la violette ?',
-      'Le petit Léo de la rue des Lilas a construit un robot en carton. Il l\'a oublié dans sa cabane de jardin.',
-      'Et quelqu\'un a laissé une glace sur un banc du parc, à côté du chariot. Depuis l\'été dernier !',
-    ],
   },
   {
-    id: 'paolo', name: 'Paolo', x: 31, z: 11.2, face: Math.PI, voice: 150,
+    id: 'paolo', name: 'Paolo', x: 31, z: 11.2, face: Math.PI,
     spec: { ...ADULT, skin: '#e8b48c', top: '#ffffff', apron: '#efe6d2', bottom: '#2d2d2d', shoes: '#222222', hair: '#2a1f1a', hairStyle: 'short', hat: 'chef', mustache: '#2a1f1a', scale: 1.1, width: 1.25 },
-    lines: [
-      'Tibo ! Catastrophe ! Une part de ma pizza légendaire a disparu.',
-      'Elle doit être derrière le restaurant, près des poubelles. Si tu la trouves, garde-la : c\'est cadeau !',
-    ],
   },
   {
-    id: 'lulu', name: 'Lulu', x: 18.5, z: -63, face: Math.PI, voice: 520,
+    id: 'lulu', name: 'Lulu', x: 18.5, z: -63, face: Math.PI,
     spec: { skin: '#c68a5e', top: '#ffd23f', overalls: '#3c86c6', bottom: '#3c86c6', shoes: '#ff6b6b', socks: '#ffffff', hair: '#2a1b12', hairStyle: 'pigtails', scale: 0.8 },
-    lines: [
-      'Salut Tibo ! Tu viens faire de la balançoire ?',
-      'J\'ai perdu mon yo-yo à la récré. Tout ce qu\'on perd dans la cour finit sous le toboggan…',
-      'Il paraît que Momo a laissé un trophée tout en haut des gradins du stade.',
-    ],
   },
   {
-    id: 'fernand', name: 'Fernand, le meunier', x: -93.5, z: 88.5, face: -2.4, voice: 140,
+    id: 'fernand', name: 'Fernand, le meunier', x: -93.5, z: 88.5, face: -2.4,
     spec: { ...ADULT, skin: '#e0ac85', top: '#a8443a', overalls: '#4b6a8a', bottom: '#4b6a8a', shoes: '#5a3e2b', hair: '#bbbbbb', hairStyle: 'bald', hat: 'straw', mustache: '#d0d0d0', scale: 1.06 },
-    lines: [
-      'Ah, le petit Tibo ! Belle journée pour le vent : regarde-moi ces ailes tourner.',
-      'J\'ai vu un vieux papier coincé près de la porte du moulin. On dirait un bout de carte.',
-      'Et méfie-toi de Gaston, l\'escargot du potager. Il mange tous mes choux.',
-    ],
   },
   {
-    id: 'momo', name: 'Momo', x: 89, z: 72.5, face: Math.PI * 0.75, voice: 430,
+    id: 'momo', name: 'Momo', x: 89, z: 72.5, face: Math.PI * 0.75,
     spec: { skin: '#8d5a3b', top: '#2e8b57', stripe: '#ffffff', bottom: '#f4f1ea', shoes: '#222222', socks: '#2e8b57', hair: '#1d1d1d', hairStyle: 'short', hat: 'cap', hatColor: '#d9534a', scale: 0.84 },
-    lines: [
-      'Hé Tibo ! Pousse le ballon dans le but, si t\'es cap !',
-      'Notre mini-trophée est tout en haut des gradins. Je le laisse là-haut, il voit mieux les matchs.',
-      'Tu savais qu\'il y a une longue-vue au bout de la Grand-Rue ? On voit tout Mirabelle de là-haut.',
-    ],
   },
   {
-    id: 'bernard', name: 'Bernard, le gardien', x: -93.5, z: -94, face: -1.2, voice: 160,
+    id: 'bernard', name: 'Bernard, le gardien', x: -93.5, z: -94, face: -1.2,
     spec: { ...ADULT, skin: '#f0c8a8', top: '#6b7a4a', bottom: '#5a4a3a', shoes: '#3a2a1a', hair: '#e8e8e8', hairStyle: 'bald', glasses: '#555555', mustache: '#e8e8e8', scale: 1.04 },
-    lines: [
-      'Bienvenue à la chapelle du bois. Ça fait quarante ans que j\'en prends soin.',
-      'Une petite clochette est tombée du clocher. Elle doit être quelque part derrière la chapelle.',
-      'Au fond du Bois des Murmures, le plus vieil arbre garde un trésor entre ses racines. Le club des Explorateurs a sa cabane perchée pas loin.',
-      'Si tu passes le pont de bois, regarde dans le ruisseau. Les choses qui brillent aiment l\'eau froide.',
-    ],
   },
 ];
 
-function bangTexture() {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 64;
-  const g = cv.getContext('2d');
-  g.fillStyle = '#ffd84a';
-  g.strokeStyle = '#4a1f0e';
-  g.lineWidth = 6;
-  g.beginPath();
-  g.arc(32, 32, 26, 0, Math.PI * 2);
-  g.fill();
-  g.stroke();
-  g.fillStyle = '#4a1f0e';
-  g.font = 'bold 40px system-ui, sans-serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText('!', 32, 34);
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
 export class People {
-  constructor(scene, col, talked) {
+  constructor(scene, col) {
     this.list = [];
-    const bang = bangTexture();
     for (const d of NPCS) {
       const c = makeCharacter(d.spec);
       const y = Math.max(groundAt(d.x, d.z), col.floorAt(d.x, d.z, groundAt(d.x, d.z) + 0.3, 0.4));
@@ -114,37 +52,20 @@ export class People {
       c.root.rotation.y = d.face;
       scene.add(c.root);
       col.circle(d.x, d.z, 0.45, y - 1, y + 1.8, { id: 'npc' });
-      const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: bang, depthTest: false, transparent: true }));
-      mark.scale.setScalar(0.5);
-      mark.position.set(d.x, y + (d.spec.legH ? 2.35 : 1.75), d.z);
-      mark.renderOrder = 5;
-      mark.visible = !talked[d.id];
-      scene.add(mark);
-      this.list.push({ d, c, y, mark, yaw: d.face, line: 0 });
+      this.list.push({ d, c, y, yaw: d.face, phase: (d.x * 7.1 + d.z * 3.3) % 6.28 });
     }
   }
-  update(t, dt, player) {
+  // Chacun regarde autour de soi ; ceux qui sont loin ne sont pas animés.
+  update(t, dt, cam) {
     for (const n of this.list) {
-      const dx = player.pos.x - n.d.x, dz = player.pos.z - n.d.z;
-      const dist = Math.hypot(dx, dz);
-      const target = dist < 7 ? Math.atan2(dx, dz) : n.d.face;
-      n.yaw = dampAngle(n.yaw, target, 4, dt);
+      const far = Math.abs(cam.x - n.d.x) + Math.abs(cam.z - n.d.z) > 90;
+      n.c.root.visible = !far;
+      if (far) continue;
+      n.yaw = dampAngle(n.yaw, n.d.face + Math.sin(t * 0.25 + n.phase) * 0.6, 1.5, dt);
       n.c.root.rotation.y = n.yaw;
-      n.c.anim.look = 0;
+      n.c.anim.look = Math.sin(t * 0.4 + n.phase) * 0.4;
       n.c.update(dt, 0, false, t);
-      if (n.mark.visible) n.mark.position.y = n.y + (n.d.spec.legH ? 2.35 : 1.75) + Math.sin(t * 3) * 0.08;
     }
-  }
-  nearest(p, r = 2.6) {
-    let best = null, bd = r;
-    for (const n of this.list) {
-      const d = Math.hypot(p.x - n.d.x, p.z - n.d.z);
-      if (d < bd && Math.abs(p.y - n.y) < 2) { bd = d; best = n; }
-    }
-    return best;
-  }
-  reset() {
-    for (const n of this.list) { n.mark.visible = true; n.line = 0; }
   }
 }
 
