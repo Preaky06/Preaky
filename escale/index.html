@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escale, planificateur de voyage</title>
+<meta name="claude:search" content="Escale est un planificateur de voyage : on choisit un départ, une destination, des dates et une fourchette de budget, et la page chiffre transport, logement, visites et repas, dit si le voyage est faisable ou impossible, puis construit un itinéraire jour par jour. Fond outremer, globe à points qui trace le trajet, cartes illustrées à cocher et un budget qui se met à jour en direct. Ressemble à un comparateur de voyage ou à un générateur d'itinéraire.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#projet" aria-label="Escale, retour au début">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#ff5a36"/><path d="M6 20c5-9 15-9 20 0" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="6" cy="20" r="2.6" fill="#fff"/><circle cx="26" cy="20" r="2.6" fill="#fff"/></svg>
+    <span>Escale</span>
+  </a>
+  <nav class="steps scroll" aria-label="Étapes">
+    <a href="#projet">Projet</a><a href="#diagnostic">Diagnostic</a><a href="#composer">Composer</a><a href="#itineraire">Itinéraire</a>
+  </nav>
+  <span class="ai" id="ai-chip" hidden></span>
+</header>
+
+<main>
+<section id="projet" class="hero band">
+  <div class="hero-in">
+    <div>
+      <h1>Où partez-vous&nbsp;?</h1>
+      <p class="lede">Donne ta fourchette de budget. Escale chiffre le transport, le logement, les visites et les repas, te dit si c’est faisable, puis construit le voyage jour par jour.</p>
+      <form id="f" class="planner" autocomplete="off" novalidate>
+        <div class="fr">
+          <label class="fl" for="from">Départ
+            <input class="in" id="from" name="from" list="dl-from" type="text" spellcheck="false">
+          </label>
+          <label class="fl" for="to">Destination
+            <input class="in" id="to" name="to" list="dl-to" type="text" spellcheck="false">
+          </label>
+        </div>
+        <div class="hint" id="to-hint" hidden></div>
+        <div class="fr fr3">
+          <label class="fl" for="start">Départ le
+            <input class="in" id="start" name="start" type="date">
+          </label>
+          <div class="fl"><span>Nuits</span>
+            <div class="stepper"><button type="button" id="n-m" aria-label="Une nuit de moins"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></button><output id="n-o" aria-live="polite"></output><button type="button" id="n-p" aria-label="Une nuit de plus"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg></button></div>
+          </div>
+          <div class="fl"><span>Voyageurs</span>
+            <div class="stepper"><button type="button" id="p-m" aria-label="Un voyageur de moins"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></button><output id="p-o" aria-live="polite"></output><button type="button" id="p-p" aria-label="Un voyageur de plus"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg></button></div>
+          </div>
+        </div>
+        <div class="fl"><span>Budget total, transport compris</span>
+          <div class="bud">
+            <input class="in num" id="bmin" type="number" inputmode="numeric" min="0" step="50" aria-label="Budget minimum en euros">
+            <span class="mut">à</span>
+            <input class="in num" id="bmax" type="number" inputmode="numeric" min="0" step="50" aria-label="Budget maximum en euros">
+          </div>
+          <div class="dual"><div class="fill" id="b-fill"></div><input type="range" id="r-min" min="0" max="1000" aria-label="Curseur du budget minimum"><input type="range" id="r-max" min="0" max="1000" aria-label="Curseur du budget maximum"></div>
+          <p class="per" id="b-per"></p>
+        </div>
+        <div class="fl"><span>Envies</span>
+          <div class="chips" id="ints"></div>
+        </div>
+        <div class="fl"><span>Rythme</span>
+          <div class="seg" role="radiogroup" aria-label="Rythme">
+            <label><input type="radio" name="pace" id="pace-calme" value="calme"><span>Tranquille</span></label>
+            <label><input type="radio" name="pace" id="pace-equilibre" value="equilibre"><span>Équilibré</span></label>
+            <label><input type="radio" name="pace" id="pace-intense" value="intense"><span>Intense</span></label>
+          </div>
+        </div>
+        <div class="go">
+          <button class="btn hot" type="submit" id="go">Chiffrer ce voyage</button>
+          <span class="note" id="go-note">Exemple prérempli : modifie tout ce que tu veux.</span>
+        </div>
+      </form>
+    </div>
+    <div class="hero-globe">
+      <canvas id="globe" role="img" aria-label="Globe : trajet entre la ville de départ et la destination"></canvas>
+      <span class="ghint">Fais tourner le globe, clique un point pour choisir.</span>
+      <div class="gcap" id="gcap"></div>
+    </div>
+  </div>
+  <div class="marq" aria-label="Destinations du catalogue">
+    <div class="track" id="track"></div>
+  </div>
+</section>
+
+<section id="diagnostic" class="band">
+  <div class="wrap">
+    <div class="diag-top">
+      <div class="vd" id="vd" aria-live="polite"></div>
+      <div class="dpost" id="dpost"></div>
+    </div>
+    <div class="axis" id="axis" aria-label="Ton budget comparé au coût réel"></div>
+    <div class="scen" id="scen"></div>
+    <div class="live" id="live"></div>
+    <div class="alts" id="alts"></div>
+  </div>
+</section>
+
+<section id="composer" class="band comp">
+  <div class="wrap">
+    <div class="ch">
+      <div><h2>Compose ton voyage</h2><p>Coche, décoche : le budget suit en direct, en bas de l’écran.</p></div>
+      <div class="tools">
+        <button class="btn blue sm" type="button" id="auto"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/></svg>Composer dans ma fourchette</button>
+        <button class="btn ghost sm" type="button" id="clear">Tout décocher</button>
+      </div>
+    </div>
+    <div class="grp"><div class="gh"><h3>Transport aller-retour</h3><span class="note" id="n-tr"></span></div><div class="tgrid" id="g-tr"></div></div>
+    <div class="grp"><div class="gh"><h3>Logement</h3><span class="note" id="n-st"></span></div><div class="grid" id="g-st"></div></div>
+    <div class="grp"><div class="gh"><h3>Lieux à visiter</h3><span class="note" id="n-pl"></span></div><div class="filters scroll" id="flt"></div><div class="grid" id="g-pl"></div></div>
+    <div class="grp"><div class="gh"><h3>Où manger</h3><span class="note" id="n-fd"></span></div><div class="grid" id="g-fd"></div></div>
+    <div class="grp"><div class="gh"><h3>Expériences</h3><span class="note" id="n-xp"></span></div><div class="grid" id="g-xp"></div></div>
+  </div>
+</section>
+
+<section id="itineraire" class="band plan">
+  <div class="wrap" id="plan"></div>
+</section>
+</main>
+
+<footer class="foot band">
+  <div class="wrap">
+    <div>
+      <h3>Escale</h3>
+      <p>Les prix sont des estimations 2026 construites à partir de barèmes publics et de fourchettes observées, pas des devis. Les liens de réservation ouvrent les vraies offres pour tes dates.</p>
+      <p id="f-live"></p>
+    </div>
+    <div>
+      <h3>Méthode</h3>
+      <details><summary>Transport</summary><p>Avion : tarif de base selon la distance orthodromique, majoré en haute saison, pendant les fêtes et à moins de 30 jours du départ. Train, bus et voiture seulement en Europe continentale, sous 1 300, 1 900 et 1 500 km. Empreinte carbone : facteurs moyens par passager-kilomètre (avion 0,15 à 0,23 kg, train et bus 0,03 kg, voiture 0,19 kg par véhicule).</p></details>
+      <details><summary>Logement et repas</summary><p>Prix par nuit d’une chambre double (lit en dortoir par personne pour la gamme la moins chère), +25 % en haute saison, −12 % hors saison. Un repas sans adresse choisie est compté au prix moyen local de la gamme de ton logement.</p></details>
+      <details><summary>Faisabilité</summary><p>Le plancher est le voyage le moins cher possible : transport le moins cher, dortoir, repas simples, aucune visite payante. S’il dépasse ton maximum, le voyage est impossible à ce budget. Une marge de 7 % couvre imprévus, pourboires et taxes de séjour.</p></details>
+    </div>
+    <div>
+      <h3>Sources</h3>
+      <p>Carte du globe : Natural Earth via world-atlas (domaine public). Icônes : Lucide (licence ISC). Illustrations générées par la page.</p>
+      <p id="credits"></p>
+    </div>
+  </div>
+</footer>
+
+<div class="dock" id="dock" role="region" aria-label="Budget en direct">
+  <div class="tot"><b class="num" id="d-tot">—</b><small id="d-sub"></small></div>
+  <div class="meter"><div class="bar"><div class="rng" id="d-rng"></div><div class="fl" id="d-fl"></div></div><div class="lb"><span id="d-vd"></span><span id="d-rl"></span></div></div>
+  <div class="act">
+    <button class="ib" type="button" id="undo" aria-label="Annuler la dernière modification" disabled><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg></button>
+    <button class="btn hot" type="button" id="build-b" style="gap:0">Construire<span class="lg">&nbsp;le voyage</span></button>
+  </div>
+</div>
+
+<div class="build" id="build" hidden>
+  <div class="bg" id="build-bg"></div>
+  <div class="box">
+    <h3 id="build-t">Construction du voyage</h3>
+    <div class="pb"><span id="build-p"></span></div>
+    <ol id="build-l"></ol>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<datalist id="dl-from"></datalist>
+<datalist id="dl-to"></datalist>
+
+<script src="js/icons.js"></script>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/art.js"></script>
+<script src="js/globe.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
