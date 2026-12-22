@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vomalia · Tu vois ce que tu entends</title>
+<style>
+@font-face{font-family:'Bricolage Grotesque';font-style:normal;font-weight:500 800;src:url("{{FONT_BRICO}}") format('woff2')}
+@font-face{font-family:'Figtree';font-style:normal;font-weight:300 900;src:url("{{FONT_FIG}}") format('woff2')}
+:root{--bg:#0B0C12;--ink:#F2F0EA;--card:#14161F;--coral:#FF8A6B}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#000;color:var(--ink);font-family:Figtree,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;background:#000;transform-origin:0 0;isolation:isolate}
+#world{background:var(--bg)}
+.abs{position:absolute}
+.d{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;letter-spacing:-.03em}
+.ln{display:block;overflow:hidden;padding:.08em .1em .16em;margin:-.08em -.1em -.16em;white-space:nowrap}
+.ln>span{display:inline-block}
+.center{left:0;right:0;text-align:center}
+.glow{position:absolute;left:0;top:0;border-radius:50%;pointer-events:none}
+.num{font-variant-numeric:tabular-nums}
+
+/* mode cards (drop) */
+.card{position:absolute;width:470px;height:196px;border-radius:40px;background:#14161F;border:2px solid rgba(255,255,255,.07);overflow:hidden}
+.card .cg{position:absolute;left:-40px;top:-40px;width:280px;height:280px;border-radius:50%}
+.card .ct{position:absolute;left:196px;right:20px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center}
+.card .cn{font-size:40px;line-height:1.05;letter-spacing:-.02em;white-space:nowrap}
+.card .ch{margin-top:8px;font-size:25px;font-weight:700;white-space:nowrap}
+
+/* phone (native app units, scaled as a whole) */
+#phone{left:0;top:0;width:414px;height:868px;border-radius:64px;padding:12px;transform-origin:0 0;
+  background:linear-gradient(150deg,#3b3e4d 0%,#1a1b24 38%,#0c0d13 100%)}
+#phone .side{position:absolute;width:4px;border-radius:2px;background:#2a2c38}
+#screen{position:relative;width:390px;height:844px;border-radius:52px;overflow:hidden;background:var(--bg);isolation:isolate;color:var(--ink)}
+#homeScroll{position:relative;padding:52px 20px 150px}
+.chip{min-height:40px;padding:0 15px;border-radius:999px;border:1px solid rgba(255,255,255,.1);background:#14161F;color:#F2F0EA;font-size:13.5px;font-weight:600;white-space:nowrap;display:flex;align-items:center}
+.mcard{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;gap:18px;min-height:168px;padding:16px;border-radius:24px;border:1px solid rgba(255,255,255,.07);background:#14161F}
+.mcard .g{position:absolute;right:-34px;top:-34px;width:120px;height:120px;border-radius:50%}
+.mcard .o{position:relative;width:34px;height:34px;border-radius:50%}
+.ib{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.1);background:#14161F;display:grid;place-items:center}
+.tm{min-width:52px;min-height:40px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);font-weight:700;font-size:13px;display:grid;place-items:center;white-space:nowrap}
+
+/* live player chrome */
+#ui{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 14px 8px 8px;border-radius:999px;background:#14161F;border:1px solid rgba(255,255,255,.1);box-shadow:0 18px 40px -16px rgba(0,0,0,.8);font-size:13px;font-weight:600;z-index:10;width:min(560px,calc(100vw - 32px))}
+#ui button{flex:none;min-height:40px;min-width:40px;border-radius:999px;border:0;background:#F2F0EA;color:#0B0C12;font:inherit;font-weight:700;cursor:pointer;display:grid;place-items:center;padding:0 12px}
+#ui button.ghost{background:transparent;color:#F2F0EA;border:1px solid rgba(255,255,255,.14)}
+#ui button:focus-visible,#bar:focus-visible{outline:2px solid #FF8A6B;outline-offset:3px}
+#bar{flex:1;height:40px;display:flex;align-items:center;cursor:pointer;touch-action:none}
+#bar>div{position:relative;width:100%;height:6px;border-radius:3px;background:rgba(255,255,255,.12)}
+#fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#FF8A6B}
+#time{flex:none;font-variant-numeric:tabular-nums;color:rgba(242,240,234,.7);min-width:38px;text-align:right}
+body.render #ui{display:none}
+</style>
+</head>
+<body>
+<div id="stage">
+ <div id="world" class="abs" style="inset:0;transform-origin:540px 960px">
+  <div id="g1" class="glow" style="width:1500px;height:1500px"></div>
+  <div id="g2" class="glow" style="width:1400px;height:1400px"></div>
+
+  <!-- DROP: mode cards (figures are drawn on the beam canvas above them) -->
+  <div id="cards" class="abs" style="inset:0"></div>
+
+  <!-- the oscilloscope: every figure is the XY plot of the stereo tone you hear -->
+  <canvas id="beam" class="abs" width="1080" height="1920" style="left:0;top:0;width:1080px;height:1920px"></canvas>
+
+  <!-- PRODUCT -->
+  <div id="pglow" class="abs" style="left:0;top:0;width:900px;height:1400px"></div>
+  <div id="pwrap" class="abs" style="inset:0;perspective:2600px;perspective-origin:540px 1170px">
+  <div id="phone" class="abs">
+    <div class="side" style="left:-3px;top:150px;height:34px"></div>
+    <div class="side" style="left:-3px;top:210px;height:62px"></div>
+    <div class="side" style="left:-3px;top:286px;height:62px"></div>
+    <div class="side" style="right:-3px;top:230px;height:96px"></div>
+    <div id="screen">
+      <div id="sg1" class="glow" style="width:520px;height:520px;left:-180px;top:-200px"></div>
+      <div id="sg2" class="glow" style="width:460px;height:460px;right:-200px;top:260px"></div>
+
+      <div id="home" class="abs" style="inset:0">
+        <div id="homeScroll">
+          <div id="hHead" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+            <div style="display:flex;align-items:center;gap:10px">
+              <img src="{{LOGO}}" alt="" width="34" height="34" style="display:block;width:34px;height:34px;object-fit:contain">
+              <span class="d" style="font-size:20px;letter-spacing:-.02em">vomalia</span>
+            </div>
+            <div style="min-height:44px;padding:0 14px 0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.1);background:#14161F;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;white-space:nowrap">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" style="stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>
+              <span id="hOut">Casque</span>
+            </div>
+          </div>
+          <h1 id="hH1" class="d" style="margin:28px 0 0;font-size:34.4px;line-height:1.05">Bonsoir,<br><span style="color:rgba(242,240,234,.55)">que veux-tu ressentir ?</span></h1>
+          <div id="hFeel" style="margin-top:22px;font-size:13px;font-weight:600;color:rgba(242,240,234,.64)">Je me sens…</div>
+          <div id="chips" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"></div>
+          <div id="recWrap" style="overflow:hidden">
+            <div id="rec" style="margin-top:16px;display:flex;align-items:center;gap:14px;padding:14px 14px 14px 18px;border-radius:24px;border:1px solid rgba(94,224,180,.35);background:rgba(94,224,180,.1)">
+              <span style="flex:1;min-width:0"><span style="display:block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#5EE0B4">Conseillé pour toi</span><span class="d" style="display:block;margin-top:4px;font-size:19.2px;letter-spacing:-.02em">Calme · 15 min</span><span style="display:block;margin-top:2px;font-size:13px;color:rgba(242,240,234,.68)">396 Hz · Alpha 10 Hz</span></span>
+              <span style="flex:none;width:48px;height:48px;border-radius:50%;background:#5EE0B4;color:#0B0C12;display:grid;place-items:center"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4"/></svg></span>
+            </div>
+          </div>
+          <h2 id="hSea" class="d" style="margin:28px 0 0;font-size:20px;letter-spacing:-.02em">Séances</h2>
+          <div id="grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px"></div>
+        </div>
+      </div>
+
+      <nav id="nav" class="abs" style="left:16px;right:16px;bottom:16px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px;border-radius:999px;background:#14161F;border:1px solid rgba(255,255,255,.08);box-shadow:0 18px 40px -16px rgba(0,0,0,.8)"></nav>
+
+      <div id="player" class="abs" style="inset:0;background:#0B0C12;display:flex;flex-direction:column;padding:50px 20px 26px">
+        <div class="abs" style="inset:0;background:radial-gradient(90% 55% at 50% 30%, rgba(94,224,180,.28), transparent 70%)"></div>
+        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px">
+          <span class="ib"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" style="stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round"><path d="m6 9 6 6 6-6"/></svg></span>
+          <span style="font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#5EE0B4">Alpha 10 Hz</span>
+          <span class="ib"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" style="stroke-width:2.5;stroke-linecap:round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span>
+        </div>
+        <div style="position:relative;flex:1;min-height:220px;display:grid;place-items:center;margin:8px 0">
+          <canvas id="viz" width="560" height="560" style="width:280px;height:280px;display:block"></canvas>
+          <div class="abs" style="inset:0;display:grid;place-items:center;text-align:center">
+            <div>
+              <div class="d" style="font-weight:800;font-size:41.6px;letter-spacing:-.04em;line-height:1">396<span style="font-size:16px;font-weight:600;color:rgba(242,240,234,.6)"> Hz</span></div>
+              <div id="beatWrap" style="position:relative;margin-top:6px;height:18px;font-size:13px;font-weight:600;color:#5EE0B4;white-space:nowrap">
+                <span id="beatA" style="display:block">Battement binaural 10 Hz</span>
+                <span id="beatB" class="abs" style="left:0;right:0;top:0">Ton isochrone 10 Hz</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div style="position:relative;text-align:center">
+          <h2 class="d" style="font-size:25.6px">Calme</h2>
+          <p style="margin:6px auto 0;max-width:320px;font-size:13.5px;line-height:1.45;color:rgba(242,240,234,.7)">L’alpha, état de détente éveillée, sur 396 Hz.</p>
+        </div>
+        <div id="pCtrl" style="position:relative;display:flex;align-items:center;justify-content:center;gap:22px;margin-top:18px">
+          <span id="pLeft" style="min-width:64px;text-align:right;font-variant-numeric:tabular-nums;font-size:15px;font-weight:600;color:rgba(242,240,234,.78)">15:00</span>
+          <span style="width:76px;height:76px;border-radius:50%;background:#5EE0B4;color:#0B0C12;display:grid;place-items:center;box-shadow:0 14px 34px -10px rgba(94,224,180,.28)"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.5"/></svg></span>
+          <span style="min-width:64px;font-size:12px;font-weight:600;color:rgba(242,240,234,.55)">fondu final</span>
+        </div>
+        <div id="pTimers" style="position:relative;display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin-top:18px">
+          <span class="tm">∞</span><span class="tm">10 min</span><span class="tm" style="background:#5EE0B4;border-color:#5EE0B4;color:#0B0C12">15 min</span><span class="tm">25 min</span><span class="tm">45 min</span>
+        </div>
+        <div style="position:relative;margin-top:18px;padding:14px 16px;border-radius:22px;border:1px solid rgba(255,255,255,.07);background:#14161F;display:flex;flex-direction:column;gap:14px">
+          <div id="pOut" style="position:relative;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:999px;background:#0B0C12">
+            <div id="segKnob" class="abs" style="top:4px;bottom:4px;left:4px;width:calc(50% - 6px);border-radius:999px;background:#F2F0EA"></div>
+            <span id="segA" style="position:relative;min-height:40px;display:grid;place-items:center;font-weight:700;font-size:13px">Casque · binaural</span>
+            <span id="segB" style="position:relative;min-height:40px;display:grid;place-items:center;font-weight:700;font-size:13px">Haut-parleur</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" style="flex:none;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round;color:rgba(242,240,234,.6)"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+            <div style="flex:1;height:44px;display:flex;align-items:center"><div style="position:relative;width:100%;height:6px;border-radius:3px;background:rgba(255,255,255,.1)"><div class="abs" style="left:0;top:0;bottom:0;width:40%;border-radius:3px;background:#5EE0B4"></div><div class="abs" style="top:50%;left:40%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:#F2F0EA;box-shadow:0 2px 8px rgba(0,0,0,.5)"></div></div></div>
+            <span style="flex:none;width:36px;text-align:right;font-size:13px;font-weight:700">40</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;min-height:44px">
+            <span style="flex:1"><span style="display:block;font-weight:700;font-size:14px">Harmoniques</span><span style="display:block;font-size:12px;color:rgba(242,240,234,.6)">Octave et quinte, plus doux à l’oreille</span></span>
+            <span style="flex:none;width:46px;height:28px;border-radius:14px;padding:3px;background:#5EE0B4"><span style="display:block;width:22px;height:22px;border-radius:50%;background:#F2F0EA;transform:translateX(18px)"></span></span>
+          </div>
+        </div>
+        <div id="hl" class="abs" style="left:0;top:0;border:2px solid rgba(242,240,234,.9);border-radius:999px;box-shadow:0 0 0 6px rgba(242,240,234,.12),0 0 30px rgba(94,224,180,.35)"></div>
+      </div>
+
+      <div id="sbk" class="abs" style="left:0;right:0;top:0;height:66px;background:linear-gradient(#0B0C12 60%,rgba(11,12,18,0))"></div>
+      <div id="status" class="abs" style="left:0;right:0;top:0;height:50px;display:flex;align-items:center;justify-content:space-between;padding:4px 30px 0 36px;font-size:16px;font-weight:700">
+        <span>19:42</span>
+        <span style="display:flex;align-items:center;gap:6px">
+          <svg width="18" height="12" viewBox="0 0 18 12" fill="#F2F0EA"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="#F2F0EA" stroke-width="2" stroke-linecap="round"><path d="M1 4.2a10 10 0 0 1 14 0"/><path d="M3.6 7a6.3 6.3 0 0 1 8.8 0"/><circle cx="8" cy="10" r="1.2" fill="#F2F0EA" stroke="none"/></svg>
+          <svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="rgba(242,240,234,.5)"/><rect x="2.5" y="2.5" width="16" height="8" rx="2" fill="#F2F0EA"/><rect x="25" y="4.5" width="1.6" height="4" rx=".8" fill="rgba(242,240,234,.5)"/></svg>
+        </span>
+      </div>
+      <div class="abs" style="left:134px;top:11px;width:122px;height:35px;border-radius:20px;background:#000"></div>
+      <div id="touch" class="abs" style="left:0;top:0;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.3);border:2px solid rgba(255,255,255,.85);box-shadow:0 8px 22px rgba(0,0,0,.4)"></div>
+      <div id="ripple" class="abs" style="left:0;top:0;width:54px;height:54px;border-radius:50%;border:2px solid rgba(255,255,255,.9)"></div>
+      <div class="abs" style="left:128px;bottom:8px;width:134px;height:5px;border-radius:3px;background:rgba(242,240,234,.55)"></div>
+    </div>
+  </div>
+  </div>
+
+  <!-- HOOK -->
+  <div id="hook" class="abs" style="inset:0">
+    <div class="abs center" style="top:290px"><div class="ln d" style="font-size:92px;line-height:1.02"><span id="q1">À quoi ressemble</span></div></div>
+    <div id="q2s"></div>
+    <div id="rds"></div>
+  </div>
+
+  <!-- DROP title -->
+  <div id="gridT" class="abs center" style="top:190px">
+    <div class="ln d" style="font-size:124px;line-height:1.02"><span id="gt1">10 états.</span></div>
+    <div class="ln d" style="font-size:124px;line-height:1.02;color:#FF8A6B"><span id="gt2">10 fréquences.</span></div>
+  </div>
+
+  <!-- CAPTIONS (product + explainer) -->
+  <div id="caps" class="abs center" style="top:150px"></div>
+
+  <!-- EXPLAINER labels -->
+  <div id="xl" class="abs" style="inset:0">
+    <div id="xlL" class="abs" style="left:400px;width:600px;top:388px;text-align:center;font-size:32px;font-weight:700;color:#5EC8FF">Oreille gauche · 396 Hz</div>
+    <div id="xlR" class="abs" style="left:60px;width:370px;top:1340px;text-align:center;font-size:32px;line-height:1.25;font-weight:700;color:#FFB547">Oreille droite<br>406 Hz</div>
+    <div id="xlS" class="abs" style="left:400px;width:600px;top:1374px;text-align:center;font-size:26px;font-weight:600;color:rgba(242,240,234,.45)">Écart de phase ralenti ×20</div>
+    <div id="xlD" class="abs center" style="top:1470px">
+      <div style="font-size:30px;font-weight:600;color:rgba(242,240,234,.6)">Différence perçue</div>
+      <div class="d num" style="margin-top:6px;font-size:150px;line-height:1;color:#5EE0B4">10<span style="font-size:64px;font-weight:600"> Hz</span></div>
+    </div>
+  </div>
+
+  <!-- OUTRO -->
+  <div id="brand" class="abs" style="inset:0">
+    <img id="logo" class="abs" src="{{LOGO}}" alt="" width="330" height="330" style="left:375px;top:635px">
+    <div class="abs center" style="top:1225px"><div class="ln d" style="font-size:150px;line-height:1"><span id="word">vomalia</span></div></div>
+    <div id="tag" class="abs center" style="top:1402px;font-size:46px;font-weight:500;color:rgba(242,240,234,.7)">Des fréquences pour chaque état.</div>
+    <div id="cta" class="abs center" style="top:1556px">
+      <span style="display:inline-flex;align-items:center;gap:22px;height:116px;padding:0 50px 0 24px;border-radius:999px;background:#F2F0EA;color:#0B0C12;font-size:42px;font-weight:700">
+        <span style="width:76px;height:76px;border-radius:50%;background:#FF8A6B;display:grid;place-items:center"><svg viewBox="0 0 24 24" width="30" height="30" fill="#0B0C12" style="margin-left:4px"><polygon points="6 3 20 12 6 21 6 3"/></svg></span>
+        Lance ta séance
+      </span>
+    </div>
+    <div id="disc" class="abs center" style="top:1806px;font-size:25px;font-weight:500;color:rgba(242,240,234,.42)">Bien-être sonore. Ne remplace pas un avis médical.</div>
+  </div>
+ </div>
+
+ <div id="flash" class="abs" style="inset:0;pointer-events:none"></div>
+ <div id="crt" class="abs" style="left:0;top:0;border-radius:999px;pointer-events:none"></div>
+ <div id="grain" class="abs" style="inset:0;pointer-events:none;mix-blend-mode:soft-light;opacity:.5"></div>
+</div>
+
+<div id="ui" role="group" aria-label="Lecture">
+  <button id="bPlay" aria-label="Pause"><svg id="iPause" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg><svg id="iPlay" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="display:none"><polygon points="7 4 20 12 7 20 7 4"/></svg></button>
+  <span id="time">0:00</span>
+  <div id="bar" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuemax="33"><div><div id="fill"></div></div></div>
+  <button id="bSound" class="ghost" aria-pressed="false">Son : off</button>
+</div>
+
+<script>
+/* ---------- data (from the app) ---------- */
+const MODES = [
+  { id:'focus', name:'Concentration', hz:741, band:'Bêta 14 Hz', color:'#5EC8FF', tag:'Travail, études' },
+  { id:'motiv', name:'Motivation', hz:417, band:'Bêta 18 Hz', color:'#FFB547', tag:'Se lancer, passer à l’action' },
+  { id:'calm', name:'Calme', hz:396, band:'Alpha 10 Hz', color:'#5EE0B4', tag:'Stress, anxiété' },
+  { id:'sleep', name:'Sommeil', hz:174, band:'Delta 2,5 Hz', color:'#8E8CFF', tag:'S’endormir' },
+  { id:'medit', name:'Méditation', hz:852, band:'Thêta 6 Hz', color:'#C78BFF', tag:'Intériorité, présence' },
+  { id:'crea', name:'Créativité', hz:639, band:'Thêta-alpha 7,83 Hz', color:'#FF8FB1', tag:'Idées, écriture' },
+  { id:'mood', name:'Bonne humeur', hz:528, band:'Alpha 10 Hz', color:'#FFD66B', tag:'Moral en baisse' },
+  { id:'recov', name:'Récupération', hz:285, band:'Thêta 4 Hz', color:'#6FE3E8', tag:'Fatigue, après l’effort' },
+  { id:'pain', name:'Douleur', hz:174, band:'Thêta 5 Hz', color:'#FF7A7A', tag:'Blessure, dos, tensions' },
+  { id:'rest', name:'Repos', hz:285, band:'Delta 3 Hz', color:'#9FD38A', tag:'Malade, convalescence' },
+];
+const MODE = Object.fromEntries(MODES.map(m => [m.id, m]));
+const FEELS = ['Anxieux·se', 'Déconcentré·e', 'Démotivé·e', 'Épuisé·e', 'Triste', 'Insomnie', 'Submergé·e', 'À court d’idées', 'Malade', 'Douleur, blessure'];
+const ICONS = [['Séances', 'M2 12h3l3-8 4 16 3-8h7'], ['Fréquences', 'M2 12c2.5-7 5-7 7.5 0s5 7 7.5 0 3-5 5-3'], ['Moi', 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z']];
+
+/* ---------- tempo: 100 BPM, every cut lands on a beat ---------- */
+const BPM = 100, BEAT = 60 / BPM;
+const bt = n => +(n * BEAT).toFixed(4);
+const DUR = 24.6;
+
+/* each state gets a Lissajous figure: x = sin(a·θ + φ), y = sin(b·θ).
+   The soundtrack plays the same ratio as a stereo pair (left ∝ a, right ∝ b) with the same slow phase drift,
+   so on an XY oscilloscope the audio draws exactly what is on screen. */
+const FIG = { calm: [1, 1], focus: [3, 2], sleep: [1, 2], motiv: [3, 4], medit: [1, 3], crea: [5, 4], mood: [2, 3], recov: [3, 1], pain: [2, 1], rest: [4, 5] };
+const phi0 = ([a, b]) => (a % 2 && b % 2) ? Math.PI / 2 : 0.2;
+const DRIFT = 0.22;                              // Hz, slow rotation of every figure
+const fold = hz => { while (hz >= 440) hz /= 2; while (hz < 200) hz *= 2; return hz; };
+function dyad(id) {                              // stereo pair whose ratio is the figure
+  const [a, b] = FIG[id], unit = fold(MODE[id].hz) / Math.min(a, b);
+  return { fx: +(a * unit).toFixed(3), fy: +(b * unit).toFixed(3) };
+}
+
+/* hook + montage: one state per beat */
+const SEQ = [['calm', bt(2)], ['focus', bt(6)], ['sleep', bt(7)], ['motiv', bt(8)], ['medit', bt(9)], ['crea', bt(10)], ['recov', bt(11)]]
+  .map(([id, t0], i, A) => ({ id, t0, t1: i + 1 < A.length ? A[i + 1][1] : bt(12), m: MODE[id], f: FIG[id], p0: phi0(FIG[id]), dr: id === 'calm' ? 0.025 : DRIFT }));
+const Q2 = { calm: 'le calme ?', focus: 'la concentration ?', sleep: 'le sommeil ?', motiv: 'la motivation ?', medit: 'la méditation ?', crea: 'la créativité ?', recov: 'la récupération ?' };
+const T_DROP = bt(12), T_PHONE = bt(16), T_EXPL = bt(28), T_OUT = bt(32), T_CTA = bt(34), T_CRT = 23.7;
+const CAPS = [
+  [9.75, 11.4, 'Dis comment', 'tu te sens.'],
+  [11.4, 12.6, 'Vomalia choisit', 'ta séance.'],
+  [12.6, 14.4, 'Au casque :', 'battement binaural.'],
+  [14.4, 16.25, 'Haut-parleur :', 'le son s’adapte.'],
+  [16.9, 18.0, '<span style="color:#5EC8FF">396 Hz</span> à gauche,', '<span style="color:#FFB547">406 Hz</span> à droite.'],
+  [18.0, 19.1, 'Ton cerveau perçoit', 'un battement de <span style="color:#5EE0B4">10 Hz</span>.'],
+];
+const TAPS = [[bt(18), 'chip'], [bt(20), 'rec'], [bt(24), 'seg'], [22.2, 'cta']];
+const KICKS = [bt(4), ...Array.from({ length: 22 }, (_, i) => bt(6 + i)), bt(32), bt(34), bt(36)];
+const FLY = SEQ[SEQ.length - 1].id;
+const CARD_T = i => MODES[i].id === FLY ? T_DROP - 0.1 : T_DROP + 0.05 + i * 0.075;
+
+/* audio cues, read by tools/audio.py so picture and sound share one source of truth */
+const CUES = {
+  dur: DUR, bpm: BPM,
+  kicks: KICKS,
+  tones: SEQ.map((s, i) => ({ a: s.t0, b: s.t1, ...dyad(s.id), ph0: s.p0, drift: s.dr, attack: i ? 0.012 : 0.8 })),
+  cards: MODES.map((m, i) => ({ t: +CARD_T(i).toFixed(3), ...dyad(m.id) })).filter((_, i) => MODES[i].id !== FLY),
+  session: { a: 12.05, b: 16.55, hz: 396, beat: 10, isoAt: 14.43 },
+  expl: { a: T_EXPL - 0.1, b: T_OUT + 0.15, hz: 396, beat: 10 },
+  ring: { a: T_OUT, b: T_CRT + 0.25, hz: 396 },
+  taps: TAPS.map(x => x[0]),
+  whooshes: [{ t: 7.05, d: 0.5 }, { t: 9.25, d: 0.6 }, { t: 11.95, d: 0.45 }, { t: 16.45, d: 0.75 }, { t: 19.0, d: 0.5 }],
+  impacts: [T_DROP, T_OUT],
+  risers: [{ a: 5.4, b: T_DROP }, { a: 17.4, b: T_OUT }],
+  power: 0.05, crt: T_CRT,
+};
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const lerp = (a, b, k) => a + (b - a) * k;
+const bump = (t, a, b) => { const k = seg(t, a, b); return k > 0 && k < 1 ? Math.sin(Math.PI * k) : 0; };
+const E = {
+  outExpo: k => k >= 1 ? 1 : 1 - Math.pow(2, -10 * k),
+  outQuint: k => 1 - Math.pow(1 - k, 5),
+  outCubic: k => 1 - Math.pow(1 - k, 3),
+  inCubic: k => k * k * k,
+  inQuart: k => k * k * k * k,
+  inOutCubic: k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2,
+  inOutSine: k => -(Math.cos(Math.PI * k) - 1) / 2,
+  outBack: k => { const c = 1.70158; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); },
+  spring: k => k >= 1 ? 1 : 1 - Math.exp(-6.5 * k) * Math.cos(9.5 * k),   // damped, ~8 % overshoot
+};
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const rgba = (h, a) => 'rgba(' + hex(h).join(',') + ',' + (+a).toFixed(3) + ')';
+const mixHex = (a, b, k) => { const A = hex(a), B = hex(b); return '#' + A.map((v, i) => Math.round(lerp(v, B[i], k)).toString(16).padStart(2, '0')).join(''); };
+const deep = (h, k) => '#' + hex(h).map(v => Math.round(v * k).toString(16).padStart(2, '0')).join('');
+const fmt = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const show = (el, on) => { el.style.display = on ? '' : 'none'; return on; };
+function rise(el, t, a, b, d = 0.6, dout = 0.3) {      // masked line: slides up into its box, leaves upward
+  const kin = E.outExpo(seg(t, a, a + d)), kout = E.inCubic(seg(t, b - dout, b));
+  el.style.transform = 'translateY(' + ((1 - kin) * 140 - kout * 140).toFixed(2) + '%)';
+  el.parentNode.style.visibility = t < a || t > b ? 'hidden' : 'visible';
+}
+function up(el, t, a, d = 0.6, px = 22) {               // the app's own vmUp
+  const k = E.outCubic(seg(t, a, a + d));
+  el.style.opacity = k.toFixed(3); el.style.transform = 'translateY(' + ((1 - k) * px).toFixed(2) + 'px)';
+}
+function fitLine(span, maxW) {
+  const ln = span.parentNode, fs = parseFloat(getComputedStyle(ln).fontSize), w = span.offsetWidth;
+  if (w > maxW) ln.style.fontSize = (fs * maxW / w).toFixed(1) + 'px';
+}
+function kickEnv(t) {                                   // visual pump that follows the kick drum
+  let last = -9; for (const k of KICKS) { if (k <= t) last = k; else break; }
+  return Math.exp(-(t - last) / 0.11);
+}
+
+/* ---------- build DOM ---------- */
+$('q2s').innerHTML = SEQ.map((s, i) => '<div class="abs center" style="top:392px"><div class="ln d" style="font-size:124px;line-height:1.02;color:' + s.m.color + '"><span id="q2' + i + '">' + Q2[s.id] + '</span></div></div>').join('');
+$('rds').innerHTML = SEQ.map((s, i) => '<div class="abs center" style="top:1478px"><div class="ln d num" style="font-size:84px;line-height:1;font-weight:600;color:' + s.m.color + '"><span id="rh' + i + '">' + s.m.hz + '<span style="font-size:40px"> Hz</span></span></div><div class="ln" style="margin-top:14px;font-size:34px;font-weight:600;color:rgba(242,240,234,.62)"><span id="rb' + i + '">' + s.m.name + ' · ' + s.m.band + '</span></div></div>').join('');
+const CARD = MODES.map((m, i) => ({ x: 60 + (i % 2) * 490, y: 560 + Math.floor(i / 2) * 216 }));
+$('cards').innerHTML = MODES.map((m, i) => '<div class="card" id="cd' + i + '" style="left:' + CARD[i].x + 'px;top:' + CARD[i].y + 'px"><span class="cg" style="background:radial-gradient(circle, ' + rgba(m.color, .2) + ', transparent 66%)"></span><div class="ct"><span class="cn d">' + m.name + '</span><span class="ch num" style="color:' + m.color + '">' + m.hz + ' Hz</span></div></div>').join('');
+$('caps').innerHTML = CAPS.map((c, i) => '<div class="abs center" style="top:0"><div class="ln d" style="font-size:80px;line-height:1.02"><span id="c' + i + 'a">' + c[2] + '</span></div><div class="ln d" style="font-size:80px;line-height:1.02;color:rgba(242,240,234,.6)"><span id="c' + i + 'b">' + c[3] + '</span></div></div>').join('');
+$('chips').innerHTML = FEELS.map((f, i) => '<span class="chip" id="ch' + i + '">' + f + '</span>').join('');
+$('grid').innerHTML = MODES.map((m, i) => '<div class="mcard" id="mc' + i + '"><span class="g" style="background:radial-gradient(circle, ' + rgba(m.color, .3) + ', transparent 70%)"></span><span class="o" style="background:radial-gradient(circle at 35% 30%, #FFFFFF 0%, ' + m.color + ' 45%, ' + deep(m.color, .45) + ' 100%);box-shadow:0 0 18px ' + rgba(m.color, .3) + '"></span><span style="position:relative"><span class="d" style="display:block;font-size:17.6px;letter-spacing:-.02em">' + m.name + '</span><span style="display:block;margin-top:3px;font-size:12px;color:rgba(242,240,234,.62)">' + m.tag + '</span><span style="display:flex;align-items:center;gap:6px;margin-top:10px;font-size:11px;font-weight:700;color:' + m.color + '"><span>' + m.hz + ' Hz</span><span style="opacity:.5">·</span><span>' + m.band + '</span></span></span></div>').join('');
+$('nav').innerHTML = ICONS.map(([label, d], i) => '<span style="min-height:50px;border-radius:999px;background:' + (i ? 'transparent' : '#F2F0EA') + ';color:' + (i ? 'rgba(242,240,234,.7)' : '#0B0C12') + ';display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:13.5px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" style="stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round"><path d="' + d + '"/></svg>' + label + '</span>').join('');
+
+// static grain: dithers dark gradients so 8-bit H.264 does not band them (fixed seed, same every frame)
+(function grain() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d'), im = x.createImageData(256, 256);
+  let s = 1234567;
+  for (let i = 0; i < im.data.length; i += 4) { s = (s * 1103515245 + 12345) & 0x7fffffff; im.data[i] = im.data[i + 1] = im.data[i + 2] = 96 + (s >> 16) % 65; im.data[i + 3] = 255; }
+  x.putImageData(im, 0, 0); $('grain').style.backgroundImage = 'url(' + c.toDataURL() + ')';
+})();
+
+/* ---------- layout measurement (native phone units) ---------- */
+const screenEl = $('screen');
+let G = {};
+function rel(el) { let x = 0, y = 0, e = el; while (e && e !== screenEl) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; }
+function measure() {
+  SEQ.forEach((_, i) => fitLine($('q2' + i), 980));
+  CAPS.forEach((_, i) => { fitLine($('c' + i + 'a'), 980); fitLine($('c' + i + 'b'), 980); });
+  const rw = $('recWrap'); rw.style.height = 'auto'; G.recH = rw.offsetHeight;
+  G.chip = rel($('ch0')); G.rec = rel($('rec'));
+  G.seg = rel($('segB')); G.beat = rel($('beatWrap')); G.viz = rel($('viz'));
+  const bA = $('beatA'), r = document.createRange(); r.selectNodeContents(bA);
+  G.beatTextW = r.getBoundingClientRect().width / (bA.getBoundingClientRect().width / bA.offsetWidth);
+}
+
+/* ---------- beam (canvas) ---------- */
+const cv = $('beam'), ctx = cv.getContext('2d');
+const TAU = Math.PI * 2;
+function lis(a, b, phi, N) {
+  const P = new Float32Array(2 * (N + 1));
+  for (let i = 0; i <= N; i++) { const th = i / N * TAU; P[2 * i] = Math.sin(a * th + phi); P[2 * i + 1] = Math.sin(b * th); }
+  return P;
+}
+// phosphor beam: wide faint halo, mid glow, hot core (additive)
+function beam(P, X, Y, sx, sy, col, I, w = 1, head = 0, n = P.length / 2) {
+  if (I <= 0.003 || n < 2) return;
+  const path = new Path2D();
+  for (let i = 0; i < n; i++) { const x = X + sx * P[2 * i], y = Y - sy * P[2 * i + 1]; i ? path.lineTo(x, y) : path.moveTo(x, y); }
+  const c = hex(col).join(','), core = hex(mixHex(col, '#FFFFFF', 0.62)).join(',');
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const [lw, a] of [[30, .045], [14, .1], [6.5, .3]]) { ctx.lineWidth = lw * w; ctx.strokeStyle = 'rgba(' + c + ',' + Math.min(1, a * I).toFixed(3) + ')'; ctx.stroke(path); }
+  ctx.lineWidth = 2.6 * w; ctx.strokeStyle = 'rgba(' + core + ',' + Math.min(1, .92 * I).toFixed(3) + ')'; ctx.stroke(path);
+  if (head > 0) {
+    const i = n - 1, x = X + sx * P[2 * i], y = Y - sy * P[2 * i + 1], R = 46 * w;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, R);
+    g.addColorStop(0, 'rgba(255,255,255,' + (0.95 * head).toFixed(3) + ')'); g.addColorStop(0.14, 'rgba(' + c + ',' + (0.55 * head).toFixed(3) + ')'); g.addColorStop(1, 'rgba(' + c + ',0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+function dot(x, y, col, I, R = 46) {
+  if (I <= 0.003) return;
+  const c = hex(col).join(',');
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(x, y, 0, x, y, R);
+  g.addColorStop(0, 'rgba(255,255,255,' + Math.min(1, I).toFixed(3) + ')'); g.addColorStop(0.12, 'rgba(' + c + ',' + Math.min(1, 0.6 * I).toFixed(3) + ')'); g.addColorStop(1, 'rgba(' + c + ',0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill(); ctx.restore();
+}
+function graticule(X, Y, S, k, alpha, div = 8) {          // scope screen: grid grows from the centre
+  if (k <= 0 || alpha <= 0) return;
+  const e = E.outCubic(k), L = S * e, st = 2 * S / div;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(242,240,234,' + (0.065 * alpha).toFixed(3) + ')'; ctx.lineWidth = 2; ctx.beginPath();
+  for (let i = 0; i <= div; i++) { const o = -S + i * st; if (Math.abs(o) > L + 0.5) continue; ctx.moveTo(X + o, Y - L); ctx.lineTo(X + o, Y + L); ctx.moveTo(X - L, Y + o); ctx.lineTo(X + L, Y + o); }
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(242,240,234,' + (0.15 * alpha).toFixed(3) + ')'; ctx.beginPath();
+  for (let i = -div * 5; i <= div * 5; i++) { const o = i * st / 10; if (Math.abs(o) > L) continue; const h = i % 5 ? 5 : 9; ctx.moveTo(X + o, Y - h); ctx.lineTo(X + o, Y + h); ctx.moveTo(X - h, Y + o); ctx.lineTo(X + h, Y + o); }
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(242,240,234,' + (0.12 * alpha * e).toFixed(3) + ')'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(X - S - 18, Y - S - 18, 2 * S + 36, 2 * S + 36, 34); ctx.stroke();
+  ctx.restore();
+}
+
+/* ---------- scene colours (ambient glows) ---------- */
+const KEYS = [[0, '#5EE0B4', '#8E8CFF'], ...SEQ.slice(1).map((s, i) => [s.t0, s.m.color, SEQ[Math.min(SEQ.length - 1, i + 2)].m.color]),
+  [T_DROP, '#FF8A6B', '#5EC8FF'], [T_PHONE, '#5EE0B4', '#5EC8FF'], [T_EXPL, '#5EC8FF', '#FFB547'], [T_OUT - 0.2, '#FF8A6B', '#C78BFF']];
+function colorsAt(t) {
+  let i = 0; while (i + 1 < KEYS.length && t >= KEYS[i + 1][0]) i++;
+  if (i === 0) return [KEYS[0][1], KEYS[0][2]];
+  const k0 = KEYS[i - 1], k1 = KEYS[i], next = KEYS[i + 1] ? KEYS[i + 1][0] : 1e9, d = Math.min(0.5, next - k1[0]);
+  const k = E.inOutSine(seg(t, k1[0], k1[0] + d));
+  return [mixHex(k0[1], k1[1], k), mixHex(k0[2], k1[2], k)];
+}
+
+/* ---------- render(t) ---------- */
+function render(t) {
+  const [cA, cB] = colorsAt(t), gIn = 0.35 + 0.65 * seg(t, 0.6, 2.6), kick = kickEnv(t);
+  $('g1').style.background = 'radial-gradient(circle, ' + rgba(cA, 0.17 * gIn * (1 + 0.25 * kick)) + ', transparent 62%)';
+  $('g2').style.background = 'radial-gradient(circle, ' + rgba(cB, 0.12 * gIn) + ', transparent 62%)';
+  $('g1').style.transform = 'translate(' + (-570 + 60 * Math.sin(t * 0.21)).toFixed(1) + 'px,' + (-420 + 50 * Math.cos(t * 0.17)).toFixed(1) + 'px)';
+  $('g2').style.transform = 'translate(' + (240 + 50 * Math.cos(t * 0.19)).toFixed(1) + 'px,' + (900 + 60 * Math.sin(t * 0.23)).toFixed(1) + 'px)';
+
+  ctx.clearRect(0, 0, 1080, 1920);
+  renderHook(t, kick);
+  renderDrop(t, kick);
+  renderPhone(t, kick);
+  renderExplainer(t, kick);
+  renderOutro(t, kick);
+  renderCaps(t);
+  renderWorld(t);
+}
+
+/* HOOK + MONTAGE: "À quoi ressemble le calme ?" then one state per beat */
+const SC = { X: 540, Y: 1110, S: 320, R: 272 };
+function seqAt(t) { let i = 0; while (i + 1 < SEQ.length && t >= SEQ[i + 1].t0) i++; return i; }
+function seqFig(s, t, N) { return lis(s.f[0], s.f[1], s.p0 + TAU * s.dr * (t - s.t0), N); }
+function hookFigure(t, N = 900) {
+  const i = seqAt(t), s = SEQ[i];
+  const P = seqFig(s, t, N); let col = s.m.color;
+  if (i > 0) {
+    const k = E.outExpo(seg(t, s.t0, s.t0 + 0.26));
+    if (k < 1) { const p = SEQ[i - 1], Q = seqFig(p, t, N); for (let j = 0; j < P.length; j++) P[j] = lerp(Q[j], P[j], k); col = mixHex(p.m.color, s.m.color, k); }
+  }
+  return { P, col, i, s };
+}
+function renderHook(t, kick) {
+  const on = t < T_DROP + 0.7;
+  show($('hook'), t < T_DROP + 0.05);
+  if (!on) return;
+  const out = E.inCubic(seg(t, T_DROP - 0.12, T_DROP + 0.12));
+  graticule(SC.X, SC.Y, SC.S, seg(t, 0.2, 1.3), 1 - out);
+  // the beam: idle dot, then the amplitude opens into the calm circle as the tone fades in
+  const amp = t < SEQ[0].t0 ? 0 : E.outBack(seg(t, SEQ[0].t0, SEQ[0].t0 + 0.75));
+  const F = hookFigure(t);
+  const pop = 1 + 0.07 * Math.exp(-Math.max(0, t - SEQ[F.i].t0) / 0.14) * (F.i ? 1 : 0);
+  // at the drop the last figure flies into its card
+  const ci = MODES.findIndex(m => m.id === FLY), fly = E.inOutCubic(seg(t, T_DROP, T_DROP + 0.5));
+  const X = lerp(SC.X, CARD[ci].x + 98, fly), Y = lerp(SC.Y, CARD[ci].y + 98, fly), R = lerp(SC.R * pop, 66, fly) * amp;
+  const I = (0.9 + 0.45 * kick * (1 - fly)) * (t < T_DROP + 0.5 ? 1 : 0);
+  if (amp < 0.02) {
+    const jit = 0.5 + 0.5 * Math.sin(t * 9.1) * Math.sin(t * 5.3);
+    dot(SC.X, SC.Y, '#5EE0B4', (0.45 + 0.55 * seg(t, 0, 0.25)) * (0.85 + 0.15 * jit), 40 + 6 * jit);
+  } else beam(F.P, X, Y, R, R, F.col, I, lerp(1, 0.6, fly));
+  {
+    rise($('q1'), t, 0.1, T_DROP + 0.05, 0.7, 0.28);
+    SEQ.forEach((s, i) => {
+      const a = i ? s.t0 : bt(1), b = s.t1 + (i + 1 < SEQ.length ? 0.04 : 0.05);
+      rise($('q2' + i), t, a, b, i ? 0.32 : 0.6, i + 1 < SEQ.length ? 0.1 : 0.28);
+      const ra = i ? s.t0 : bt(4);
+      rise($('rh' + i), t, ra, b, i ? 0.3 : 0.6, i + 1 < SEQ.length ? 0.1 : 0.28);
+      rise($('rb' + i), t, ra + 0.04, b, i ? 0.3 : 0.6, i + 1 < SEQ.length ? 0.1 : 0.28);
+    });
+  }
+}
+
+/* DROP: the ten states as cards, each with its own figure */
+function cardState(i, t) {
+  const a = CARD_T(i), k = seg(t, a, a + 0.45), o = E.inCubic(seg(t, 9.2 + (9 - i) * 0.025, 9.5 + (9 - i) * 0.025));
+  return { op: clamp(k * 2.2) * (1 - o), sc: (0.86 + 0.14 * E.outBack(k)) * (1 - 0.08 * o), dy: (1 - E.outCubic(k)) * 40 + o * 120, k };
+}
+function renderDrop(t, kick) {
+  const on = t > T_DROP - 0.05 && t < 9.9;
+  show($('cards'), on); show($('gridT'), on);
+  if (!on) return;
+  rise($('gt1'), t, T_DROP + 0.02, 9.6, 0.6, 0.3); rise($('gt2'), t, T_DROP + 0.12, 9.62, 0.6, 0.3);
+  const flyId = FLY;
+  MODES.forEach((m, i) => {
+    const st = cardState(i, t), el = $('cd' + i);
+    el.style.opacity = st.op.toFixed(3);
+    el.style.transform = 'translateY(' + st.dy.toFixed(1) + 'px) scale(' + st.sc.toFixed(4) + ')';
+    if (st.op <= 0.01) return;
+    if (m.id === flyId && t < T_DROP + 0.5) return;           // still arriving from the hook
+    const amp = m.id === flyId ? 1 : E.outBack(seg(t, CARD_T(i) + 0.08, CARD_T(i) + 0.5));
+    const P = lis(FIG[m.id][0], FIG[m.id][1], phi0(FIG[m.id]) + TAU * DRIFT * (t - T_DROP) + i * 0.4, 600);
+    const cxp = 60 + (i % 2) * 490 + 235, cyp = 560 + Math.floor(i / 2) * 216 + 98;     // card centre (scale origin)
+    const fx = CARD[i].x + 98, fy = CARD[i].y + 98 + st.dy;
+    const X = cxp + (fx - cxp) * st.sc, Y = cyp + st.dy + (fy - st.dy - cyp) * st.sc;
+    beam(P, X, Y, 66 * amp * st.sc, 66 * amp * st.sc, m.color, st.op * (0.85 + 0.3 * kick), 0.6);
+  });
+}
+
+/* PRODUCT: the real app on a phone */
+function phoneXf(t) {
+  const kin = seg(t, T_PHONE, T_PHONE + 0.75), ke = E.outQuint(kin), ks = E.spring(seg(t, T_PHONE, T_PHONE + 1.0));
+  let cx = 540, cy = lerp(2760, 1170, ke), s = lerp(0.88, 1, ks) * 1.5, rx = lerp(38, 0, ks), rz = lerp(-6, 0, ke);
+  const drift = E.inOutSine(seg(t, 12.1, 16.2)); s *= 1 + 0.045 * drift; cy += 14 * drift;
+  // push-through: dive into the player's visualiser, which becomes the explainer scope
+  const pk = E.inOutCubic(seg(t, 16.2, 16.62)), zk = E.inQuart(seg(t, 16.22, 16.82));
+  const vx = 12 + G.viz.x + G.viz.w / 2, vy = 12 + G.viz.y + G.viz.h / 2;
+  const pivX = lerp(207, vx, pk), pivY = lerp(434, vy, pk);
+  return { X: lerp(cx, EX.X, pk), Y: lerp(cy, EX.Y, pk), s: s * Math.pow(7, zk), rx, rz, pivX, pivY };
+}
+function renderPhone(t, kick) {
+  const on = show($('pwrap'), t > T_PHONE - 0.02 && t < 16.84); show($('pglow'), on);
+  if (!on) return;
+  const P = phoneXf(t), ph = $('phone');
+  const r3 = Math.abs(P.rx) > 0.05 ? ' rotateX(' + P.rx.toFixed(2) + 'deg)' : '';
+  ph.style.transform = 'translate(' + P.X.toFixed(1) + 'px,' + P.Y.toFixed(1) + 'px)' + r3 + ' rotate(' + P.rz.toFixed(2) + 'deg) scale(' + P.s.toFixed(4) + ') translate(' + (-P.pivX).toFixed(1) + 'px,' + (-P.pivY).toFixed(1) + 'px)';
+  ph.style.boxShadow = 'inset 0 0 0 1.5px rgba(255,255,255,.14), 0 40px 80px -20px rgba(0,0,0,.85)';
+  ph.style.opacity = (1 - seg(t, 16.62, 16.8)).toFixed(3);
+  const pg = $('pglow');
+  pg.style.transform = 'translate(' + (P.X - 450).toFixed(1) + 'px,' + (P.Y - 700).toFixed(1) + 'px) scale(' + (Math.min(P.s, 3) / 1.5).toFixed(3) + ')';
+  pg.style.background = 'radial-gradient(closest-side, ' + rgba('#5EE0B4', 0.26 * (1 + 0.3 * kick)) + ', ' + rgba('#5EE0B4', 0.1) + ' 55%, transparent)';
+  pg.style.opacity = (seg(t, T_PHONE, T_PHONE + 0.6) * (1 - seg(t, 16.3, 16.7))).toFixed(3);
+  // behind the phone, the calm figure keeps breathing, big and soft
+  const bk = seg(t, T_PHONE, T_PHONE + 1.2) * (1 - seg(t, 16.1, 16.5));
+  const rr = 560 * (1 + 0.015 * Math.sin(t * 1.7)) * (0.9 + 0.1 * E.outCubic(bk));
+  beam(lis(1, 1, Math.PI / 2, 500), 540, 1170, rr, rr, '#5EE0B4', 0.13 * bk * (1 + 0.8 * kick), 1.5);
+
+  const acc = mixHex('#FF8A6B', '#5EE0B4', E.inOutSine(seg(t, 10.82, 11.8)));
+  $('sg1').style.background = 'radial-gradient(circle, ' + rgba(acc, 0.22) + ', transparent 68%)';
+  $('sg2').style.background = 'radial-gradient(circle, ' + rgba(t > 10.82 ? '#5EE0B4' : '#8E8CFF', 0.14) + ', transparent 68%)';
+  $('sg1').style.transform = 'scale(' + (0.98 + 0.08 * Math.sin(t * 0.57)).toFixed(3) + ')';
+  $('sg2').style.transform = 'scale(' + (0.98 + 0.08 * Math.sin(t * 0.45 + 2)).toFixed(3) + ')';
+
+  const h0 = T_PHONE + 0.25;
+  up($('hHead'), t, h0); up($('hH1'), t, h0 + 0.06); up($('hFeel'), t, h0 + 0.12);
+  FEELS.forEach((_, i) => up($('ch' + i), t, h0 + 0.16 + i * 0.03, 0.5));
+  up($('hSea'), t, h0 + 0.4); MODES.forEach((_, i) => up($('mc' + i), t, h0 + 0.45 + i * 0.04));
+  up($('nav'), t, h0 + 0.3, 0.6, 30);
+  const tc0 = TAPS[0][0], ck = seg(t, tc0 + 0.02, tc0 + 0.25), c0 = $('ch0');
+  c0.style.background = mixHex('#14161F', '#F2F0EA', ck); c0.style.borderColor = ck ? rgba('#F2F0EA', ck) : 'rgba(255,255,255,.1)'; c0.style.color = ck > 0.5 ? '#0B0C12' : '#F2F0EA';
+  c0.style.transform += ' scale(' + (1 - 0.06 * bump(t, tc0 - 0.1, tc0 + 0.14)).toFixed(3) + ')';
+  $('recWrap').style.height = (G.recH * E.outCubic(seg(t, tc0 + 0.1, tc0 + 0.55))).toFixed(1) + 'px';
+  up($('rec'), t, tc0 + 0.12, 0.5);
+  const tr = TAPS[1][0];
+  $('rec').style.transform += ' scale(' + (1 - 0.03 * bump(t, tr - 0.1, tr + 0.15)).toFixed(3) + ')';
+  const tsg = TAPS[2][0];
+  $('hOut').textContent = t > tsg + 0.02 ? 'Haut-parleur' : 'Casque';
+
+  const pl = $('player'), open = seg(t, tr + 0.05, tr + 0.5);
+  if (show(pl, t > tr + 0.05)) {
+    pl.style.opacity = clamp(open * 2).toFixed(3);
+    pl.style.transform = 'translateY(' + ((1 - E.outCubic(open)) * 70).toFixed(1) + 'px) scale(' + (0.97 + 0.03 * E.outCubic(open)).toFixed(4) + ')';
+    const amp = 0.25 + 0.75 * (1 - Math.exp(-Math.max(0, t - tr - 0.15) * 2.4));
+    drawViz(t, '#5EE0B4', 396, 10, amp * (1 + 0.25 * kick));
+    $('pLeft').textContent = fmt(900 - Math.max(0, t - tr - 0.5));
+    const sk = E.inOutCubic(seg(t, tsg + 0.02, tsg + 0.3));
+    $('segKnob').style.transform = 'translateX(calc(' + (sk * 100).toFixed(2) + '% + ' + (sk * 4).toFixed(2) + 'px))';
+    $('segA').style.color = sk < 0.5 ? '#0B0C12' : 'rgba(242,240,234,.7)';
+    $('segB').style.color = sk >= 0.5 ? '#0B0C12' : 'rgba(242,240,234,.7)';
+    const bk2 = seg(t, tsg + 0.05, tsg + 0.33);
+    $('beatA').style.opacity = (1 - bk2).toFixed(3); $('beatA').style.transform = 'translateY(' + (-8 * bk2).toFixed(1) + 'px)';
+    $('beatB').style.opacity = bk2.toFixed(3); $('beatB').style.transform = 'translateY(' + (8 * (1 - bk2)).toFixed(1) + 'px)';
+    // highlight ring on the beat label: binaural first, then isochronic
+    const hl = $('hl'), h1 = Math.min(E.outCubic(seg(t, 12.85, 13.2)), 1 - seg(t, 14.1, 14.3)), h2 = Math.min(E.outCubic(seg(t, 14.75, 15.1)), 1 - seg(t, 15.95, 16.15));
+    const k = Math.max(h1, h2);
+    if (show(hl, k > 0)) {
+      const w = G.beatTextW + 28, sp = 1 + 0.08 * (1 - k);
+      hl.style.left = (195 - w / 2) + 'px'; hl.style.top = (G.beat.y - 7) + 'px'; hl.style.width = w + 'px'; hl.style.height = (G.beat.h + 14) + 'px';
+      hl.style.opacity = k.toFixed(3); hl.style.transform = 'scale(' + sp.toFixed(3) + ')';
+    }
+  }
+
+  const tap = TAPS.slice(0, 3).find(([tt]) => t > tt - 0.6 && t < tt + 0.55), tch = $('touch'), rp = $('ripple');
+  show(rp, !!tap);
+  if (show(tch, !!tap)) {
+    const [tt, what] = tap;
+    const tg = what === 'chip' ? G.chip : what === 'rec' ? G.rec : G.seg;
+    const px = tg.x + tg.w * (what === 'rec' ? 0.62 : 0.5), py = tg.y + tg.h * 0.5;
+    const k = E.outCubic(seg(t, tt - 0.6, tt - 0.12)), op = seg(t, tt - 0.6, tt - 0.4) * (1 - seg(t, tt + 0.1, tt + 0.3));
+    const x = px + 80 * (1 - k), y = py + 120 * (1 - k), sc = 1 - 0.2 * bump(t, tt - 0.1, tt + 0.14);
+    tch.style.transform = 'translate(' + (x - 27).toFixed(1) + 'px,' + (y - 27).toFixed(1) + 'px) scale(' + sc.toFixed(3) + ')';
+    tch.style.opacity = op.toFixed(3);
+    const rk = seg(t, tt, tt + 0.5);
+    rp.style.transform = 'translate(' + (px - 27).toFixed(1) + 'px,' + (py - 27).toFixed(1) + 'px) scale(' + (0.6 + 1.7 * E.outCubic(rk)).toFixed(3) + ')';
+    rp.style.opacity = (t >= tt ? 0.8 * (1 - rk) : 0).toFixed(3);
+  }
+}
+
+/* the app's own player visualiser (unchanged) */
+const vizC = $('viz'), vizX = vizC.getContext('2d');
+function drawViz(t, color, hz, beat, amp) {
+  const x = vizX, W = vizC.width, cx = W / 2, R = W * 0.3, col = hex(color);
+  x.clearRect(0, 0, W, W);
+  for (let i = 0; i < 4; i++) { const k = ((t / 7 + i / 4) % 1), rr = R * (0.9 + k * 0.75);
+    x.strokeStyle = 'rgba(' + col + ',' + (0.35 * (1 - k) * amp).toFixed(3) + ')'; x.lineWidth = W * 0.004; x.beginPath(); x.arc(cx, cx, rr, 0, 6.2832); x.stroke(); }
+  const lobes = 3 + Math.round(hz / 150), beatV = beat ? Math.min(1, beat / 20) : 0.3;
+  for (let L = 2; L >= 0; L--) {
+    x.beginPath();
+    for (let i = 0; i <= 180; i++) { const th = i / 180 * 6.2832, d = Math.sin(lobes * th + t * 0.4 + L * 1.2) * 0.045 + Math.sin((lobes + 2) * th - t * 0.25 + L) * 0.025 * beatV;
+      const rr = R * (1 + L * 0.12) * (1 + d * amp * 1.6), px = cx + Math.cos(th) * rr, py = cx + Math.sin(th) * rr; i ? x.lineTo(px, py) : x.moveTo(px, py); }
+    x.closePath();
+    if (L === 0) { const g = x.createRadialGradient(cx - R * 0.3, cx - R * 0.35, R * 0.1, cx, cx, R * 1.15); g.addColorStop(0, 'rgba(255,255,255,.18)'); g.addColorStop(1, 'rgba(' + col + ',.08)'); x.fillStyle = g; x.fill();
+      x.strokeStyle = 'rgba(' + col + ',' + (0.5 + 0.4 * amp).toFixed(2) + ')'; x.lineWidth = W * 0.006; x.stroke(); }
+    else { x.strokeStyle = 'rgba(' + col + ',' + (0.12 + 0.08 * (2 - L)).toFixed(2) + ')'; x.lineWidth = W * 0.004; x.stroke(); }
+  }
+}
+
+/* EXPLAINER: left ear on X, right ear on Y, the figure turns at the beat frequency (slowed ×20) */
+const EX = { X: 700, Y: 1030, S: 300, R: 268, FV: 0.9, DV: 0.5, TW: 1.5 };
+function explPhase(t) { return Math.PI / 2 + TAU * EX.DV * (t - T_EXPL); }
+function renderExplainer(t, kick) {
+  const on = t > 16.55 && t < T_OUT + 0.7;
+  show($('xl'), t > T_EXPL && t < T_OUT + 0.1);
+  if (!on) return;
+  const vin = seg(t, 16.6, 16.9), vout = E.inCubic(seg(t, T_OUT - 0.25, T_OUT + 0.05));
+  const al = vin * (1 - vout);
+  graticule(EX.X, EX.Y, EX.S, seg(t, 16.6, 17.2), al);
+  // the ellipse itself, then it becomes the ring around the logo
+  const mk = E.inOutCubic(seg(t, T_OUT - 0.25, T_OUT + 0.4));
+  let ph = explPhase(t);
+  const tgt = Math.PI / 2 + TAU * Math.round((explPhase(T_OUT) - Math.PI / 2) / TAU);
+  ph = lerp(ph, tgt, mk);
+  const amp = E.outBack(seg(t, 16.62, 17.15));
+  const X = lerp(EX.X, OUT.X, mk), Y = lerp(EX.Y, OUT.Y, mk), R = lerp(EX.R * amp, OUT.R * ringBreath(t, kick), mk);
+  const col = mixHex('#5EE0B4', '#FF8A6B', mk);
+  if (t < T_OUT + 0.4) beam(lis(1, 1, ph, 700), X, Y, R, R, col, 0.95 + 0.4 * kick * mk);
+  if (mk >= 1 || al <= 0.001) return;
+  // the two channels, drawn like an XY construction: left above (sweeps X), right on the side (sweeps Y)
+  const sk = E.outCubic(seg(t, 16.85, 17.35)) * al, n = 260, th = TAU * EX.FV;
+  const top = EX.Y - EX.S - 40, left = EX.X - EX.S - 40;
+  const PL = new Float32Array(2 * n), PR = new Float32Array(2 * n);
+  for (let i = 0; i < n; i++) {
+    const tau = i / (n - 1) * EX.TW * sk, tt = t - tau;
+    PL[2 * i] = Math.sin(th * tt + explPhase(tt)); PL[2 * i + 1] = tau / EX.TW;
+    PR[2 * i] = tau / EX.TW; PR[2 * i + 1] = Math.sin(th * tt);
+  }
+  // map to screen through beam(): X strip uses x = sin, y = time going up; Y strip uses x = time going left
+  beamXY(PL, (u, v) => [EX.X + EX.R * u, top - v * 230], '#5EC8FF', 0.9 * al);
+  beamXY(PR, (u, v) => [left - u * 230, EX.Y - EX.R * v], '#FFB547', 0.9 * al);
+  // projections from each channel to the spot
+  const hx = EX.X + EX.R * Math.sin(th * t + explPhase(t)), hy = EX.Y - EX.R * Math.sin(th * t);
+  const pk = seg(t, 17.2, 17.6) * al;
+  if (pk > 0) {
+    ctx.save(); ctx.setLineDash([10, 12]); ctx.lineWidth = 2;
+    ctx.strokeStyle = rgba('#5EC8FF', 0.5 * pk); ctx.beginPath(); ctx.moveTo(hx, top); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.strokeStyle = rgba('#FFB547', 0.5 * pk); ctx.beginPath(); ctx.moveTo(left, hy); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.restore();
+    dot(hx, top, '#5EC8FF', pk, 30); dot(left, hy, '#FFB547', pk, 30); dot(hx, hy, '#F2F0EA', pk, 40);
+  }
+  up($('xlL'), t, 16.95, 0.5, 14); up($('xlR'), t, 17.05, 0.5, 14); up($('xlS'), t, 17.4, 0.5, 10);
+  up($('xlD'), t, 18.05, 0.5, 20);
+  const xo = 1 - E.inCubic(seg(t, T_OUT - 0.3, T_OUT));
+  ['xlL', 'xlR', 'xlS', 'xlD'].forEach(id => { $(id).style.opacity = (+$(id).style.opacity * xo).toFixed(3); });
+}
+function beamXY(P, map, col, I) {
+  const Q = new Float32Array(P.length);
+  for (let i = 0; i < P.length; i += 2) { const [x, y] = map(P[i], P[i + 1]); Q[i] = x; Q[i + 1] = -y; }
+  beam(Q, 0, 0, 1, 1, col, I, 0.8);
+}
+
+/* OUTRO: the ring frames the logo, call to action, then the screen switches off like a CRT */
+const OUT = { X: 540, Y: 800, R: 300 };
+const ringBreath = (t, kick) => 1 + 0.012 * Math.sin(t * 2.2) + 0.03 * kick;
+function renderOutro(t, kick) {
+  const on = show($('brand'), t > T_OUT - 0.1);
+  if (!on) return;
+  const s = t - T_OUT, br = ringBreath(t, kick);
+  if (t >= T_OUT + 0.4) beam(lis(1, 1, Math.PI / 2, 700), OUT.X, OUT.Y, OUT.R * br, OUT.R * br, '#FF8A6B', 0.95 + 0.4 * kick);
+  const r2 = E.outBack(seg(s, 0.2, 0.9));
+  beam(lis(1, 1, Math.PI / 2 + 0.5 * Math.sin(s * 1.3), 700), OUT.X, OUT.Y, 392 * r2, 392 * r2, '#C78BFF', 0.42, 0.8);
+  const lk = seg(s, 0.15, 0.7), le = E.outBack(lk);
+  $('logo').style.opacity = clamp(lk * 2).toFixed(3);
+  $('logo').style.transform = 'scale(' + ((0.6 + 0.4 * le) * (1 + 0.02 * Math.sin(t * 2.2))).toFixed(4) + ')';
+  rise($('word'), t, T_OUT + 0.45, 99, 0.8);
+  up($('tag'), t, T_OUT + 0.75, 0.7, 26);
+  const k = seg(t, T_CTA, T_CTA + 0.45), press = bump(t, 22.1, 22.4);
+  $('cta').style.opacity = clamp(k * 1.8).toFixed(3);
+  $('cta').style.transform = 'scale(' + ((0.7 + 0.3 * E.outBack(k)) * (1 - 0.05 * press)).toFixed(4) + ')';
+  up($('disc'), t, T_CTA + 0.35, 0.8, 12);
+}
+
+function renderCaps(t) {
+  CAPS.forEach((c, i) => {
+    const on = t > c[0] - 0.05 && t < c[1] + 0.05;
+    show($('c' + i + 'a').parentNode.parentNode, on);
+    if (!on) return;
+    rise($('c' + i + 'a'), t, c[0], c[1], 0.6, 0.26);
+    rise($('c' + i + 'b'), t, c[0] + 0.07, c[1], 0.6, 0.26);
+  });
+}
+
+/* camera punch on the two impacts, white bloom, CRT switch-off */
+function renderWorld(t) {
+  const w = $('world'), fl = $('flash'), crt = $('crt');
+  const punch = Math.max(Math.exp(-Math.max(0, t - T_DROP) / 0.16) * (t >= T_DROP ? 1 : 0), Math.exp(-Math.max(0, t - T_OUT) / 0.16) * (t >= T_OUT ? 1 : 0));
+  const k1 = E.inCubic(seg(t, T_CRT, T_CRT + 0.22)), k2 = E.inOutCubic(seg(t, T_CRT + 0.22, T_CRT + 0.42)), k3 = seg(t, T_CRT + 0.42, T_CRT + 0.8);
+  let tf = 'scale(' + (1 + 0.018 * punch).toFixed(4) + ')';
+  if (k1 > 0) tf = 'scale(' + (1 + 0.04 * k1).toFixed(4) + ',' + Math.max(0.004, 1 - k1).toFixed(4) + ')';
+  w.style.transform = tf;
+  w.style.filter = k1 > 0 ? 'brightness(' + (1 + 2.2 * k1).toFixed(2) + ')' : 'none';
+  w.style.visibility = k1 >= 1 ? 'hidden' : 'visible';
+  fl.style.background = 'radial-gradient(70% 50% at 50% 50%, rgba(255,246,236,' + (0.22 * punch).toFixed(3) + '), transparent)';
+  if (show(crt, k1 > 0.6 && k3 < 1)) {
+    const wpx = lerp(1124, 14, k2), h = lerp(8, 14, k2), a = (k1 >= 1 ? 1 : seg(k1, 0.6, 1)) * (1 - k3);
+    crt.style.width = wpx + 'px'; crt.style.height = h + 'px';
+    crt.style.transform = 'translate(' + (540 - wpx / 2).toFixed(1) + 'px,' + (960 - h / 2).toFixed(1) + 'px)';
+    crt.style.background = 'rgba(255,248,240,' + a.toFixed(3) + ')';
+    crt.style.boxShadow = '0 0 24px 6px ' + rgba('#FF8A6B', 0.7 * a) + ', 0 0 80px 20px ' + rgba('#FF8A6B', 0.3 * a);
+  }
+}
+
+/* ---------- boot: render mode (frame export) or live player ---------- */
+const params = new URLSearchParams(location.search), RENDER = params.has('render');
+let stageScale = 1;
+function fit() {
+  if (RENDER) return;
+  stageScale = Math.min(innerWidth / 1080, (innerHeight - 76) / 1920);
+  const st = $('stage');
+  st.style.transform = 'scale(' + stageScale + ')';
+  st.style.left = ((innerWidth - 1080 * stageScale) / 2) + 'px';
+  st.style.top = Math.max(0, (innerHeight - 76 - 1920 * stageScale) / 2) + 'px';
+}
+if (RENDER) document.body.classList.add('render');
+fit(); addEventListener('resize', fit);
+
+window.CUES = CUES; window.DUR = DUR;
+window.__seek = t => render(t);
+window.__ready = (async () => {
+  await document.fonts.ready;
+  await Promise.all([...document.images].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+  $('sbk').style.display = 'none';
+  measure(); render(params.has('t') ? +params.get('t') : 0);
+  return true;
+})();
+
+if (!RENDER) {
+  const audio = new Audio(), src = '{{AUDIO}}', hasAudio = src.indexOf('data:') === 0;
+  if (hasAudio) { audio.src = src; audio.preload = 'auto'; } else $('bSound').style.display = 'none';
+  let playing = !params.has('t'), soundOn = false, base = performance.now(), cur = params.has('t') ? +params.get('t') : 0;
+  const setT = t => { cur = ((t % DUR) + DUR) % DUR; base = performance.now() - cur * 1000; if (soundOn) audio.currentTime = cur; };
+  const syncBtn = () => { $('iPause').style.display = playing ? '' : 'none'; $('iPlay').style.display = playing ? 'none' : ''; $('bPlay').setAttribute('aria-label', playing ? 'Pause' : 'Lecture'); };
+  $('bPlay').onclick = () => { playing = !playing; setT(cur); if (soundOn) playing ? audio.play() : audio.pause(); syncBtn(); };
+  $('bSound').onclick = () => { soundOn = !soundOn; $('bSound').textContent = 'Son : ' + (soundOn ? 'on' : 'off'); $('bSound').setAttribute('aria-pressed', soundOn);
+    if (soundOn) { audio.currentTime = cur; if (playing) audio.play(); } else audio.pause(); };
+  const seekAt = e => { const r = $('bar').getBoundingClientRect(); setT(clamp((e.clientX - r.left) / r.width) * DUR); };
+  let drag = false;
+  $('bar').onpointerdown = e => { drag = true; $('bar').setPointerCapture(e.pointerId); seekAt(e); };
+  $('bar').onpointermove = e => { if (drag) seekAt(e); };
+  $('bar').onpointerup = () => { drag = false; };
+  $('bar').onkeydown = e => { if (e.key === 'ArrowRight') setT(cur + 1); if (e.key === 'ArrowLeft') setT(cur - 1); };
+  addEventListener('keydown', e => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); $('bPlay').click(); } });
+  syncBtn();
+  window.__ready.then(() => {
+    const loop = now => {
+      if (playing) {
+        cur = soundOn && !audio.paused ? audio.currentTime : (now - base) / 1000;
+        if (cur >= DUR) { setT(0); if (soundOn) audio.play(); }
+      }
+      render(cur);
+      $('fill').style.width = (cur / DUR * 100).toFixed(2) + '%'; $('time').textContent = fmt(cur);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  });
+}
+</script>
+</body>
+</html>

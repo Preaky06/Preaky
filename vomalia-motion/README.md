@@ -2,6 +2,8 @@
 
 Vidéo de présentation de l'app mobile Vomalia, format vertical 9:16 (1080×1920), 33,5 s, 30 i/s, avec bande-son.
 
+Une deuxième version, plus courte et rythmée (« Tu vois ce que tu entends », 24,6 s, 100 BPM), est dans [`v2/`](v2/README.md).
+
 - `vomalia-motion.mp4` : la vidéo finale (Reels, TikTok, Stories, Shorts).
 - `vomalia-motion.html` : la même animation, jouable dans un navigateur (barre de lecture, bouton « Son »). Fichier autonome.
 
