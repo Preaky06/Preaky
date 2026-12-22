@@ -120,7 +120,7 @@ export class Story {
       qui: P(printTex([{ s: 'QUI', px: 800, gap: 90 }, { s: 'MENT ?', px: 800 }], 2048), { z: 0, w: 5.4, ink: cream, glow: 0.05 }),
       demasq: P(printTex([{ s: 'DÉMASQUÉE !', px: 520 }], 2048, 90), { z: 2.95, w: 3.15, ink: cream, glow: 0.1 }),
       vote: P(printTex([{ s: 'VOTE.', px: 900 }], 2048), { z: 2.95, w: 3.5, ink: cream, glow: 0.05 }),
-      owl: P(printTex([{ s: 'LA CHOUETTE', px: 500, gap: 80 }, { s: 'LA REPÈRE.', px: 560 }], 2048, 100), { z: 3.7, w: 3.4, ink: '#ffd76a', glow: 0.18 }),
+      owl: P(printTex([{ s: 'LA CHOUETTE', px: 500, gap: 205 }, { s: 'LA REPÈRE.', px: 560 }], 2048, 100), { z: 3.7, w: 3.3, ink: '#ffd76a', glow: 0.18 }),
       tag: P(printTex([{ s: 'QUIZ D’INFILTRATION', px: 150, font: 'Mono', weight: 700, track: 12, cap: 0.73 }], 2048, 24), { z: 1.5, w: 7.2, ink: '#ffb547', glow: 0.35 }),
       cta: P(printTex([{ s: 'CRÉE TON OPÉRATION', px: 270, pill: 78, track: 6, solid: true }], 2048, 90), { z: 4.05, w: 7.0, ink: '#c8163a', glow: 0.12 }),
       ctaT: P(printTex([{ s: 'CRÉE TON OPÉRATION', px: 270, track: 6 }], 2048, 90), { z: 4.05, w: 7.0, ink: '#fff6ea', glow: 0.25 }),
@@ -211,6 +211,7 @@ export class Story {
         if (t > 11.5 && t < T.burst) { rz += 0.12 * pre * Math.sin(t * 74); rx += 0.1 * pre * Math.sin(t * 61 + 1); }
         if (boom > 0) { y = 27 * boom - 9 * boom * boom + 1.3; x = 4.2 * boom; z = -1.5 * boom; rx = boom * 9; rz = boom * 5; }
       } else if (boom > 0 && t < 13.6) { const l = Math.hypot(x, z), k = wobble(t, T.burst + l * 0.03, 2.6, 4) * 0.5; rx += (z / l) * k; rz -= (x / l) * k; y += Math.max(0, Math.sin(Math.PI * seg(t, T.burst + l * 0.02, T.burst + 0.3 + l * 0.02))) * 0.6; }
+      if (i === 4 && boom > 0) x += 2.35 * outCubic(seg(t, T.burst, T.burst + 0.32)); // le souffle écarte le pion violet, sinon il dépasse du crâne de la taupe
       g.visible = !(i === 0 && boom > 1.2 && t < 15.6);
       if (t > 13.45 && t < 15.6) { // la chouette se pose sur le pion violet ; les autres s'effacent
         if (i === 4) { const k = inOut(seg(t, 13.45, 13.75)); x = lerp(x, 0, k); z = lerp(z, -1.6, k); y = Math.max(0, S.heights.sample(x, z).h) - 0.09 * wobble(t, T.owlLand, 5, 9); } else { const k = inOut(seg(t, 13.45, 13.85)); x *= 1 + 0.35 * k; z = lerp(z, z - 1.4, k); }
