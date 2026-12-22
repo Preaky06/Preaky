@@ -1,0 +1,12 @@
+{
+  "name": "sneaky-film",
+  "private": true,
+  "type": "module",
+  "description": "Film de lancement Sneaky (20 s, 1080×1920) : scène 3D rendue image par image.",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --format=iife --outfile=build/film.js --loader:.json=json",
+    "render": "npm run build && node render.mjs film"
+  },
+  "dependencies": { "three": "0.180.0" },
+  "devDependencies": { "esbuild": "^0.25.0" }
+}

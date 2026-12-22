@@ -129,6 +129,22 @@ pip install fonttools brotli uharfbuzz pillow
 python3 docs/logo/build.py && node docs/logo/export.mjs
 ```
 
+### Film de lancement (3D, 20 s)
+
+`docs/film/` contient le film vertical de 20 s (1080×1920, 30 i/s) : un seul plan-séquence sur une table de jeu, où la taupe file sous la nappe avant d'être démasquée. Tout est écrit en code : modèles, nappe déformable, lumière, musique et bruitages.
+
+```bash
+cd docs/film && npm install
+npm run build && node render.mjs stills 0.7,12.9,19.3 0.33 6   # contrôle rapide de quelques images → build/stills.png
+for i in 0 1 2 3; do node render.mjs film --from $i --step 4 --spp 14 --iscale 0.9 & done; wait   # 600 images, ~15 min sur 4 cœurs
+pip install tinysoundfont --no-deps && pip install scipy
+python3 audio/build.py chemin/GeneralUser-GS.sf2                # musique, bruitages, voix recalée → build/mix.wav
+./mux.sh                                                         # sneaky-film.mp4, version sans voix, couverture
+```
+
+- Les moments clés sont dans `T` (`src/story.js`) ; `audio/build.py` reprend les mêmes repères. 108 BPM : 9 mesures font 20,000 s, la musique boucle juste.
+- Crédits et licences des sons : `docs/film/credits-sons.md`.
+
 ### Teaser vidéo (motion design)
 
 `docs/teaser/teaser.html` est le teaser vertical de 15 s (1080×1920, TikTok / Reels / Stories) : ouvrez-le dans un navigateur pour le voir tourner en boucle, ou ajoutez `?t=8.5` pour figer un instant. Pour produire le MP4 :

@@ -5,3 +5,6 @@ dist/
 docs/teaser/*.mp4
 docs/logo-kit.zip
 docs/logo/__pycache__/
+docs/film/node_modules/
+docs/film/build/
+docs/film/*.mp4
