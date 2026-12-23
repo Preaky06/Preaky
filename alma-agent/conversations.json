@@ -3,9 +3,9 @@
   "bonjour_hugo": {"agent": "Hugo", "lines": [["agent", "Bonjour, moi c'est Hugo. | Raconte-moi ton métier, et je m'occupe du reste."]]},
 
   "matin": {"agent": "Alma", "client": "karim", "lines": [
-    ["client", "Alma, j'ai deux minutes avant le service. | Qu'est-ce que je dois savoir ?"],
-    ["agent", "Trois choses. | Ce soir, on est complet, et la table de six a une allergie aux noix. | La cuisine est prévenue."],
-    ["agent", "Le poissonnier livrera à dix heures, au lieu de neuf heures. | Et le traiteur n'a toujours pas payé sa facture."],
+    ["client", "Alma, il me reste deux minutes avant le service. | Qu'est-ce que je dois savoir ?"],
+    ["agent", "Il y a trois choses à savoir. | Ce soir, on est complet, et la table de six a une allergie aux noix. | La cuisine est prévenue."],
+    ["agent", "Ta livraison de poisson arrive une heure plus tard, à dix heures. | Et le traiteur n'a toujours pas payé sa facture."],
     ["client", "D'accord. Relance le traiteur, et demande à Sofia d'arriver plus tard."],
     ["agent", "C'est noté. | J'appelle le traiteur ce matin, et je préviens Sofia tout de suite."],
     ["client", "Merci Alma, ça m'enlève un poids."]
@@ -16,13 +16,13 @@
     ["tiers", "Cabinet dentaire, bonjour."],
     ["agent", "Bonjour madame. Je suis Hugo, l'assistant virtuel de Léa Martin. | Je cherche un rendez-vous pour elle, jeudi, entre midi et quatorze heures."],
     ["tiers", "Jeudi, je peux vous proposer treize heures."],
-    ["agent", "Treize heures, c'est parfait. Merci beaucoup madame."],
-    ["agent", "C'est fait, Léa. | Jeudi, treize heures. | Le rendez-vous est dans ton agenda, et le créneau est bloqué au salon."],
+    ["agent", "C'est parfait, merci beaucoup madame."],
+    ["agent", "C'est fait, Léa. | Tu as rendez-vous jeudi, à treize heures. | Le rendez-vous est dans ton agenda, et le créneau est bloqué au salon."],
     ["client", "Merci Hugo, tu me sauves la semaine."]
   ]},
   "devis": {"agent": "Alma", "client": "karim", "lines": [
-    ["client", "Alma, je sors de chez madame Petit. | Il faut changer son chauffe-eau."],
-    ["agent", "Comme chez monsieur Roux, le mois dernier. | Je reprends le même modèle, et ton tarif de pose. | Je compte aussi le déplacement ?"],
+    ["client", "Alma, je sors de chez madame Petit. | Il faut remplacer la chaudière."],
+    ["agent", "Comme chez monsieur Roux, le mois dernier. | Je reprends le même modèle, avec tes tarifs. | Je compte aussi le déplacement ?"],
     ["client", "Oui, et tu lui envoies aujourd'hui."],
     ["agent", "Le devis est prêt. | Vérifie le montant sur ton téléphone, et je l'envoie."],
     ["client", "C'est bon pour moi, tu peux envoyer."],
@@ -31,7 +31,7 @@
   "client": {"agent": "Hugo", "client": "4", "lines": [
     ["agent", "Salon Camille, bonjour. Je suis Hugo, l'assistant virtuel du salon. | Je vous écoute."],
     ["client", "Bonjour, je voudrais une couleur samedi, si c'est possible."],
-    ["agent", "Pour une couleur, il faut compter deux heures. | Samedi, je peux vous prendre à quatorze heures."],
+    ["agent", "Pour une couleur, il faut compter deux heures. | Pour samedi, je peux vous prendre à quatorze heures."],
     ["client", "Quatorze heures, c'est très bien."],
     ["agent", "C'est réservé, samedi à quatorze heures. | Vous recevrez un message la veille."],
     ["client", "Merci beaucoup, à samedi."]
@@ -42,7 +42,7 @@
   "m_artisan": {"agent": "Alma", "lines": [["agent", "Une fuite, je te passe l'appel tout de suite. | Un devis, je prends l'adresse, et je cale une visite."]]},
   "m_immobilier": {"agent": "Alma", "lines": [["agent", "Avant une visite, je demande le budget et le financement. | Tu ne te déplaces plus pour rien."]]},
   "m_garage": {"agent": "Alma", "lines": [["agent", "Pour une révision, je demande la plaque et le kilométrage. | Et j'appelle le client quand sa voiture est prête."]]},
-  "m_boutique": {"agent": "Alma", "lines": [["agent", "Un colis en retard, je vérifie le suivi avant de répondre. | Un remboursement, je te demande ton accord."]]},
+  "m_boutique": {"agent": "Alma", "lines": [["agent", "Un colis en retard, je vérifie le suivi avant de répondre. | Pour rembourser un client, je te demande ton accord."]]},
 
   "r_ecoute": {"deux": true, "lines": [["agent", "Oui, je t'écoute."]]},
   "r_rdv": {"deux": true, "lines": [["agent", "D'accord. Je regarde ton agenda, j'appelle, et je te donne l'heure."]]},

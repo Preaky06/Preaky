@@ -79,7 +79,7 @@ def monter():
                 d=int(t*SR); piste[d:d+len(y)]+=y; t+=len(y)/SR+(.1 if p[-1]=="," else .22)
             l["end"]=round(t-.22,2); L.append(l); t+=.22
         x=piste[:int((t+(-.15 if court else .1))*SR)]; ecrire(f"{B}/{n}.wav",x)
-        subprocess.run(["ffmpeg","-loglevel","error","-y","-i",f"{B}/{n}.wav","-af","highpass=f=70,acompressor=threshold=-20dB:ratio=2:attack=8:release=120,volume=5dB,alimiter=limit=0.8:level=false","-ar","24000","-ac","1","-b:a","56k",f"{ICI}/audio/{n}.mp3"],check=True)
+        subprocess.run(["ffmpeg","-loglevel","error","-y","-i",f"{B}/{n}.wav","-af","highpass=f=70,acompressor=threshold=-20dB:ratio=2:attack=8:release=120,volume=8dB,alimiter=limit=0.8:level=false","-ar","24000","-ac","1","-b:a","56k",f"{ICI}/audio/{n}.mp3"],check=True)
         e=rms(x,SR//20); e=np.minimum(9,np.round(e/max(.09,np.percentile(e,97))*9)).astype(int)
         out[n]={"duration":round(len(x)/SR,2),"env":"".join(map(str,e)),"lines":L,**({"appel":c["appel"]} if "appel" in c else {})}; print(n,out[n]["duration"],out[n].get("appel",""))
     json.dump(out,open(ICI+"/audio/voix.json","w"),ensure_ascii=False)
