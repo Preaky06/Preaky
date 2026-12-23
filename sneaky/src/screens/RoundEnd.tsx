@@ -5,6 +5,7 @@ import { TopBar } from '../components/Chrome.tsx';
 import { Journal } from '../components/Intel.tsx';
 import { Avatar, Countdown, ProgressBar, SectionTitle, Stamp } from '../components/ui.tsx';
 import { useGame, useOnce, usePlayers } from '../lib/hooks.ts';
+import { rankOf } from '../lib/rank.ts';
 import { sfx } from '../lib/sound.ts';
 import { api } from '../net.ts';
 
@@ -15,11 +16,11 @@ export function Leaderboard({ deltas, limit }: { deltas?: Record<string, number>
   const sorted = [...g.players].sort((a, b) => b.score - a.score);
   return (
     <ol className="board">
-      {sorted.slice(0, limit ?? sorted.length).map((p, i) => {
+      {sorted.slice(0, limit ?? sorted.length).map((p) => {
         const d = deltas?.[p.id] ?? 0;
         return (
           <li key={p.id} className={`board-row ${p.id === g.me?.id ? 'board-me' : ''}`}>
-            <span className="board-rank">{i + 1}</span>
+            <span className="board-rank">{rankOf(p.score, sorted)}</span>
             <Avatar player={p} size={34} />
             <span className="board-name">{p.id === g.me?.id ? 'Toi' : p.name}</span>
             {deltas && d !== 0 && <span className={`board-delta ${d > 0 ? 'good' : 'bad'}`}>{signed(d)}</span>}

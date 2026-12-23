@@ -4,6 +4,7 @@ import { TopBar } from '../components/Chrome.tsx';
 import { AwardIcon, ICON } from '../components/icons.tsx';
 import { Avatar, ConfirmButton, SectionTitle } from '../components/ui.tsx';
 import { useGame, useOnce, usePlayers } from '../lib/hooks.ts';
+import { rankOf, winnerTitle } from '../lib/rank.ts';
 import { sfx } from '../lib/sound.ts';
 import { api } from '../net.ts';
 import { Leaderboard } from './RoundEnd.tsx';
@@ -15,7 +16,7 @@ export function GameEnd() {
   const isHost = g.me?.id === g.hostId;
   const podium = end.ranking.slice(0, 3);
   const order = [podium[1], podium[0], podium[2]].filter(Boolean);
-  const winner = podium[0] ? players[podium[0].id] : null;
+  const title = winnerTitle(end.ranking, Object.fromEntries(end.ranking.map((r) => [r.id, players[r.id]?.name])), g.me?.id);
 
   useOnce('game-end', () => sfx.success());
 
@@ -28,12 +29,12 @@ export function GameEnd() {
         ))}
       </div>
       <div className="head">
-        <h2 className="display display-xl">{!winner ? 'Partie terminée' : winner.id === g.me?.id ? 'Tu gagnes' : `${winner.name} gagne`}</h2>
+        <h2 className="display display-xl">{title}</h2>
       </div>
 
       <div className="podium">
         {order.map((r) => {
-          const rank = podium.indexOf(r) + 1;
+          const rank = rankOf(r.score, end.ranking);
           const p = players[r.id];
           return (
             <div key={r.id} className={`podium-col podium-${rank}`}>
