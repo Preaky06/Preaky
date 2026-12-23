@@ -1,328 +1,158 @@
 <div id="siteView">
 
 <nav id="nav">
-  <div class="wrap nav-in">
-    <a class="logo" href="#top" aria-label="Alma, retour en haut">
-      <span class="logo-script" role="img" aria-label="Alma.">Alma<span class="logo-dot" aria-hidden="true"></span></span>
-    </a>
-    <span class="nav-actions">
-      <a class="btn nav-client" href="#espace-client-app" data-open-dashboard>Espace client</a>
-      <a class="btn btn-accent nav-cta" href="#reserver">Essai gratuit</a>
-    </span>
+  <div class="nav-in">
+    <a class="logo" href="#top" aria-label="Alma, retour en haut"><span class="logo-script" role="img" aria-label="Alma.">Alma<span class="logo-dot" aria-hidden="true"></span></span></a>
+    <span class="nav-links"><a href="#echanges">Écouter</a><a href="#metier">Votre métier</a><a href="#tarifs">Tarifs</a></span>
+    <a class="btn btn-accent nav-cta" href="#espace-client-app" data-open-dashboard>Mon espace</a>
   </div>
 </nav>
 
-<!-- 1 · Hero -->
+<!-- 1 · Accueil : la sphère est le bouton -->
 <header class="hero" id="top">
-  <div class="hero-glow"></div>
-  <div class="wrap">
-    <span class="eyebrow"><span class="dot"></span>ACCUEIL TÉLÉPHONIQUE · 24 H/24</span>
-    <h1><span class="hero-logo">Alma<span class="logo-dot" aria-hidden="true"></span></span>, l'agent <span class="grad">IA</span> qui <span class="grad">répond</span> à vos appels</h1>
-    <p class="lead">Elle <strong>donne vos horaires, prend les réservations et les rendez-vous, répond aux questions simples</strong>. Dès qu'il faut quelqu'un de chez vous, elle passe l'appel, avec le résumé.</p>
-    <div class="hero-cta">
-      <a class="btn btn-accent" href="#conversation">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>
-        Écouter Alma au téléphone
-      </a>
-      <span class="hero-cta-row">
-        <a class="btn btn-white" href="#espace-client-app" data-open-dashboard>Espace client</a>
-        <a class="btn btn-outline" href="#tarifs">Tarifs</a>
-      </span>
-    </div>
-    <p class="hero-note">15 minutes gratuites à l'inscription · Au mois · Sans engagement</p>
+  <div class="fond" aria-hidden="true"></div>
+  <h1><span class="mot">Elle</span> <span class="mot">connaît</span> <span class="mot">votre</span> <span class="mot">métier.</span><br><span class="mot grad">Parlez-lui,</span> <span class="mot grad">c'est</span> <span class="mot grad">fait.</span></h1>
+  <p class="lead">Alma apprend votre activité, puis s'occupe de vos tâches et de vos appels. Vous demandez à voix haute, elle répond à voix haute.</p>
+  <div class="sphere-zone">
+    <div class="demandes" id="demandes" aria-hidden="true"></div>
+    <button type="button" class="sphere" id="sphere" aria-label="Écouter Alma se présenter"><canvas id="sphereCanvas" aria-hidden="true"></canvas><span class="sphere-ico" aria-hidden="true"></span></button>
   </div>
+  <p class="sous-titre" id="heroTexte" aria-live="polite"><span class="invite">Touchez la sphère pour l'écouter</span></p>
+  <div class="choix-voix" role="group" aria-label="Choisir la voix" id="choixVoix">
+    <button type="button" class="on" data-voix="alma" aria-pressed="true">Alma</button><button type="button" data-voix="hugo" aria-pressed="false">Hugo</button><i aria-hidden="true"></i>
+  </div>
+  <div class="hero-cta">
+    <a class="btn btn-white" href="#espace-client-app" data-open-dashboard>Créer mon espace</a>
+    <a class="btn btn-outline" href="#echanges">Écouter un échange</a>
+  </div>
+  <p class="hero-note">15 minutes offertes, sans engagement</p>
 </header>
 
-<!-- 2 · Quatre appels d'exemple -->
-<section class="dark conv-sec" id="conversation">
+<!-- 2 · Quatre échanges : une phrase à la fois, au centre -->
+<section class="nuit" id="echanges">
   <div class="wrap">
-    <div class="kicker reveal">Quatre appels d'exemple</div>
-    <h2 class="reveal">Votre client appelle. Écoutez la suite.</h2>
-    <p class="sub reveal">Alma ou Hugo décroche au nom de votre établissement, dit tout de suite être un assistant virtuel, puis règle la demande. Le quatrième appel montre le passage à une vraie personne.</p>
-
-    <div class="voice-picker scenes" role="group" aria-label="Choisir un appel d'exemple" id="scenes"></div>
-
-    <div class="conv-phone">
-      <div class="call-head">
-        <span class="avatar" id="demoAvatar" aria-hidden="true"><span class="avatar-script"><span id="demoInitial">A</span><span class="avatar-dot" aria-hidden="true"></span></span></span>
-        <span class="call-head-text"><b id="demoTitle"></b><span id="demoSubtitle"></span></span>
-        <span class="call-live"><span class="badge" id="demoBadgeWrap"><i></i><span id="demoBadge">PRÊT</span></span><time id="demoTimer">00:00</time></span>
+    <h2 class="rv">Vous parlez, elle agit.</h2>
+    <p class="sub rv">Quatre moments d'une journée de travail. Écoutez, puis regardez ce qui est fait.</p>
+    <div class="onglets rv" id="onglets" role="tablist" aria-label="Choisir un échange"></div>
+    <div class="scene rv" id="scene">
+      <div class="gens" id="gens">
+        <div class="pers" data-role="client"><span class="rond" id="rondClient"></span><b id="nomClient"></b><small id="roleClient"></small></div>
+        <svg class="fil" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20H200"/><path class="flux" d="M0 20H200"/></svg>
+        <div class="pers" data-role="agent"><span class="rond agent"><span class="logo-script" id="rondAgent">A</span></span><b id="nomAgent"></b><small>agent IA</small></div>
+        <svg class="fil fil-tiers" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20H200"/><path class="flux" d="M0 20H200"/></svg>
+        <div class="pers pers-tiers" data-role="tiers"><span class="rond"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h3l1.5 4.2-2 1.5a12 12 0 0 0 5.8 5.8l1.5-2 4.2 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2z"/></svg></span><b>Cabinet dentaire</b><small id="etatTiers">au téléphone</small></div>
       </div>
-      <div class="wave paused" id="demoWave" aria-hidden="true"></div>
-      <div class="speaking-line" id="speakingLine" aria-hidden="true"><span class="talk-dots"><i></i><i></i><i></i></span><span id="speakingText">PRÊT À ÉCOUTER</span></div>
-      <div class="conv-transcript" id="demoTranscript" aria-live="polite"></div>
-      <div class="live-steps" id="liveSteps" aria-label="Étapes de l’appel en direct"></div>
-      <div class="conv-summary" id="demoSummary"></div>
-      <div class="conv-controls">
-        <button class="play-btn" id="playBtn" aria-label="Écouter l’appel">
-          <svg id="playIcon" width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>
-        </button>
-        <button class="restart-btn" id="restartBtn" aria-label="Recommencer l’appel depuis le début">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.3"/><path d="M3 4v5h5"/></svg>
-        </button>
-        <div class="demo-progress" id="demoProgressBar" role="slider" aria-label="Avancement de l'écoute" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><i id="demoProgress"></i></div>
-        <span class="demo-time" id="demoTime">0:00</span>
-        <span class="demo-status" id="demoStatus"></span>
+      <div class="barres" id="barres" aria-hidden="true"></div>
+      <p class="replique" id="replique" aria-live="polite"></p>
+      <div class="lecteur">
+        <button type="button" class="jouer" id="jouer" aria-label="Écouter l'échange"><svg id="jouerIco" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+        <div class="avance" id="avance" role="slider" tabindex="0" aria-label="Avancement de l'écoute" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="avanceFil"></i></div>
+        <span class="temps" id="temps">0:00</span>
       </div>
-      <audio id="almaAudio" preload="metadata"></audio>
+      <ul class="faits" id="faits" aria-label="Ce qui est fait à la fin"></ul>
     </div>
-    <p class="conv-credit">Appels scénarisés, établissements fictifs, voix de synthèse.</p>
+    <p class="mention">Échanges scénarisés, personnes fictives, voix de synthèse.</p>
   </div>
 </section>
 
-<!-- 3 · Pour quels métiers -->
-<section id="metiers">
+<!-- 3 · Votre métier : ce qu'elle retient tourne autour d'elle -->
+<section id="metier">
   <div class="wrap">
-    <div class="kicker reveal">Pour quels métiers</div>
-    <h2 class="reveal">On vous appelle pour quoi ?</h2>
-    <p class="sub reveal">Choisissez votre activité : voici les demandes qu'Alma règle seule, et celles qu'elle vous passe.</p>
-    <div class="job-chips reveal" id="jobChips" role="group" aria-label="Choisir une activité"></div>
-    <div class="job-card reveal" id="jobCard" aria-live="polite"></div>
+    <h2 class="rv">Elle apprend votre milieu.</h2>
+    <p class="sub rv">Vos horaires, vos prix, vos habitudes, ce qui demande votre accord. Choisissez un métier, elle vous dit comment elle s'y prend.</p>
+    <div class="onglets clair rv" id="metiers" role="group" aria-label="Choisir un métier"></div>
+    <div class="orbite rv" id="orbite">
+      <svg class="liens" id="liens" aria-hidden="true"></svg>
+      <div class="savoirs" id="savoirs"></div>
+      <button type="button" class="noyau" id="noyau" aria-label="Écouter Alma parler de ce métier"><span class="logo-script">A<span class="logo-dot"></span></span><i></i><i></i></button>
+    </div>
+    <p class="replique encre" id="metierTexte" aria-live="polite"></p>
   </div>
 </section>
 
-<!-- 4 · Ce qu'elle sait faire -->
-<section id="expertise">
+<!-- 4 · Tâches -->
+<section class="bandes" id="taches">
   <div class="wrap">
-    <div class="kicker reveal">Ce qu'elle sait faire</div>
-    <h2 class="reveal">Les appels qui vous interrompent, réglés un par un.</h2>
-    <div class="skills">
-      <div class="skill" style="--i:0">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.2l3.4 2"/></svg>
-        <div><b>Horaires et infos pratiques</b><p>Ouverture le dimanche, adresse, parking, tarifs, moyens de paiement : elle répond avec <strong>les informations que vous avez remplies</strong>, et seulement celles-là.</p></div>
-      </div>
-      <div class="skill" style="--i:1">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17M9 15l2.2 2.2L15.2 13"/></svg>
-        <div><b>Réservations et rendez-vous</b><p>Jour, heure, nombre de personnes, nom : elle propose un autre créneau si c'est complet, puis <strong>répète tout avant de confirmer</strong>.</p></div>
-      </div>
-      <div class="skill" style="--i:2">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13l-3.5-3.5M20 15H7l3.5 3.5"/></svg>
-        <div><b>Décaler ou annuler</b><p>Le client rappelle pour changer d'heure : elle retrouve le rendez-vous à son nom, le déplace et <strong>libère l'ancien créneau</strong>.</p></div>
-      </div>
-      <div class="skill" style="--i:3">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.6"/><path d="M2.8 20c.6-3.8 3-5.8 6.2-5.8 1.6 0 3 .5 4.1 1.5M15 18h6.5M18.7 15l3 3-3 3"/></svg>
-        <div><b>Passer à un humain</b><p>Réclamation, devis, urgence, ou simplement « je veux parler à quelqu'un » : elle transfère <strong>sans insister</strong>, et votre équipe sait déjà pourquoi on l'appelle.</p></div>
-      </div>
-      <div class="skill" style="--i:4">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v11H10l-4.5 3.8v-3.8H4z"/><path d="M8 9.5h8M8 12.8h5"/></svg>
-        <div><b>Prendre un message</b><p>Personne n'est disponible : elle note le nom, le numéro et la raison de l'appel. Vous rappelez <strong>en sachant quoi dire</strong>.</p></div>
-      </div>
-      <div class="skill" style="--i:5">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
-        <div><b>Le soir, le dimanche, en plein service</b><p>Elle décroche quand vous ne pouvez pas, y compris <strong>quand plusieurs clients appellent en même temps</strong>.</p></div>
-      </div>
-    </div>
+    <h2 class="rv">Demandez comme à un collègue.</h2>
+    <p class="sub rv">Une phrase suffit. S'il lui manque une information, elle vous la demande.</p>
+  </div>
+  <div class="defile" id="defile1"></div>
+  <div class="defile envers" id="defile2"></div>
+  <div class="wrap trio">
+    <article class="rv"><span class="picto" data-p="tel"></span><h3>Le téléphone</h3><p>Elle prend vos rendez-vous, répond à vos clients et rappelle ceux que vous avez manqués.</p></article>
+    <article class="rv"><span class="picto" data-p="doc"></span><h3>Le bureau</h3><p>Elle prépare devis, factures et messages avec vos tarifs, puis relance quand personne ne répond.</p></article>
+    <article class="rv"><span class="picto" data-p="cal"></span><h3>L'organisation</h3><p>Elle tient l'agenda, prévient l'équipe et vous dit chaque matin ce qui compte.</p></article>
   </div>
 </section>
 
-<!-- 5 · Le passage à un humain -->
-<section class="client-sec" id="humain">
+<!-- 5 · Temps -->
+<section class="nuit temps-sec" id="gain">
   <div class="wrap">
-    <div class="kicker reveal">Le passage à un humain</div>
-    <h2 class="reveal">Votre client n'a rien à répéter.</h2>
-    <p class="sub reveal">Vous décidez des sujets qu'Alma doit vous laisser. Quand elle vous passe un appel, vous voyez ceci avant de décrocher.</p>
-    <div class="pass reveal" role="img" aria-label="Exemple de fiche affichée avant de décrocher : Karim Petit, Clio grise, voyant du moteur rallumé ce matin, voiture récupérée hier.">
-      <div class="pass-top"><span class="pass-tag">APPEL TRANSMIS PAR ALMA</span><time>09:12</time></div>
-      <b class="pass-name">Karim Petit</b>
-      <span class="pass-sub">Client du Garage Moreau · en ligne</span>
-      <dl>
-        <div><dt>Demande</dt><dd>Le voyant du moteur s'est rallumé ce matin</dd></div>
-        <div><dt>Contexte</dt><dd>Clio grise, récupérée hier à l'atelier</dd></div>
-        <div><dt>Pourquoi vous</dt><dd>Sujet réservé à l'atelier</dd></div>
-      </dl>
-      <div class="pass-actions" aria-hidden="true"><span class="no">Prendre un message</span><span class="yes">Décrocher</span></div>
+    <h2 class="rv">Le temps que vous pouvez lui confier.</h2>
+    <p class="grand rv"><b id="gainH">22</b><span id="gainU">heures par mois</span></p>
+    <p class="sub rv" id="gainJ" aria-live="polite"></p>
+    <div class="curseurs rv">
+      <label for="cTaches">Appels et petites tâches par jour <output id="oTaches">12</output><input type="range" id="cTaches" min="2" max="40" value="12"></label>
+      <label for="cMin">Minutes pour chacune <output id="oMin">5</output><input type="range" id="cMin" min="1" max="15" value="5"></label>
     </div>
-    <div class="client-points reveal">
-      <div class="skill">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>
-        <div><b>Quand elle vous le passe</b><p>Le client demande quelqu'un, le sujet est dans votre liste, ou elle n'a pas compris deux fois de suite.</p></div>
-      </div>
-      <div class="skill">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>
-        <div><b>Si personne ne décroche</b><p>Elle reprend le client, note son nom, son numéro et la raison de l'appel. L'appel apparaît « À rappeler » chez vous.</p></div>
-      </div>
-      <div class="skill">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>
-        <div><b>Si elle ne connaît pas la réponse</b><p>Elle le dit et n'invente rien. La question arrive dans votre espace client : vous y répondez une fois, elle s'en sert ensuite.</p></div>
-      </div>
-    </div>
+    <p class="mention">Votre calcul, avec vos chiffres, sur 22 jours de travail par mois.</p>
   </div>
 </section>
 
-<!-- 6 · Comment ça marche -->
+<!-- 6 · Mise en route -->
 <section id="comment">
   <div class="wrap">
-    <div class="kicker reveal">Comment ça marche</div>
-    <h2 class="reveal">Trois étapes, et votre numéro reste le même.</h2>
-    <div class="steps reveal">
-      <article class="step">
-        <span class="num">1</span>
-        <div>
-          <h3>Vous remplissez votre fiche</h3>
-          <p>Une dizaine de minutes dans votre espace client, avec ce que vos clients demandent vraiment :</p>
-          <ul class="teach-list">
-            <li><strong>Horaires</strong> jour par jour, adresse, accès et parking</li>
-            <li>Prestations et <strong>tarifs</strong></li>
-            <li>Règles de réservation : à partir de combien de personnes vous voulez être prévenu</li>
-            <li><strong>Sujets réservés à votre équipe</strong>, et la personne à qui passer l'appel</li>
-          </ul>
-          <p>Vous essayez ensuite Alma par écrit, avec vos propres questions, avant de la mettre au téléphone.</p>
-        </div>
-      </article>
-      <article class="step">
-        <span class="num">2</span>
-        <div>
-          <h3>Vous renvoyez vos appels</h3>
-          <p>Un <strong>renvoi d'appel</strong> depuis votre ligne actuelle suffit. À vous de choisir : tous les appels, seulement ceux que vous manquez, ou seulement en dehors de vos horaires.</p>
-        </div>
-      </article>
-      <article class="step">
-        <span class="num">3</span>
-        <div>
-          <h3>Alma décroche, vous suivez</h3>
-          <p>Chaque appel s'ajoute à votre espace client : <strong>qui, pourquoi, et ce qui a été fait</strong>. Les réservations et les messages à traiter sont en tête.</p>
-        </div>
-      </article>
-    </div>
+    <h2 class="rv">Prête en trois temps.</h2>
+    <ol class="etapes" id="etapes">
+      <li class="rv"><span>1</span><h3>Vous lui racontez votre métier</h3><p>Ce que vous faites, vos prix, vos horaires, vos habitudes. Dix minutes suffisent pour commencer.</p></li>
+      <li class="rv"><span>2</span><h3>Vous fixez les limites</h3><p>Payer, rembourser, envoyer un devis : vous choisissez ce qu'elle fait seule et ce qui attend votre accord.</p></li>
+      <li class="rv"><span>3</span><h3>Vous lui parlez</h3><p>Elle vous répond à l'oral, s'en occupe, puis revient vous dire que c'est fait.</p></li>
+    </ol>
   </div>
 </section>
 
-<!-- 7 · Espace client -->
-<section class="client-sec" id="espace-client">
+<!-- 7 · Tarifs -->
+<section class="gris" id="tarifs">
   <div class="wrap">
-    <div class="kicker reveal">Votre espace client</div>
-    <h2 class="reveal">Tous vos appels, déjà triés.</h2>
-
-    <div class="dash reveal" style="margin-top:34px">
-      <div class="dash-head">
-        <b>Tableau de bord</b><span class="dash-tag">EXEMPLE</span>
-        <span class="period" role="group" aria-label="Période du tableau">
-          <button type="button" class="on" data-period="mois" aria-pressed="true">Mois</button>
-          <button type="button" data-period="annee" aria-pressed="false">Année</button>
-        </span>
-      </div>
-      <div class="credit">
-        <small>CRÉDIT RESTANT · TOUJOURS VISIBLE</small>
-        <span class="big">15 min gratuites</span>
-        <p>Créditées dès l'inscription. Ensuite, votre solde s'affiche ici après chaque appel.</p>
-        <div class="credit-bar" aria-hidden="true"><i></i></div>
-      </div>
-      <div class="dash-stats">
-        <div class="dash-stat"><b id="statAppels"></b><span>Appels pris</span></div>
-        <div class="dash-stat"><b id="statRdv"></b><span>Rendez-vous et réservations</span></div>
-        <div class="dash-stat"><b id="statHumain"></b><span>Passés à l'équipe</span></div>
-      </div>
-      <div class="dash-rows" id="dashRows"></div>
-      <a class="btn btn-accent" href="#espace-client-app" data-open-dashboard>Essayer Alma avec mes informations</a>
+    <h2 class="rv">Un prix par mois, selon vos minutes.</h2>
+    <p class="sub rv">Chaque formule comprend les deux voix, les appels, les tâches et votre espace client. Vous arrêtez quand vous voulez.</p>
+    <div class="offres">
+      <article class="offre rv"><h3>Pro</h3><p>Pour un indépendant ou une petite équipe</p><div class="prix"><b>299</b><span>€ HT / mois</span></div><small>1 000 minutes par mois</small><a class="btn btn-ghost" href="#espace-client-app" data-open-dashboard>Commencer</a></article>
+      <article class="offre rv"><h3>Business</h3><p>Pour une équipe très sollicitée</p><div class="prix"><b>499</b><span>€ HT / mois</span></div><small>2 000 minutes par mois</small><a class="btn btn-ghost" href="#espace-client-app" data-open-dashboard>Commencer</a></article>
+      <article class="offre rv"><h3>Scale</h3><p>Pour plusieurs établissements</p><div class="prix"><b>899</b><span>€ HT / mois</span></div><small>4 000 minutes par mois</small><a class="btn btn-ghost" href="#espace-client-app" data-open-dashboard>Commencer</a></article>
     </div>
+    <p class="mention">Les minutes repartent à zéro chaque mois. Alerte à 80 %. Dépassement à 0,29 € HT la minute, seulement si vous l'activez.</p>
   </div>
 </section>
 
-<!-- 8 · Tarifs mensuels -->
-<section class="pricing" id="tarifs">
-  <div class="wrap">
-    <div class="kicker reveal">Tarifs</div>
-    <h2 class="reveal">Au mois, selon vos minutes d'appel.</h2>
-    <p class="included reveal">Toutes les formules incluent : <strong>la voix de votre choix</strong> (Alma ou Hugo), les réservations et rendez-vous, le passage à votre équipe, le résumé de chaque appel et l'espace client, avec <strong>15 minutes gratuites</strong> à l'inscription. <strong>Sans engagement, résiliable à tout moment.</strong></p>
-
-    <div class="plans">
-      <article class="plan pop reveal">
-        <span class="pop-tag">POUR COMMENCER</span>
-        <h3>Pro</h3>
-        <p class="plan-desc">Un établissement : environ 500 appels de deux minutes par mois.</p>
-        <div class="amount"><b>299</b><span class="cur">€</span><span class="per">HT / mois</span></div>
-        <div class="calls">1 000 MIN INCLUSES / MOIS</div>
-        <a class="btn btn-accent" href="#reserver">Commencer au mois</a>
-      </article>
-
-      <article class="plan reveal">
-        <h3>Business</h3>
-        <p class="plan-desc">Un standard très sollicité, ou deux à trois établissements.</p>
-        <div class="amount"><b>499</b><span class="cur">€</span><span class="per">HT / mois</span></div>
-        <div class="calls">2 000 MIN INCLUSES / MOIS</div>
-        <a class="btn btn-ghost" href="#reserver">Commencer au mois</a>
-      </article>
-
-      <article class="plan reveal">
-        <h3>Scale</h3>
-        <p class="plan-desc">Un réseau, une franchise ou un service client.</p>
-        <div class="amount"><b>899</b><span class="cur">€</span><span class="per">HT / mois</span></div>
-        <div class="calls">4 000 MIN INCLUSES / MOIS</div>
-        <a class="btn btn-ghost" href="#reserver">Commencer au mois</a>
-      </article>
-    </div>
-
-    <p class="minutes-line reveal">Les minutes incluses <strong>repartent à zéro chaque mois</strong> : le solde non utilisé expire au renouvellement. Alerte à 80 % du volume, changement de formule possible le mois suivant, dépassement à 0,29 € HT/min uniquement si vous l'avez activé.</p>
-  </div>
-</section>
-
-<!-- 9 · FAQ + essai -->
+<!-- 8 · Questions -->
 <section id="faq">
-  <div class="wrap">
-    <div class="kicker reveal">Questions fréquentes</div>
-    <h2 class="reveal">Avant de lui confier votre téléphone.</h2>
-
-    <div class="reveal">
-      <details open>
-        <summary>Et si le client veut parler à quelqu'un ?</summary>
-        <p>Il le dit, et Alma transfère l'appel à la personne que vous avez choisie, sans essayer de le retenir. Si personne ne décroche ou si vous êtes fermé, elle prend un message avec le nom, le numéro et la raison de l'appel.</p>
-      </details>
-      <details>
-        <summary>Alma dit-elle qu'elle est une IA ?</summary>
-        <p>Oui, dès sa première phrase : « Je suis Alma, l'assistante virtuelle du restaurant. » Le règlement européen sur l'IA demande que la personne au bout du fil le sache. Cette annonce fait partie de chaque message d'accueil et ne se désactive pas.</p>
-      </details>
-      <details>
-        <summary>Que fait-elle quand elle ne connaît pas la réponse ?</summary>
-        <p>Elle le dit, propose de passer quelqu'un ou de prendre un message, et la question remonte dans votre espace client. Vous y répondez une fois, et elle s'en sert pour les appels suivants.</p>
-      </details>
-      <details>
-        <summary>Dois-je changer de numéro ?</summary>
-        <p>Non. Vous gardez votre numéro et vous activez un renvoi d'appel chez votre opérateur : permanent, en cas de non-réponse, ou quand votre ligne est occupée.</p>
-      </details>
-      <details>
-        <summary>Et pour une urgence ou un sujet sensible ?</summary>
-        <p>Alma ne donne ni avis médical, ni conseil juridique, ni diagnostic. Vous listez les sujets sensibles de votre métier : elle passe l'appel à votre équipe, et rappelle les numéros d'urgence si quelqu'un est en danger.</p>
-      </details>
-      <details>
-        <summary>Que deviennent les conversations ?</summary>
-        <p>Elles servent à vous donner le résumé et la transcription de l'appel. Le message d'accueil doit en informer vos clients : un champ est prévu pour cela dans votre fiche.</p>
-      </details>
-      <details>
-        <summary>Comment fonctionnent les 15 minutes gratuites ?</summary>
-        <p>Elles sont créditées à l'inscription, et chaque appel déduit sa durée. Quand elles sont épuisées, vous choisissez une formule mensuelle pour continuer.</p>
-      </details>
-      <details>
-        <summary>Les minutes non utilisées sont-elles reportées ?</summary>
-        <p>Non. Le compteur repart à zéro à la date de renouvellement. Exemple : 700 minutes utilisées sur 1 000, les 300 restantes expirent. Vous êtes alerté à 80 % et vous pouvez changer de formule le mois suivant.</p>
-      </details>
-    </div>
-
-    <div class="demo-form reveal" id="reserver">
-      <h3>Essayez Alma avec vos informations</h3>
-      <p class="hint">Créez votre espace client, remplissez vos horaires et vos tarifs, puis posez à Alma les questions de vos clients.</p>
-      <div class="credit-note"><b>15 min</b><span><strong>gratuites dès l'inscription</strong>, avec un solde toujours visible dans votre espace client.</span></div>
-      <a class="btn btn-accent" href="#espace-client-app" data-open-dashboard>Ouvrir mon espace client</a>
-      <p class="form-note">Au mois ensuite, sans engagement.</p>
+  <div class="wrap etroit">
+    <h2 class="rv">Avant de lui confier votre journée.</h2>
+    <div class="faq rv">
+      <details open><summary>Répond-elle toujours à voix haute ?</summary><p>Oui. Vous lui parlez, elle vous parle. Ce qu'elle dit s'affiche aussi en sous-titre, et chaque tâche reste écrite dans votre espace.</p></details>
+      <details><summary>Peut-elle vraiment tout faire ?</summary><p>Elle fait ce qui passe par la voix, le téléphone, un message, un document ou l'agenda. Pour le reste, elle vous le dit et note la tâche pour vous.</p></details>
+      <details><summary>Peut-elle engager une dépense sans moi ?</summary><p>Vous décidez. Tout ce que vous placez dans « demande mon accord » attend votre oui avant de partir.</p></details>
+      <details><summary>Dit-elle qu'elle est une IA quand elle appelle ?</summary><p>Oui, dès sa première phrase : « Je suis Hugo, l'assistant virtuel de Léa Martin. » Le règlement européen sur l'IA demande que la personne au bout du fil le sache. Cette annonce ne se désactive pas.</p></details>
+      <details><summary>Et si elle ne sait pas ?</summary><p>Elle vous pose la question. Votre réponse entre dans votre fiche métier, et elle s'en sert ensuite.</p></details>
+      <details><summary>Dois-je changer de numéro ?</summary><p>Non. Un renvoi d'appel depuis votre ligne actuelle suffit pour qu'elle réponde à vos clients.</p></details>
     </div>
   </div>
 </section>
 
-<!-- 10 · Pied de page -->
-<footer class="site">
+<!-- 9 · Fin -->
+<section class="nuit fin" id="reserver">
   <div class="wrap">
-    <div class="foot-simple">
-      <a class="logo" href="#top" aria-label="Alma, retour en haut">
-        <span class="logo-script" role="img" aria-label="Alma.">Alma<span class="logo-dot" aria-hidden="true"></span></span>
-      </a>
-      <p class="foot-phrase">Votre téléphone sonne. Alma répond.</p>
-      <p class="foot-sub">L'agent d'accueil IA qui renseigne, réserve et vous passe les appels importants.</p>
-      <span style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
-        <a class="btn btn-accent" href="#reserver">Essai gratuit</a>
-        <a class="btn btn-outline" href="#espace-client-app" data-open-dashboard>Espace client</a>
-      </span>
-    </div>
-    <div class="legal">© 2026 Alma, agent d'accueil IA, France · Voix des exemples : Supertonic 3 (Supertone)</div>
+    <div class="ondes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <h2 class="rv">Racontez-lui votre métier.</h2>
+    <p class="sub rv">15 minutes offertes pour l'essayer sur vos propres tâches.</p>
+    <a class="btn btn-white rv" href="#espace-client-app" data-open-dashboard>Créer mon espace</a>
   </div>
-</footer>
+  <footer>
+    <span class="logo-script" role="img" aria-label="Alma.">Alma<span class="logo-dot" aria-hidden="true"></span></span>
+    <p>© 2026 Alma, agent IA vocal, France</p>
+  </footer>
+</section>
 
+<audio id="almaAudio" preload="auto"></audio>
 </div>

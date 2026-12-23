@@ -1,67 +1,86 @@
-"""Génère les appels d'exemple (Supertonic 3, hors ligne) et le début réel de chaque mot.
-   python3 voix.py resto   ->  build/resto.mp3 + build/resto.json
-   Le signe | dans conversations.json sépare les phrases générées une par une."""
-import hashlib,json,os,re,subprocess,sys,wave,difflib,unicodedata
-import numpy as np, sherpa_onnx as s
-ICI=os.path.dirname(os.path.abspath(__file__)); M=os.path.expanduser("~/tts_models"); SR=44100
-D=M+"/sherpa-onnx-supertonic-3-tts-int8-2026-05-11"; W=M+"/sherpa-onnx-whisper-small"
-nom=sys.argv[1]; os.makedirs(ICI+"/build",exist_ok=True); PRISES=int(os.environ.get("PRISES","5"))
-VOIX={"Alma":2,"Hugo":8,"resto":0,"horaires":6,"rdv":4,"humain":5,"Nadia":3}
-tts=s.OfflineTts(s.OfflineTtsConfig(model=s.OfflineTtsModelConfig(supertonic=s.OfflineTtsSupertonicModelConfig(
-  duration_predictor=D+"/duration_predictor.int8.onnx",text_encoder=D+"/text_encoder.int8.onnx",vector_estimator=D+"/vector_estimator.int8.onnx",
-  vocoder=D+"/vocoder.int8.onnx",tts_json=D+"/tts.json",unicode_indexer=D+"/unicode_indexer.bin",voice_style=D+"/voice.bin"),num_threads=1)))
-asr=s.OfflineRecognizer.from_whisper(encoder=W+"/small-encoder.int8.onnx",decoder=W+"/small-decoder.int8.onnx",tokens=W+"/small-tokens.txt",language="fr",task="transcribe",num_threads=1)
-N={"19":"dix-neuf","20":"vingt","21":"vingt et une","30":"trente","10":"dix","18":"dix-huit","14":"quatorze","11":"onze","16":"seize","42":"quarante-deux","4":"quatre","€":"euros"}
-def norm(t):
-    t=re.sub(r"(\d+) ?h ?(\d*)",r"\1 heures \2",t.lower()); t=re.sub(r"\d+|€",lambda m:" "+N.get(m[0],m[0])+" ",t)
-    return re.sub(r"[^a-zà-ÿœ]+"," ",t).split()
-def entendre(x):
-    y=np.interp(np.arange(0,len(x),SR/16000),np.arange(len(x)),x).astype(np.float32); z=np.zeros(9600,np.float32)
-    st=asr.create_stream(); st.accept_waveform(16000,np.concatenate([z,y,z])); asr.decode_stream(st); return st.result.text
+"""Enregistre les échanges avec les voix du premier site.
+   python3 voix.py phrases <voix>   génère et choisit chaque phrase d'une voix (alma, hugo, karim, lea, 3, 4)
+   python3 voix.py monter           assemble audio/<échange>.mp3 et audio/voix.json
+   Synthèse Supertonic 3, puis convertir.py redonne le timbre des enregistrements de modeles/.
+   Dans conversations.json, | sépare les phrases enregistrées une par une."""
+import difflib,glob,hashlib,json,os,re,subprocess,sys,wave
+import numpy as np
+ICI=os.path.dirname(os.path.abspath(__file__)); B=ICI+"/build"; M=os.path.expanduser("~/tts_models"); SR=16000; os.makedirs(B,exist_ok=True)
+CONV=json.load(open(ICI+"/conversations.json")); SOURCE={"alma":2,"hugo":8,"karim":5,"lea":4}; PRISES=5
+def lire(p):
+    with wave.open(p) as f: return np.frombuffer(f.readframes(f.getnframes()),np.int16).astype(np.float32)/32768
+def ecrire(p,x):
+    with wave.open(p,"wb") as f: f.setnchannels(1); f.setsampwidth(2); f.setframerate(SR); f.writeframes((np.clip(x,-1,1)*32767).astype(np.int16).tobytes())
+def qui(c,r,agent): return str(c["tiers"]) if r=="tiers" else c["client"] if r=="client" else agent
+def versions():
+    for n,c in CONV.items():
+        if c.get("deux"): yield n+"_alma",c,"alma"; yield n+"_hugo",c,"hugo"
+        else: yield n,c,c["agent"].lower()
+def phrases(v): return sorted({p for _,c,a in versions() for r,t in c["lines"] if qui(c,r,a)==v for p in t.split(" | ")})
+cle=lambda v,p:f"{B}/{v}-{hashlib.md5(p.encode()).hexdigest()[:12]}"
+def rms(x,n=160): return np.array([np.sqrt(np.mean(x[i:i+n]**2)) for i in range(0,len(x)-n,n)])
 def rogner(x):
-    n=441; e=np.array([np.sqrt(np.mean(x[i:i+n]**2)) for i in range(0,len(x)-n,n)]); k=np.where(e>.008)[0]
-    return x[max(0,k[0]-3)*n:(k[-1]+6)*n]
-def hauteur(x):
-    f=[]
-    for i in range(0,len(x)-1764,1764):
-        b=x[i:i+1764]-x[i:i+1764].mean()
-        if np.sqrt(np.mean(b**2))<.02: continue
-        c=np.correlate(b,b,"full")[1763:]; a=c[110:600]; k=int(a.argmax())
-        if a[k]>.45*c[0]: f.append(SR/(110+k))
-    return float(np.std(f)) if len(f)>4 else 0
-def dire(t,sid):
-    t=t.replace("42 euros","quarante-deux euros")   # mieux prononcé en toutes lettres
-    c=f"{ICI}/build/{sid}-{hashlib.md5(t.encode()).hexdigest()}.npy"   # une phrase déjà faite n'est pas refaite
-    if os.path.exists(c): return np.load(c)
-    best=None
-    for _ in range(PRISES):
-        g=s.GenerationConfig(); g.sid=sid; g.num_steps=24; g.speed=1.04; g.extra["lang"]="fr"
-        x=rogner(np.array(tts.generate(t,g).samples,np.float32)); x=x/np.sqrt(np.mean(x[np.abs(x)>.01]**2))*.11
-        ent=entendre(x); r=difflib.SequenceMatcher(None,norm(t),norm(ent)).ratio(); sc=r+.0015*min(60,hauteur(x))
-        if best is None or sc>best[0]: best=(sc,r,ent,x)
-    print(f"{best[1]:.2f} | {t} | {best[2]}",flush=True); np.save(c,best[3]); return best[3]
+    k=np.where(rms(x)>.008)[0]; return x[max(0,k[0]-3)*160:(k[-1]+6)*160]
+norm=lambda t:re.sub(r"[^a-zà-ÿœ0-9]+"," ",t.lower().replace("13h","treize heures").replace("14h","quatorze heures").replace("10h","dix heures").replace("9h","neuf heures").replace("8 ","huit ")).split()
+def generer(v):
+    import sherpa_onnx as s
+    D=M+"/sherpa-onnx-supertonic-3-tts-int8-2026-05-11"; W=M+"/sherpa-onnx-whisper-small"
+    tts=s.OfflineTts(s.OfflineTtsConfig(model=s.OfflineTtsModelConfig(supertonic=s.OfflineTtsSupertonicModelConfig(
+      duration_predictor=D+"/duration_predictor.int8.onnx",text_encoder=D+"/text_encoder.int8.onnx",vector_estimator=D+"/vector_estimator.int8.onnx",
+      vocoder=D+"/vocoder.int8.onnx",tts_json=D+"/tts.json",unicode_indexer=D+"/unicode_indexer.bin",voice_style=D+"/voice.bin"),num_threads=1)))
+    faire=[p for p in phrases(v) if not os.path.exists(cle(v,p)+".wav")]; paires=[]
+    for p in faire:
+        for k in range(PRISES):
+            g=s.GenerationConfig(); g.sid=SOURCE.get(v) if v in SOURCE else int(v); g.num_steps=20; g.speed=1.03; g.extra["lang"]="fr"
+            a=tts.generate(p,g); x=np.array(a.samples,np.float32); r=a.sample_rate
+            X=np.fft.rfft(x); X[np.fft.rfftfreq(len(x),1/r)>7600]=0; x=np.fft.irfft(X,len(x)); x=np.interp(np.arange(0,len(x),r/SR),np.arange(len(x)),x)
+            x=rogner(x/np.abs(x).max()*.8); e=f"{cle(v,p)}.{k}.src"; ecrire(e,x); paires.append((e,f"{cle(v,p)}.{k}.out"))
+    if v in SOURCE and paires:
+        subprocess.run(["ffmpeg","-loglevel","error","-y","-i",f"{ICI}/modeles/{v}.mp3","-ar","16000","-ac","1",f"{B}/{v}.ref.wav"],check=True)
+        subprocess.run([os.path.expanduser("~/vc/env/bin/python"),ICI+"/convertir.py",f"{B}/{v}.ref.wav",*[f for p in paires for f in p]],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    asr=s.OfflineRecognizer.from_whisper(encoder=W+"/small-encoder.int8.onnx",decoder=W+"/small-decoder.int8.onnx",tokens=W+"/small-tokens.txt",language="fr",task="transcribe",num_threads=1)
+    spk=s.SpeakerEmbeddingExtractor(s.SpeakerEmbeddingExtractorConfig(model=os.path.expanduser("~/vc/spk.onnx"),num_threads=1))
+    def emb(x):
+        t=spk.create_stream(); t.accept_waveform(SR,x); t.input_finished(); e=np.array(spk.compute(t)); return e/np.linalg.norm(e)
+    R=emb(lire(f"{B}/{v}.ref.wav")) if v in SOURCE else None
+    for p in faire:
+        best=None
+        for k in range(PRISES):
+            x=lire(f"{cle(v,p)}.{k}."+("out" if v in SOURCE else "src")); x=x/np.sqrt(np.mean(x[np.abs(x)>.01]**2))*.11; x=rogner(x)
+            z=np.zeros(4800,np.float32); t=asr.create_stream(); t.accept_waveform(SR,np.concatenate([z,x.astype(np.float32),z])); asr.decode_stream(t); ent=t.result.text
+            r=difflib.SequenceMatcher(None,"".join(norm(p)),"".join(norm(ent))).ratio(); c=float(R@emb(x.astype(np.float32))) if R is not None else 0
+            if best is None or r+.35*c>best[0]: best=(r+.35*c,r,c,ent,x)
+            if r>.99 and k>=2 and best[1]>.99: break
+        ecrire(cle(v,p)+".wav",best[4]); print(f"{best[1]:.2f} {best[2]:.2f} | {p} | {best[3]}",flush=True)
+        for f in glob.glob(cle(v,p)+".?.*"): os.remove(f)
+    print("FINI",v,flush=True)
 def mots(t,x,t0):
     """Début de chaque mot : temps voisé réparti selon la longueur des mots, silences sautés."""
-    n=441; e=np.array([np.sqrt(np.mean(x[i:i+n]**2)) for i in range(0,len(x)-n,n)]); v=np.cumsum(e>.012); v=v/v[-1]
-    ws=t.split(" "); p=np.array([max(1.6,len(re.sub(r"\W","",w))*.9+(2.5 if w.isdigit() else .8)) if re.search(r"\w",w) else .01 for w in ws]); c=(np.cumsum(p)-p)/p.sum()
+    v=np.cumsum(rms(x)>.012); v=v/v[-1]; ws=t.split(" ")
+    p=np.array([max(1.6,len(re.sub(r"\W","",w))*.9+.8) if re.search(r"\w",w) else .01 for w in ws]); c=(np.cumsum(p)-p)/p.sum()
     return [round(t0+int(np.searchsorted(v,f+1e-9))*.01,2) for f in c]
 def tel(x):
-    """Voix entendue au bout du fil : bande étroite, comme dans un combiné."""
-    X=np.fft.rfft(x); f=np.fft.rfftfreq(len(x),1/SR); X*=1/(1+(250/np.maximum(f,1))**4)*1/(1+(f/3700)**8); return np.fft.irfft(X,len(x))*1.12
-conv=json.load(open(ICI+"/conversations.json"))[nom]; piste=np.zeros(SR*120,np.float32); t=.15; out=[]
-for i,(qui,texte) in enumerate(conv["lines"]):
-    sid=VOIX[conv["agent"]] if qui=="agent" else VOIX["Nadia"] if qui=="humain" else VOIX[nom]
-    if qui=="humain" and conv["lines"][i-2][0]!="humain":   # mise en relation : deux tonalités
-        for k in (.5,1.9):
-            u=np.arange(int(.8*SR))/SR; b=.035*np.sin(2*np.pi*440*u)*np.minimum(1,np.minimum(u,.8-u)/.03); a=int((t+k)*SR); piste[a:a+len(b)]+=b
-        transfert=round(t+.3,2); t+=3.1
-    l={"who":qui,"start":round(t,2),"text":texte.replace(" | "," "),"words":[]}
-    for j,ph in enumerate(texte.split(" | ")):
-        x=dire(ph,sid); l["words"]+=mots(ph,x,t); y=x if qui=="agent" else tel(x).astype(np.float32)
-        a=int(t*SR); piste[a:a+len(y)]+=y; t+=len(y)/SR+(.16 if ph[-1]==":" else .1 if ph[-1]=="," else .24)
-    l["end"]=round(t-.24,2); out.append(l); t+=.18 if qui=="agent" else .3
-x=np.clip(piste[:int((t+.2)*SR)],-1,1); os.makedirs(ICI+"/build",exist_ok=True); w=f"{ICI}/build/{nom}.wav"
-with wave.open(w,"wb") as f: f.setnchannels(1); f.setsampwidth(2); f.setframerate(SR); f.writeframes((x*32767).astype(np.int16).tobytes())
-subprocess.run(["ffmpeg","-loglevel","error","-y","-i",w,"-af","highpass=f=70,acompressor=threshold=-20dB:ratio=2:attack=8:release=120,loudnorm=I=-16:TP=-1.5:LRA=8,alimiter=limit=0.8:level=false","-ar","44100","-ac","1","-b:a","80k",w[:-3]+"mp3"],check=True)
-json.dump({"duration":round(len(x)/SR,2),"lines":out,**({"transfert":transfert} if nom=="humain" else {})},open(f"{ICI}/build/{nom}.json","w"),ensure_ascii=False)
-print("FINI",nom,round(len(x)/SR,1))
+    """Voix au bout du fil : bande étroite, comme dans un combiné."""
+    X=np.fft.rfft(x); f=np.fft.rfftfreq(len(x),1/SR); X*=1/(1+(280/np.maximum(f,1))**4)/(1+(f/3400)**8); return np.fft.irfft(X,len(x))*1.12
+def monter():
+    out={}; os.makedirs(ICI+"/audio",exist_ok=True)
+    for n,c,a in versions():
+        piste=np.zeros(SR*90,np.float32); t=.12; L=[]; court=len(c["lines"])==1
+        for i,(r,texte) in enumerate(c["lines"]):
+            if r=="tiers" and not any(l["who"]=="tiers" for l in L):   # l'appel sonne
+                debut=round(t+.2,2)
+                for k in (.4,1.7):
+                    u=np.arange(int(.75*SR))/SR; b=.035*np.sin(2*np.pi*440*u)*np.minimum(1,np.minimum(u,.75-u)/.03); d=int((t+k)*SR); piste[d:d+len(b)]+=b
+                t+=2.75; c["appel"]=[debut,0]
+            if c.get("tiers") and i and c["lines"][i-1][0]=="agent" and r=="agent" and L[-2]["who"]=="tiers": c["appel"][1]=round(t+.1,2); t+=.7   # il raccroche et revient
+            v=qui(c,r,a); l={"who":r,"start":round(t,2),"text":texte.replace(" | "," "),"words":[]}
+            for p in texte.split(" | "):
+                x=lire(cle(v,p)+".wav"); l["words"]+=mots(p,x,t); y=tel(x) if v not in SOURCE else x
+                d=int(t*SR); piste[d:d+len(y)]+=y; t+=len(y)/SR+(.1 if p[-1]=="," else .22)
+            l["end"]=round(t-.22,2); L.append(l); t+=.22
+        x=piste[:int((t+(-.15 if court else .1))*SR)]; ecrire(f"{B}/{n}.wav",x)
+        subprocess.run(["ffmpeg","-loglevel","error","-y","-i",f"{B}/{n}.wav","-af","highpass=f=70,acompressor=threshold=-20dB:ratio=2:attack=8:release=120,volume=5dB,alimiter=limit=0.8:level=false","-ar","24000","-ac","1","-b:a","56k",f"{ICI}/audio/{n}.mp3"],check=True)
+        e=rms(x,SR//20); e=np.minimum(9,np.round(e/max(.09,np.percentile(e,97))*9)).astype(int)
+        out[n]={"duration":round(len(x)/SR,2),"env":"".join(map(str,e)),"lines":L,**({"appel":c["appel"]} if "appel" in c else {})}; print(n,out[n]["duration"],out[n].get("appel",""))
+    json.dump(out,open(ICI+"/audio/voix.json","w"),ensure_ascii=False)
+if __name__=="__main__": generer(sys.argv[2]) if sys.argv[1]=="phrases" else monter()

@@ -14,7 +14,7 @@
       <div class="db-entry-head">
         <span class="db-logo" role="img" aria-label="Alma.">Alma<span class="logo-dot" aria-hidden="true"></span></span>
         <h1 id="dbEntryTitle">Créer mon compte</h1>
-        <p class="db-sub" id="dbEntrySub">Créez votre compte et recevez immédiatement vos 15 minutes gratuites. Votre fiche, vos essais et votre crédit restent enregistrés sur cet appareil.</p>
+        <p class="db-sub" id="dbEntrySub">Créez votre compte et recevez vos 15 minutes offertes. Votre métier, vos tâches et votre crédit restent enregistrés sur cet appareil.</p>
       </div>
       <div class="db-notice" id="dbEntryNotice" role="status" hidden></div>
       <div class="db-card" style="margin-top:24px">
@@ -50,14 +50,30 @@
       </div>
       <ul class="db-checks">
         <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>15 minutes gratuites créditées dès la création du compte</li>
-        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Vos horaires, vos tarifs et vos règles, remplis une seule fois</li>
-        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Vous essayez Alma par écrit avant de la mettre au téléphone</li>
+        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Votre métier, vos tarifs et vos habitudes, racontés une seule fois</li>
+        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Vous parlez à Alma, elle vous répond à voix haute</li>
       </ul>
     </section>
 
     <!-- Dashboard -->
     <div id="dbMain" hidden>
-      <section aria-label="Votre crédit de minutes">
+      <div class="db-notice" id="dbNotice" role="status" hidden></div>
+
+      <section class="db-section db-parler" aria-label="Parler à Alma" id="dbTry">
+        <h2 id="dbTryTitle">Parlez à Alma</h2>
+        <p class="db-sub" id="dbTrySub"></p>
+        <button type="button" class="sphere" id="dbSphere" aria-label="Parler à Alma"><canvas id="dbSphereCanvas" aria-hidden="true"></canvas><svg class="micro" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
+        <p class="db-dit" id="dbDit" aria-live="polite"></p>
+        <p class="db-replique" id="dbReplique" aria-live="polite"></p>
+        <div class="db-quick" id="dbQuick" role="group" aria-label="Exemples de demandes"></div>
+        <form id="dbChatForm" class="db-chat-form">
+          <input class="db-input" id="dbChatInput" aria-label="Votre demande" placeholder="Ou écrivez votre demande" autocomplete="off">
+          <button type="submit" class="db-send" aria-label="Envoyer la demande"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        </form>
+        <p class="db-honest">Démonstration : la demande s'ajoute à vos tâches, rien n'est encore envoyé et personne n'est appelé. Au micro, c'est votre navigateur qui transcrit votre voix, parfois avec un service en ligne.</p>
+      </section>
+
+      <section class="db-section" aria-label="Votre crédit de minutes">
         <div class="db-card">
           <div class="db-account">
             <span class="db-avatar" id="dbAvatar" aria-hidden="true">A</span>
@@ -75,123 +91,16 @@
           <div class="db-bar" role="progressbar" aria-label="Minutes utilisées" aria-valuemin="0" id="dbBar"><i id="dbBarFill" style="width:0%"></i></div>
           <p class="db-credit-note" id="dbCreditNote"></p>
           <p class="db-pending" id="dbPending" hidden></p>
-          <div class="db-alert red" id="dbExhausted" role="alert" hidden>Votre crédit est épuisé. Choisissez une formule mensuelle ci-dessous pour qu'Alma continue de répondre.</div>
+          <div class="db-alert red" id="dbExhausted" role="alert" hidden>Votre crédit est épuisé. Choisissez une formule mensuelle ci-dessous pour continuer à parler à Alma.</div>
           <div class="db-alert amber" id="dbLow" role="alert" hidden></div>
         </div>
         <div class="db-counters" id="dbCounters" aria-label="Compteurs de la période"></div>
         <p class="db-counters-label" id="dbCountersLabel"></p>
       </section>
 
-      <div class="db-notice" id="dbNotice" role="status" hidden></div>
-
-      <section class="db-section" aria-label="La fiche de votre établissement">
-        <h2>Votre fiche</h2>
-        <p class="db-sub">Alma répond uniquement avec ce que vous écrivez ici.</p>
-        <div class="db-offer-progress">
-          <p id="dbOfferProgressText"></p>
-          <div class="db-bar" role="progressbar" aria-label="Fiche remplie" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dbOfferBar"><i id="dbOfferBarFill" style="width:0%"></i></div>
-        </div>
-        <button type="button" class="db-example" id="dbExample">Remplir avec un exemple de restaurant</button>
-        <form class="db-card db-offer-form" id="dbOfferForm">
-          <div class="db-field">
-            <label class="db-label" for="dbCompany">Nom de votre établissement</label>
-            <input class="db-input" id="dbCompany" placeholder="Ex. : Chez Marcel">
-          </div>
-          <div class="db-field">
-            <span class="db-label" id="dbHoursLabel">Horaires d'ouverture</span>
-            <div class="db-hours" role="group" aria-labelledby="dbHoursLabel"><label for="dbH0">Lundi</label><input class="db-input" id="dbH0" placeholder="Fermé" autocomplete="off"><label for="dbH1">Mardi</label><input class="db-input" id="dbH1" placeholder="Fermé" autocomplete="off"><label for="dbH2">Mercredi</label><input class="db-input" id="dbH2" placeholder="Fermé" autocomplete="off"><label for="dbH3">Jeudi</label><input class="db-input" id="dbH3" placeholder="Fermé" autocomplete="off"><label for="dbH4">Vendredi</label><input class="db-input" id="dbH4" placeholder="Fermé" autocomplete="off"><label for="dbH5">Samedi</label><input class="db-input" id="dbH5" placeholder="Fermé" autocomplete="off"><label for="dbH6">Dimanche</label><input class="db-input" id="dbH6" placeholder="Fermé" autocomplete="off"></div>
-            <p class="db-field-note">Ex. : 9h-12h30, 14h-19h. Laissez vide un jour de fermeture.</p>
-            <button type="button" class="db-link-btn" id="dbCopyHours">Copier le lundi du mardi au vendredi</button>
-          </div>
-          <div class="db-field">
-            <label class="db-label" for="dbAddress">Adresse et accès</label>
-            <textarea class="db-input" id="dbAddress" placeholder="Ex. : 12 rue des Halles, Nantes. Parking gratuit derrière l'église."></textarea>
-          </div>
-          <div class="db-field">
-            <label class="db-label" for="dbServices">Prestations et tarifs</label>
-            <textarea class="db-input" id="dbServices" placeholder="Une ligne par prestation. Ex. : Menu du midi : 19 €"></textarea>
-            <p class="db-field-note">Une ligne par prestation, avec son prix après les deux-points.</p>
-          </div>
-          <div class="db-field">
-            <label class="db-label" for="dbBooking">Ce qu'Alma peut réserver</label>
-            <select class="db-input" id="dbBooking">
-              <option value="table">Des tables, avec le nombre de personnes</option>
-              <option value="rdv">Des rendez-vous</option>
-              <option value="aucun">Rien : elle prend un message</option>
-            </select>
-          </div>
-          <div class="db-field" id="dbMaxField">
-            <label class="db-label" for="dbMax">Au-delà de combien de personnes elle vous passe l'appel</label>
-            <input class="db-input" id="dbMax" inputmode="numeric" placeholder="Ex. : 8">
-          </div>
-          <div class="db-field">
-            <label class="db-label" for="dbSubjects">Sujets réservés à votre équipe</label>
-            <textarea class="db-input" id="dbSubjects" placeholder="Ex. : devis, réclamation, privatisation, urgence"></textarea>
-            <p class="db-field-note">Séparés par des virgules. Dès qu'un client en parle, Alma vous le passe.</p>
-          </div>
-          <div class="db-field">
-            <label class="db-label" for="dbHumanName">À qui passer l'appel</label>
-            <input class="db-input" id="dbHumanName" placeholder="Ex. : Marcel">
-          </div>
-          <div class="db-field">
-            <label class="db-label" for="dbHumanPhone">Numéro de cette personne</label>
-            <input class="db-input" id="dbHumanPhone" placeholder="Ex. : 06 12 34 56 78">
-          </div>
-          <div class="db-field">
-            <label class="db-label" for="dbVoice">Voix</label>
-            <select class="db-input" id="dbVoice"><option value="Alma">Alma, voix féminine</option><option value="Hugo">Hugo, voix masculine</option></select>
-          </div>
-          <div class="db-field">
-            <label class="db-label" for="dbGreeting">À ajouter au message d'accueil <span class="opt">(facultatif)</span></label>
-            <textarea class="db-input" id="dbGreeting" placeholder="Ex. : Cet appel est transcrit pour le suivi de votre demande."></textarea>
-          </div>
-          <div class="db-greeting"><small>PREMIÈRE PHRASE AU TÉLÉPHONE</small><p id="dbGreetingPreview"></p></div>
-          <div class="db-notice" id="dbOfferNotice" role="status" hidden></div>
-          <button type="submit" class="db-submit">Enregistrer la fiche</button>
-        </form>
-      </section>
-
-      <section class="db-section" aria-label="Essayer Alma" id="dbTry">
-        <h2>Appelez Alma, par écrit</h2>
-        <p class="db-sub">Jouez le rôle d'un client. Elle répond avec votre fiche, prend une réservation, ou vous passe l'appel.</p>
-        <div class="db-card db-phone">
-          <div class="db-phone-head"><span class="db-avatar" id="dbTryAvatar" aria-hidden="true">A</span><div><b id="dbTryTitle"></b><span id="dbTryStatus"></span></div>
-            <button type="button" class="db-hang" id="dbHang" hidden>Raccrocher</button></div>
-          <div class="db-chat" id="dbChat" aria-live="polite"></div>
-          <div class="db-quick" id="dbQuick"></div>
-          <form id="dbChatForm" class="db-chat-form" hidden>
-            <input class="db-input" id="dbChatInput" aria-label="Votre phrase de client" placeholder="Écrivez comme un client…" autocomplete="off">
-            <button type="submit" class="db-send" aria-label="Envoyer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-          </form>
-          <button type="button" class="db-submit" id="dbCallBtn" style="margin-top:0">Appeler</button>
-        </div>
-        <p class="db-honest" style="text-align:left">Essai dans cette page, avec des règles simples : la voix et le téléphone se brancheront à l'hébergement. La durée déduite est une estimation du même échange à l'oral.</p>
-      </section>
-
-      <section class="db-section" aria-label="Questions à compléter">
-        <div class="db-card db-learned" style="margin-top:0">
-          <h3>Questions sans réponse</h3>
-          <p class="db-sub">Ce qu'Alma n'a pas su dire. Répondez une fois, elle s'en servira.</p>
-          <div class="db-learned-list" id="dbPendingList"></div>
-          <div class="db-learned-list" id="dbLearnedList"></div>
-          <form id="dbLearnedForm" style="margin-top:18px">
-            <div class="db-field">
-              <label class="db-label" for="dbLearnedQuestion">Ajouter une question</label>
-              <input class="db-input" id="dbLearnedQuestion" placeholder="Ex. : Acceptez-vous les chiens ?">
-            </div>
-            <div class="db-field">
-              <label class="db-label" for="dbLearnedAnswer">Votre réponse</label>
-              <textarea class="db-input" id="dbLearnedAnswer" placeholder="Ex. : Oui, en terrasse et en salle, tenus en laisse."></textarea>
-            </div>
-            <div class="db-error" id="dbLearnedError" role="alert" hidden></div>
-            <button type="submit" class="db-submit">Ajouter</button>
-          </form>
-        </div>
-      </section>
-
-      <section class="db-section" aria-label="Vos appels">
-        <h2>Vos appels</h2>
-        <p class="db-sub">Ce que chaque client voulait, et ce qui a été fait.</p>
+      <section class="db-section" aria-label="Vos tâches">
+        <h2>Vos tâches</h2>
+        <p class="db-sub">Tout ce que vous lui avez demandé.</p>
         <div class="db-table-tools">
           <div class="db-toggle" role="group" aria-label="Vue par mois ou par année">
             <button type="button" id="dbViewMois" aria-pressed="true">Mois</button>
@@ -204,8 +113,33 @@
           </div>
         </div>
         <div class="db-card db-year" id="dbYearCard" hidden></div>
-        <div class="db-filters" id="dbFilters" role="group" aria-label="Filtrer par résultat"></div>
+        <div class="db-filters" id="dbFilters" role="group" aria-label="Filtrer par état"></div>
         <div class="db-card db-table" id="dbTable"></div>
+      </section>
+
+      <section class="db-section" aria-label="Votre métier">
+        <h2>Votre métier</h2>
+        <p class="db-sub">Ce qu'Alma doit savoir pour travailler comme vous.</p>
+        <div class="db-offer-progress">
+          <p id="dbOfferProgressText"></p>
+          <div class="db-bar" role="progressbar" aria-label="Fiche remplie" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dbOfferBar"><i id="dbOfferBarFill" style="width:0%"></i></div>
+        </div>
+        <button type="button" class="db-example" id="dbExample">Remplir avec un exemple de salon de coiffure</button>
+        <form class="db-card db-offer-form" id="dbOfferForm">
+          <div class="db-field"><label class="db-label" for="dbCompany">Nom de votre activité</label><input class="db-input" id="dbCompany" placeholder="Ex. : Salon Camille"></div>
+          <div class="db-field"><label class="db-label" for="dbActivity">Ce que vous faites, avec vos mots</label><textarea class="db-input" id="dbActivity" placeholder="Ex. : Coiffure femme et homme, surtout de la couleur. On est trois."></textarea></div>
+          <div class="db-field"><label class="db-label" for="dbHours">Vos horaires</label><textarea class="db-input" id="dbHours" placeholder="Ex. : Mardi au samedi, 9 h à 19 h. Fermé dimanche et lundi."></textarea></div>
+          <div class="db-field"><label class="db-label" for="dbAddress">Adresse et accès</label><textarea class="db-input" id="dbAddress" placeholder="Ex. : 12 rue des Halles, Nantes. Parking derrière l'église."></textarea></div>
+          <div class="db-field"><label class="db-label" for="dbServices">Prestations et tarifs</label><textarea class="db-input" id="dbServices" placeholder="Une ligne par prestation. Ex. : Coupe femme : 42 €"></textarea></div>
+          <div class="db-field"><label class="db-label" for="dbHabits">Vos habitudes</label><textarea class="db-input" id="dbHabits" placeholder="Ex. : Deux heures pour une couleur, dix minutes entre deux clientes."></textarea></div>
+          <div class="db-field"><label class="db-label" for="dbPeople">Les personnes qui comptent</label><textarea class="db-input" id="dbPeople" placeholder="Ex. : Sofia, coiffeuse. Paul, comptable."></textarea></div>
+          <fieldset class="db-accord"><legend class="db-label">Elle demande mon accord avant de…</legend>
+            <label><input type="checkbox" value="rdv">Prendre un rendez-vous</label><label><input type="checkbox" value="message">Envoyer un message</label><label><input type="checkbox" value="relance">Relancer quelqu'un</label><label><input type="checkbox" value="devis" checked disabled>Envoyer un devis</label><label><input type="checkbox" value="payer" checked disabled>Payer ou rembourser</label>
+          </fieldset>
+          <div class="db-field"><label class="db-label" for="dbVoice">Sa voix</label><select class="db-input" id="dbVoice"><option value="Alma">Alma, voix féminine</option><option value="Hugo">Hugo, voix masculine</option></select></div>
+          <div class="db-notice" id="dbOfferNotice" role="status" hidden></div>
+          <button type="submit" class="db-submit">Enregistrer mon métier</button>
+        </form>
       </section>
 
       <section class="db-section" aria-label="Formules mensuelles">
@@ -216,7 +150,7 @@
 
       <footer class="db-foot">
         <span class="db-logo" role="img" aria-label="Alma.">Alma<span class="logo-dot" aria-hidden="true"></span></span>
-        <p class="phrase">Votre téléphone sonne. Alma répond.</p>
+        <p class="phrase">Parlez-lui, c'est fait.</p>
         <p class="db-honest" id="dbStorageNote">Vos données sont gardées dans ce navigateur, sur cet appareil : elles restent ici quand vous rouvrez cette page. La connexion Google, le téléphone, les SMS, l'agenda et le paiement Stripe ne sont pas encore branchés.</p>
         <div class="db-reset" id="dbReset"></div>
       </footer>

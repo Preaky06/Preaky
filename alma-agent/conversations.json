@@ -1,46 +1,55 @@
 {
- "resto": {"agent":"Alma","lines":[
-  ["agent","Chez Marcel, bonjour ! Je suis Alma, l'assistante virtuelle du restaurant. | Je vous écoute."],
-  ["client","Bonjour, je voudrais réserver une table pour samedi soir, s'il vous plaît."],
-  ["agent","Avec plaisir. Vous serez combien, et vers quelle heure ?"],
-  ["client","On sera quatre, vers 20 heures. Et ma fille est allergique aux noix."],
-  ["agent","Pour samedi à 20 heures, je n'ai plus de table pour quatre. | Je peux vous proposer 19 heures 30, ou 21 heures. | Qu'est-ce qui vous arrange ?"],
-  ["client","19 heures 30, c'est parfait."],
-  ["agent","C'est noté, et j'ajoute l'allergie aux noix. La cuisine fera le point avec vous à votre arrivée. | C'est à quel nom ?"],
-  ["client","C'est au nom de Julie Bernard."],
-  ["agent","Merci. Je récapitule : samedi, 19 heures 30, quatre personnes, au nom de Bernard. C'est bien ça ?"],
-  ["client","Oui, c'est bien ça."],
-  ["agent","C'est réservé. Vous recevez la confirmation par SMS. | Bonne journée, et à samedi !"],
-  ["client","Merci beaucoup, au revoir."]]},
- "horaires": {"agent":"Hugo","lines":[
-  ["agent","Jardinerie des Tilleuls, bonjour. Je suis Hugo, l'assistant virtuel du magasin. | Que puis-je faire pour vous ?"],
-  ["client","Bonjour, est-ce que vous êtes ouverts dimanche ?"],
-  ["agent","Oui, dimanche, nous sommes ouverts de 10 heures à 18 heures, sans interruption."],
-  ["client","D'accord. Et on peut se garer facilement ?"],
-  ["agent","Oui, le parking est gratuit, juste devant l'entrée. | Je peux vous envoyer l'adresse par SMS, si vous voulez."],
-  ["client","Ah oui, je veux bien, merci."],
-  ["agent","C'est envoyé. Est-ce que je peux vous aider pour autre chose ?"],
-  ["client","Non, c'est tout, merci. Bonne journée !"],
-  ["agent","Merci à vous. Bonne journée, et à dimanche !"]]},
- "rdv": {"agent":"Hugo","lines":[
-  ["agent","Salon Camille, bonjour. Je suis Hugo, l'assistant virtuel du salon. | Je vous écoute."],
-  ["client","Bonjour, j'ai rendez-vous demain à 14 heures pour une coupe, mais j'ai un empêchement. | Est-ce que je peux décaler ?"],
-  ["agent","Bien sûr. À quel nom est le rendez-vous ?"],
-  ["client","Il est au nom de Madame Laurent."],
-  ["agent","Merci, je l'ai retrouvé. Je peux vous proposer jeudi à 11 heures, ou vendredi à 16 heures 30, avec Camille."],
-  ["client","Vendredi à 16 heures 30, ça me va très bien. | Et au fait, la coupe est à combien ?"],
-  ["agent","La coupe est à 42 euros, avec le brushing. | Votre rendez-vous est donc déplacé à vendredi, 16 heures 30."],
-  ["client","Parfait, merci beaucoup."],
-  ["agent","Je vous envoie la confirmation par SMS. | Bonne journée, et à vendredi !"]]},
- "humain": {"agent":"Alma","lines":[
-  ["agent","Garage Moreau, bonjour ! Je suis Alma, l'assistante virtuelle du garage. | Comment puis-je vous aider ?"],
-  ["client","Bonjour. J'ai récupéré ma voiture hier, | et le voyant du moteur s'est rallumé ce matin. Je ne comprends pas."],
-  ["agent","Je suis désolée pour ce souci. Il vous faut quelqu'un de l'atelier, je vous le passe tout de suite. | Vous me donnez votre nom, et le modèle de la voiture ?"],
-  ["client","Karim Petit. C'est une Clio grise."],
-  ["agent","Merci, monsieur Petit. Je vous passe Nadia, à l'atelier, et je lui transmets ce que vous venez de me dire. Ne quittez pas."],
-  ["client","D'accord, merci beaucoup madame."],
-  ["humain","Bonjour monsieur Petit, c'est Nadia, à l'atelier. Alma m'a prévenue : le voyant du moteur s'est rallumé ce matin. | Vous êtes loin du garage ?"],
-  ["client","Non, je suis à dix minutes."],
-  ["humain","Alors passez maintenant, on regarde ça ensemble."],
-  ["client","Super, j'arrive. Merci beaucoup !"]]}
+  "bonjour_alma": {"agent": "Alma", "lines": [["agent", "Bonjour, moi c'est Alma. | Raconte-moi ton métier, et je m'occupe du reste."]]},
+  "bonjour_hugo": {"agent": "Hugo", "lines": [["agent", "Bonjour, moi c'est Hugo. | Raconte-moi ton métier, et je m'occupe du reste."]]},
+
+  "matin": {"agent": "Alma", "client": "karim", "lines": [
+    ["client", "Alma, j'ai deux minutes avant le service. | Qu'est-ce que je dois savoir ?"],
+    ["agent", "Trois choses. | Ce soir, on est complet, et la table de six a une allergie aux noix. | La cuisine est prévenue."],
+    ["agent", "Le poissonnier livrera à dix heures, au lieu de neuf heures. | Et le traiteur n'a toujours pas payé sa facture."],
+    ["client", "D'accord. Relance le traiteur, et demande à Sofia d'arriver plus tard."],
+    ["agent", "C'est noté. | J'appelle le traiteur ce matin, et je préviens Sofia tout de suite."],
+    ["client", "Merci Alma, ça m'enlève un poids."]
+  ]},
+  "telephone": {"agent": "Hugo", "client": "lea", "tiers": 3, "lines": [
+    ["client", "Hugo, il me faut un rendez-vous chez le dentiste cette semaine, | mais pas pendant mes clientes."],
+    ["agent", "Jeudi, tu n'as personne entre midi et quatorze heures. | J'appelle le cabinet."],
+    ["tiers", "Cabinet dentaire, bonjour."],
+    ["agent", "Bonjour madame. Je suis Hugo, l'assistant virtuel de Léa Martin. | Je cherche un rendez-vous pour elle, jeudi, entre midi et quatorze heures."],
+    ["tiers", "Jeudi, je peux vous proposer treize heures."],
+    ["agent", "Treize heures, c'est parfait. Merci beaucoup madame."],
+    ["agent", "C'est fait, Léa. | Jeudi, treize heures. | Le rendez-vous est dans ton agenda, et le créneau est bloqué au salon."],
+    ["client", "Merci Hugo, tu me sauves la semaine."]
+  ]},
+  "devis": {"agent": "Alma", "client": "karim", "lines": [
+    ["client", "Alma, je sors de chez madame Petit. | Il faut changer son chauffe-eau."],
+    ["agent", "Comme chez monsieur Roux, le mois dernier. | Je reprends le même modèle, et ton tarif de pose. | Je compte aussi le déplacement ?"],
+    ["client", "Oui, et tu lui envoies aujourd'hui."],
+    ["agent", "Le devis est prêt. | Vérifie le montant sur ton téléphone, et je l'envoie."],
+    ["client", "C'est bon pour moi, tu peux envoyer."],
+    ["agent", "C'est parti. | Si elle ne répond pas d'ici vendredi, je la rappelle."]
+  ]},
+  "client": {"agent": "Hugo", "client": "4", "lines": [
+    ["agent", "Salon Camille, bonjour. Je suis Hugo, l'assistant virtuel du salon. | Je vous écoute."],
+    ["client", "Bonjour, je voudrais une couleur samedi, si c'est possible."],
+    ["agent", "Pour une couleur, il faut compter deux heures. | Samedi, je peux vous prendre à quatorze heures."],
+    ["client", "Quatorze heures, c'est très bien."],
+    ["agent", "C'est réservé, samedi à quatorze heures. | Vous recevrez un message la veille."],
+    ["client", "Merci beaucoup, à samedi."]
+  ]},
+
+  "m_restaurant": {"agent": "Alma", "lines": [["agent", "Au-dessus de huit personnes, je te demande avant de réserver. | Et le lundi, je ne prends rien, tu es fermé."]]},
+  "m_coiffure": {"agent": "Alma", "lines": [["agent", "Une couleur, je bloque deux heures. | Et je te laisse toujours dix minutes entre deux clientes."]]},
+  "m_artisan": {"agent": "Alma", "lines": [["agent", "Une fuite, je te passe l'appel tout de suite. | Un devis, je prends l'adresse, et je cale une visite."]]},
+  "m_immobilier": {"agent": "Alma", "lines": [["agent", "Avant une visite, je demande le budget et le financement. | Tu ne te déplaces plus pour rien."]]},
+  "m_garage": {"agent": "Alma", "lines": [["agent", "Pour une révision, je demande la plaque et le kilométrage. | Et j'appelle le client quand sa voiture est prête."]]},
+  "m_boutique": {"agent": "Alma", "lines": [["agent", "Un colis en retard, je vérifie le suivi avant de répondre. | Un remboursement, je te demande ton accord."]]},
+
+  "r_ecoute": {"deux": true, "lines": [["agent", "Oui, je t'écoute."]]},
+  "r_rdv": {"deux": true, "lines": [["agent", "D'accord. Je regarde ton agenda, j'appelle, et je te donne l'heure."]]},
+  "r_devis": {"deux": true, "lines": [["agent", "C'est noté. Je prépare le devis avec tes tarifs, et tu le valides avant l'envoi."]]},
+  "r_relance": {"deux": true, "lines": [["agent", "Je m'en occupe. Je relance aujourd'hui, et je te dis ce qu'on me répond."]]},
+  "r_message": {"deux": true, "lines": [["agent", "D'accord, je préviens tout de suite, et je te confirme quand c'est fait."]]},
+  "r_agenda": {"deux": true, "lines": [["agent", "C'est dans ton agenda. Je te le rappelle la veille."]]},
+  "r_accord": {"deux": true, "lines": [["agent", "C'est prêt. J'attends ton accord avant d'avancer."]]},
+  "r_autre": {"deux": true, "lines": [["agent", "D'accord, je le note dans tes tâches. Tu en as besoin pour quand ?"]]}
 }
