@@ -1,0 +1,78 @@
+<sc-if value="{{ isResults }}" hint-placeholder-val="{{ false }}">
+<div class="cm-res">
+  <sc-if value="{{ hasBest }}" hint-placeholder-val="{{ false }}">
+    <div key="{{ best.key }}" class="cm-amb" aria-hidden="true" style="{{ best.fondStyle }}"></div>
+  </sc-if>
+  <div class="cm-rin">
+    <h2 class="cm-rt">Tes films du moment</h2>
+    <p class="cm-rs">{{ resultSub }}</p>
+    <div class="cm-rc">
+      <sc-for list="{{ reponses }}" as="c" hint-placeholder-count="7">
+        <button sc-camel-on-click="{{ c.onClick }}" title="Changer cette réponse" style-hover="background:rgba(255,45,79,.3)">{{ c.txt }}</button>
+      </sc-for>
+    </div>
+
+    <sc-if value="{{ hasRelax }}" hint-placeholder-val="{{ false }}">
+      <div style="{{ relaxStyle }}"><span>{{ relaxIcon }}</span><span>{{ relaxNote }}</span></div>
+    </sc-if>
+    <sc-if value="{{ hasError }}" hint-placeholder-val="{{ false }}">
+      <div style="padding:20px;border:1px solid rgba(255,45,79,.4);background:rgba(255,45,79,.09);font-size:16px;line-height:1.55;border-radius:6px">{{ errorTxt }}</div>
+    </sc-if>
+
+    <sc-if value="{{ hasBest }}" hint-placeholder-val="{{ false }}">
+    <section class="cm-top" key="{{ best.key }}">
+      <button class="cm-top-aff" sc-camel-on-click="{{ best.onOpen }}" aria-label="Voir la fiche"><div style="{{ best.posterStyle }}"></div></button>
+      <div class="cm-top-txt">
+        <div class="cm-top-tete">
+          <div style="min-width:0">
+            <span class="cm-top-tag">{{ best.badge }}</span>
+            <h3 class="cm-top-ti">{{ best.titre }}</h3>
+          </div>
+          <div class="cm-top-pc">{{ best.score }}<small>{{ best.scoreLabel }}</small></div>
+        </div>
+        <p class="cm-top-me">{{ best.meta }}</p>
+        <p class="cm-top-sy">{{ best.resume }}</p>
+        <div class="cm-pq">
+          <h4>Pourquoi lui</h4>
+          <sc-if value="{{ best.hasWhy }}" hint-placeholder-val="{{ false }}"><p class="cm-pq-t">{{ best.why }}</p></sc-if>
+          <sc-for list="{{ best.raisons }}" as="r" hint-placeholder-count="5">
+            <div class="cm-pq-l"><span>{{ r.toi }}</span><b>{{ r.film }}</b><i style="{{ r.style }}" title="{{ r.titre }}">{{ r.signe }}</i></div>
+          </sc-for>
+        </div>
+        <div class="cm-act">
+          <button class="cm-b cm-b1" sc-camel-on-click="{{ best.onOpen }}" style-hover="background:#ff5a75">Voir la fiche</button>
+          <a class="cm-b" href="{{ best.watchUrl }}" target="_blank" rel="noopener noreferrer" style-hover="border-color:#ff2d4f;color:#fff">Où le voir</a>
+          <sc-if value="{{ showLists }}" hint-placeholder-val="{{ false }}">
+            <button class="cm-b" sc-camel-on-click="{{ best.onSave }}" title="{{ best.saveTitle }}" style-hover="border-color:#ff2d4f">{{ best.saveLabel }}</button>
+          </sc-if>
+          <sc-if value="{{ showLists }}" hint-placeholder-val="{{ false }}">
+            <button class="cm-b" sc-camel-on-click="{{ best.onSeen }}" title="{{ best.seenTitle }}" style-hover="border-color:#ff2d4f">{{ best.seenLabel }}</button>
+          </sc-if>
+          <button class="cm-b" sc-camel-on-click="{{ best.onSkip }}" style-hover="border-color:#ff2d4f;color:#fff">Pas lui</button>
+        </div>
+      </div>
+    </section>
+    </sc-if>
+
+    <sc-if value="{{ hasAutres }}" hint-placeholder-val="{{ false }}">
+    <h3 class="cm-et">Et aussi</h3>
+    <section class="cm-aut">
+      <sc-for list="{{ autres }}" as="f" hint-placeholder-count="4">
+        <button key="{{ f.key }}" sc-camel-on-click="{{ f.onChoisir }}">
+          <div class="cm-aut-aff"><div style="{{ f.posterStyle }}"></div></div>
+          <span class="cm-aut-l"><span>{{ f.badge }}</span><b>{{ f.score }}</b></span>
+          <span class="cm-aut-t">{{ f.titre }}</span>
+          <span class="cm-aut-m">{{ f.metaCourt }}</span>
+        </button>
+      </sc-for>
+    </section>
+    </sc-if>
+
+    <div class="cm-act" style="margin-top:clamp(36px,5vw,56px)">
+      <button class="cm-b" sc-camel-on-click="{{ shuffle }}" style-hover="border-color:#ff2d4f;color:#fff">{{ shuffleLabel }}</button>
+      <button class="cm-b" sc-camel-on-click="{{ start }}" style-hover="border-color:#ff2d4f;color:#fff">Refaire</button>
+    </div>
+    <p class="cm-fil"><sc-for list="{{ chips }}" as="c" hint-placeholder-count="6"><span>{{ c.txt }}</span></sc-for></p>
+  </div>
+</div>
+</sc-if>
