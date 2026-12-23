@@ -117,7 +117,7 @@ Architecture :
 - `server/rooms.ts` — salons, sessions, reconnexion (Socket.IO).
 - `server/intel.ts` — génération des indices (vrais et falsifiés).
 - `server/questions/` — banque de questions et tirage (sans doublon dans un même salon).
-- `src/` — interface React (PWA) : `screens/` un écran par phase, `components/`, `styles/global.css`.
+- `src/` — interface React (PWA) : `screens/` un écran par phase, `components/`, `styles/global.css`, `art/` (images 3D). La couleur de la nappe suit la phase (`components/Cloth.tsx`, variables `[data-cloth]` dans `global.css`).
 - `shared/` — types et constantes communs.
 
 ### Logo
@@ -142,6 +142,7 @@ python3 audio/build.py chemin/GeneralUser-GS.sf2                # musique, bruit
 ./mux.sh                                                         # sneaky-film.mp4, version sans voix, couverture
 ```
 
+- `npm run sprites -- tout` rend les mêmes modèles sur fond transparent : ce sont les pions, la taupe, la chouette et le jeton de l'interface (`src/art/*.webp`).
 - Les moments clés sont dans `T` (`src/story.js`) ; `audio/build.py` reprend les mêmes repères. 108 BPM : 9 mesures font 20,000 s, la musique boucle juste.
 - Crédits et licences des sons : `docs/film/credits-sons.md`.
 

@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
+import { MoleArt } from './components/Art.tsx';
+import { Cloth, clothOf } from './components/Cloth.tsx';
 import { Overlays } from './components/Chrome.tsx';
-import { MoleLogo } from './components/Logo.tsx';
 import { keepAwake } from './lib/device.ts';
 import { api, useStore } from './net.ts';
 import { GameEnd } from './screens/GameEnd.tsx';
@@ -19,8 +20,8 @@ function Loading() {
   const connection = useStore((s) => s.connection);
   return (
     <div className="screen loading">
-      <MoleLogo size={120} />
-      <p className="mono">{connection === 'online' ? 'Reconnexion à l’opération…' : 'Connexion au QG…'}</p>
+      <MoleArt width={180} />
+      <p className="soft">{connection === 'online' ? 'Reconnexion à l’opération…' : 'Connexion au QG…'}</p>
       <button className="btn btn-link" onClick={() => api.leave()}>
         Annuler
       </button>
@@ -31,9 +32,8 @@ function Loading() {
 function Kicked() {
   return (
     <div className="screen loading">
-      <div className="kicked-icon">🚫</div>
       <h2 className="display">Accès révoqué</h2>
-      <p className="muted">Le chef d’opération t’a retiré du salon.</p>
+      <p className="soft">Le chef d’opération t’a retiré du salon.</p>
       <button className="btn btn-primary" onClick={() => api.dismissKick()}>
         Retour à l’accueil
       </button>
@@ -47,10 +47,15 @@ function Screen() {
   const board = useStore((s) => s.boardCode);
   const kicked = useStore((s) => s.kicked);
 
+  const key = state ? `${state.phase}-${state.round}-${state.questionIndex}` : 'home';
+  // Chaque étape commence en haut de page, même si on avait fait défiler la précédente.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [key]);
+
   if (kicked) return <Kicked />;
   if (!state) return session || board ? <Loading /> : <Home />;
 
-  const key = `${state.phase}-${state.round}-${state.questionIndex}`;
   let screen;
   switch (state.phase) {
     case 'lobby':
@@ -85,7 +90,7 @@ function Screen() {
       break;
   }
   return (
-    <div className={`phase-wrap phase-${state.phase}`} key={key}>
+    <div className="phase-wrap" key={key}>
       {screen}
     </div>
   );
@@ -94,16 +99,15 @@ function Screen() {
 export function App() {
   const inGame = useStore((s) => !!s.state && s.state.phase !== 'lobby');
   const board = useStore((s) => !!s.boardCode);
-  const phase = useStore((s) => s.state?.phase ?? 'home');
+  const cloth = useStore((s) => (s.kicked ? 'night' : clothOf(s.state)));
 
   useEffect(() => {
     keepAwake(inGame || board);
   }, [inGame, board]);
 
   return (
-    <div className={`app ${board ? 'board-mode' : ''}`} data-phase={phase}>
-      <div className="bg-grid" aria-hidden />
-      <div className="bg-noise" aria-hidden />
+    <div className={`app ${board ? 'board-mode' : ''}`}>
+      <Cloth name={cloth} />
       <Screen />
       <Overlays />
     </div>

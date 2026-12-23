@@ -7,20 +7,20 @@ export const MAX_PLAYERS = 12;
 export const CODE_LENGTH = 4;
 export const NAME_MAX = 14;
 
-export const CATEGORIES: { id: CategoryId; label: string; emoji: string; color: string }[] = [
-  { id: 'histoire', label: 'Histoire', emoji: '🏛️', color: '#E8A65D' },
-  { id: 'geo', label: 'Géographie', emoji: '🌍', color: '#4FC3A1' },
-  { id: 'sciences', label: 'Sciences', emoji: '🔬', color: '#6FA8FF' },
-  { id: 'nature', label: 'Nature & Animaux', emoji: '🐾', color: '#8BD46E' },
-  { id: 'arts', label: 'Arts & Littérature', emoji: '🎨', color: '#D98BFF' },
-  { id: 'cinema', label: 'Cinéma & Séries', emoji: '🎬', color: '#FF8A65' },
-  { id: 'musique', label: 'Musique', emoji: '🎵', color: '#FF6FB1' },
-  { id: 'sport', label: 'Sport', emoji: '⚽', color: '#5ED6E8' },
-  { id: 'gastro', label: 'Gastronomie', emoji: '🍽️', color: '#F2C94C' },
-  { id: 'tech', label: 'Tech & Jeux vidéo', emoji: '💻', color: '#9D9DFF' },
-  { id: 'langue', label: 'Langue française', emoji: '📚', color: '#C9B28F' },
-  { id: 'insolite', label: 'Insolite', emoji: '🤯', color: '#FF5C7A' },
-  { id: 'perso', label: 'Questions maison', emoji: '🏠', color: '#FFB547' },
+export const CATEGORIES: { id: CategoryId; label: string }[] = [
+  { id: 'histoire', label: 'Histoire' },
+  { id: 'geo', label: 'Géographie' },
+  { id: 'sciences', label: 'Sciences' },
+  { id: 'nature', label: 'Nature & Animaux' },
+  { id: 'arts', label: 'Arts & Littérature' },
+  { id: 'cinema', label: 'Cinéma & Séries' },
+  { id: 'musique', label: 'Musique' },
+  { id: 'sport', label: 'Sport' },
+  { id: 'gastro', label: 'Gastronomie' },
+  { id: 'tech', label: 'Tech & Jeux vidéo' },
+  { id: 'langue', label: 'Langue française' },
+  { id: 'insolite', label: 'Insolite' },
+  { id: 'perso', label: 'Questions maison' },
 ];
 
 export const BANK_CATEGORIES = CATEGORIES.filter((c) => c.id !== 'perso').map((c) => c.id);
@@ -30,27 +30,25 @@ export const AVATARS = [
   '🐨', '🦝', '🦔', '🐰', '🐲', '🦈', '🦩', '🐝', '🦎', '🐢', '🦇', '🐳',
 ];
 
+/** Couleurs des pions, dans l'ordre des images src/art/pawn-*.webp. */
 export const AVATAR_COLORS = [
-  '#FFB547', '#4FC3A1', '#6FA8FF', '#FF6FB1', '#8BD46E', '#D98BFF',
-  '#5ED6E8', '#FF8A65', '#F2C94C', '#9D9DFF', '#C9B28F', '#FF5C7A',
+  '#ffae2b', '#2fbf8f', '#4c8dff', '#ff5fa8', '#8fcf3c', '#8b63ff',
+  '#33c6de', '#ff7a3d', '#ffd84a', '#efe6d2', '#a9744a', '#f0364f',
 ];
 
 export const REACTIONS = ['🤔', '😱', '🤥', '😂', '👀', '🔥', '🙏', '🐀'];
 
-export const SABOTAGES: Record<SabotageKind, { label: string; emoji: string; description: string }> = {
+export const SABOTAGES: Record<SabotageKind, { label: string; description: string }> = {
   jam: {
     label: 'Brouillage',
-    emoji: '📡',
     description: 'À la prochaine question, les réponses sont illisibles pendant 6 secondes sur tous les écrans. Toi, tu as ton dossier.',
   },
   rush: {
     label: 'Coupe-chrono',
-    emoji: '⏱️',
     description: 'Le temps de la prochaine question est divisé par deux.',
   },
   falsify: {
     label: 'Falsification',
-    emoji: '🖋️',
     description: 'Un faux indice s’ajoute à la prochaine réunion qui révèle des indices. Tout le monde saura qu’une pièce est truquée… mais pas laquelle.',
   },
 };

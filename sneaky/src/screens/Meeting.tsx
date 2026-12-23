@@ -1,8 +1,11 @@
+import { Pause, Pointer, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
+import { Pawn } from '../components/Art.tsx';
+import { ICON } from '../components/icons.tsx';
 import { REACTIONS } from '../../shared/constants.ts';
 import type { PublicPlayer } from '../../shared/types.ts';
 import { TopBar, Ticker } from '../components/Chrome.tsx';
-import { Dossier, NOTE_ICON, NotePicker } from '../components/Dossier.tsx';
+import { Dossier, NotePicker, NoteTag } from '../components/Dossier.tsx';
 import { IntelList, Journal } from '../components/Intel.tsx';
 import { useRoundScores } from '../components/Answers.tsx';
 import { Avatar, Sheet, TimerRing } from '../components/ui.tsx';
@@ -20,26 +23,25 @@ function SpeakerBanner() {
   const { seconds } = useCountdown(m.speakerEndsAt);
   if (!m.speakerId) {
     if (!g.settings.speakingTurns) return null;
-    return <div className="speaker speaker-free">🗣️ Débat libre jusqu’au vote</div>;
+    return <p className="speaker-free">Débat libre jusqu’au vote</p>;
   }
   const sp = players[m.speakerId];
   const mine = m.speakerId === g.me?.id;
   return (
-    <div className={`speaker ${mine ? 'speaker-me' : ''}`}>
+    <div className={`speaker ${mine ? 'speaker-me paper' : ''}`}>
       <Avatar player={sp} size={42} />
       <div className="speaker-body">
-        <span className="mono small">🎙️ À LA BARRE</span>
-        <strong>{mine ? 'À toi de parler !' : sp?.name}</strong>
+        <strong>{mine ? 'À toi de parler' : `${sp?.name} a la parole`}</strong>
         {m.speakerQueue.length > 0 && (
           <span className="speaker-queue">
-            Ensuite :{' '}
+            Ensuite
             {m.speakerQueue.slice(0, 4).map((id) => (
-              <Avatar key={id} player={players[id]} size={18} />
+              <Avatar key={id} player={players[id]} size={20} />
             ))}
           </span>
         )}
       </div>
-      <span className="speaker-time mono">{g.paused ? '❚❚' : `${seconds}s`}</span>
+      <span className="speaker-time">{g.paused ? <Pause size={18} aria-label="En pause" /> : seconds}</span>
       {(mine || g.me?.id === g.hostId) && (
         <button className="btn btn-ghost btn-sm" onClick={() => api.pass()}>
           {mine ? 'J’ai fini' : 'Suivant'}
@@ -65,26 +67,31 @@ function Suspects({ onPick }: { onPick: (p: PublicPlayer) => void }) {
         return (
           <button
             key={p.id}
-            className={`suspect ${p.benched ? 'suspect-benched' : ''} ${p.id === g.me?.id ? 'suspect-me' : ''} ${acc.length >= 2 ? 'suspect-hot' : ''}`}
+            className={`suspect ${p.benched ? 'suspect-benched' : ''} ${p.id === g.me?.id ? 'suspect-me' : ''}`}
             onClick={() => p.id !== g.me?.id && g.me && onPick(p)}
           >
-            <Avatar player={p} size={52} />
-            <span className="suspect-name">{p.name}</span>
-            {scores[p.id] && (
-              <span className="suspect-score mono" title="Bonnes réponses cette série">
-                ✓ {scores[p.id].good}/{scores[p.id].played}
-              </span>
-            )}
-            {p.benched ? (
-              <span className="suspect-tag">innocent·e écarté·e</span>
-            ) : (
-              <span className="suspect-counts">
-                <span className={`sc sc-acc ${iAccuse ? 'sc-mine' : ''}`}>👉 {acc.length}</span>
-                <span className={`sc sc-def ${iDefend ? 'sc-mine' : ''}`}>🛡️ {def.length}</span>
-              </span>
-            )}
-            {note && <span className="suspect-note">{NOTE_ICON[note]}</span>}
-            {p.id === g.me?.id && <span className="suspect-tag">toi</span>}
+            <Pawn player={p} width={56} />
+            <span className="suspect-body">
+              <span className="suspect-name">{p.id === g.me?.id ? 'Toi' : p.name}</span>
+              {scores[p.id] && (
+                <span className="suspect-score">
+                  {scores[p.id].good}/{scores[p.id].played} juste{scores[p.id].good > 1 ? 's' : ''}
+                </span>
+              )}
+              {p.benched ? (
+                <span className="suspect-tag">innocent·e, écarté·e</span>
+              ) : (
+                <span className="suspect-counts">
+                  <span className={`sc ${iAccuse ? 'sc-mine' : ''}`} title="Soupçons">
+                    <Pointer size={14} strokeWidth={2} aria-label="Soupçons" /> {acc.length}
+                  </span>
+                  <span className={`sc ${iDefend ? 'sc-mine' : ''}`} title="Garants">
+                    <ShieldCheck size={14} strokeWidth={2} aria-label="Garants" /> {def.length}
+                  </span>
+                </span>
+              )}
+              {note && <NoteTag note={note} />}
+            </span>
           </button>
         );
       })}
@@ -117,19 +124,14 @@ export function Meeting() {
   const def = live ? (m.defenses[live.id] ?? []) : [];
 
   return (
-    <div className={`screen meeting ${emergency ? 'meeting-emergency' : ''}`}>
+    <div className="screen meeting">
       <TopBar />
-      <div className="meeting-head">
-        {emergency && <div className="siren" aria-hidden />}
-        <div className="meeting-title">
-          <span className="mono small">{emergency ? 'ALERTE ROUGE' : `FIN DE SÉRIE ${g.round}`}</span>
-          <h2 className="display">{emergency ? 'Réunion d’urgence' : 'Briefing'}</h2>
-          {emergency && m.calledBy && (
-            <span className="meeting-caller">
-              convoquée par <Avatar player={players[m.calledBy]} size={22} /> <strong>{players[m.calledBy]?.name}</strong>
-            </span>
-          )}
-          {!emergency && <span className="meeting-caller">Débattez, accusez, défendez-vous. Puis votez.</span>}
+      <div className="head head-timer">
+        <div>
+          <h2 className="display display-xl">{emergency ? 'Réunion d’urgence' : 'Briefing'}</h2>
+          <p className="soft">
+            {emergency && m.calledBy ? `Convoquée par ${players[m.calledBy]?.name ?? 'un joueur parti'}.` : 'Débattez, accusez, défendez-vous. Puis votez.'}
+          </p>
         </div>
         <TimerRing endsAt={g.phaseEndsAt} duration={g.phaseDuration} paused={g.paused} warnAt={10} />
       </div>
@@ -139,9 +141,9 @@ export function Meeting() {
       <div className="tabs" role="tablist">
         {(
           [
-            ['intel', `🗂️ Indices${m.intel.length ? ` (${m.intel.length})` : ''}`],
-            ['suspects', '🕵️ Suspects'],
-            ['journal', '📒 Journal'],
+            ['intel', `Indices${m.intel.length ? ` (${m.intel.length})` : ''}`],
+            ['suspects', 'Suspects'],
+            ['journal', 'Journal'],
           ] as [Tab, string][]
         ).map(([t, label]) => (
           <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
@@ -176,8 +178,8 @@ export function Meeting() {
           <div className="bottom-row">
             <Dossier />
             <button className={`btn btn-xl ${iSkipped ? 'btn-ghost' : 'btn-primary'}`} disabled={!canSkip} onClick={() => api.skip()}>
-              {iSkipped ? '↩︎ Annuler' : '🗳️ Passer au vote'}{' '}
-              <small className="mono">
+              {iSkipped ? 'Annuler' : 'Passer au vote'}
+              <small>
                 {m.skipVotes.length}/{m.skipNeeded}
               </small>
             </button>
@@ -185,50 +187,55 @@ export function Meeting() {
         </div>
       )}
 
-      <Sheet open={!!live} onClose={() => setTarget(null)} title={live ? <span className="row">{<Avatar player={live} size={28} />} {live.name}</span> : null}>
+      <Sheet open={!!live} onClose={() => setTarget(null)} title={live?.name}>
         {live && (
           <div className="stack">
+            <div className="sheet-pawn">
+              <Pawn player={live} width={104} />
+            </div>
             {live.benched ? (
-              <p className="muted">{live.name} a été écarté·e : son innocence est prouvée.</p>
+              <p className="soft">{live.name} a été écarté·e : son innocence est prouvée.</p>
             ) : (
-              <div className="row">
+              <div className="row row-fill">
                 <button
-                  className={`btn btn-danger grow ${g.me && acc.includes(g.me.id) ? 'armed' : ''}`}
+                  className={`btn btn-danger ${g.me && acc.includes(g.me.id) ? 'armed' : ''}`}
                   onClick={() => {
                     sfx.tap();
                     api.accuse(live.id);
                   }}
                 >
-                  👉 {g.me && acc.includes(g.me.id) ? 'Retirer l’accusation' : 'Je le/la soupçonne'}
+                  <Pointer {...ICON} />
+                  {g.me && acc.includes(g.me.id) ? 'Retirer' : 'Soupçonner'}
                 </button>
                 <button
-                  className={`btn btn-ghost grow ${g.me && def.includes(g.me.id) ? 'armed' : ''}`}
+                  className={`btn btn-ghost ${g.me && def.includes(g.me.id) ? 'armed' : ''}`}
                   onClick={() => {
                     sfx.tap();
                     api.defend(live.id);
                   }}
                 >
-                  🛡️ {g.me && def.includes(g.me.id) ? 'Retirer' : 'Je me porte garant'}
+                  <ShieldCheck {...ICON} />
+                  {g.me && def.includes(g.me.id) ? 'Retirer' : 'Défendre'}
                 </button>
               </div>
             )}
-            <span className="label mono">Mon carnet (privé)</span>
+            <span className="label">Mon carnet, privé</span>
             <NotePicker playerId={live.id} />
             {(acc.length > 0 || def.length > 0) && (
               <div className="who">
                 {acc.length > 0 && (
                   <p>
-                    👉 Soupçonné·e par :{' '}
+                    Soupçonné·e par
                     {acc.map((id) => (
-                      <Avatar key={id} player={players[id]} size={22} />
+                      <Avatar key={id} player={players[id]} size={24} />
                     ))}
                   </p>
                 )}
                 {def.length > 0 && (
                   <p>
-                    🛡️ Défendu·e par :{' '}
+                    Défendu·e par
                     {def.map((id) => (
-                      <Avatar key={id} player={players[id]} size={22} />
+                      <Avatar key={id} player={players[id]} size={24} />
                     ))}
                   </p>
                 )}

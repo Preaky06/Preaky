@@ -1,111 +1,96 @@
-import { useState } from 'react';
+import { MoleArt, OwlArt, Pawn } from '../components/Art.tsx';
 import { TopBar } from '../components/Chrome.tsx';
-import { MoleLogo, OwlLogo } from '../components/Logo.tsx';
-import { Scanner } from '../components/Scanner.tsx';
-import { Avatar, ProgressBar } from '../components/ui.tsx';
+import { FingerButton, Folder, useScanner } from '../components/Scanner.tsx';
+import { Avatar, Level, ProgressBar } from '../components/ui.tsx';
 import { useGame } from '../lib/hooks.ts';
 import { sfx } from '../lib/sound.ts';
 import { api } from '../net.ts';
 
-function RoundLevel({ level, round, total }: { level: number; round: number; total: number }) {
-  const label =
-    total === 1 ? 'Série unique' : round === 1 ? 'Échauffement' : round === total ? 'Série finale : la plus corsée' : 'Ça se corse…';
-  const pips = Math.max(1, Math.min(3, Math.round(level)));
-  return (
-    <div className="round-level" aria-label={`Difficulté de la série : ${label}`}>
-      <span className="q-diff">
-        <span>NIV.</span>
-        {[1, 2, 3].map((n) => (
-          <i key={n} className={n <= pips ? 'on' : ''} />
-        ))}
-      </span>
-      <span className="round-level-label">{label}</span>
-    </div>
-  );
-}
-
 export function RoleReveal() {
   const g = useGame();
-  const [seen, setSeen] = useState(false);
-  const meReady = g.players.find((p) => p.id === g.me?.id)?.ready;
+  const scanner = useScanner();
+  const me = g.players.find((p) => p.id === g.me?.id);
   const readyCount = g.players.filter((p) => p.ready).length;
-  const mole = g.me?.role === 'mole';
-  const late = g.players.find((p) => p.id === g.me?.id)?.joinedMidGame;
+  const role = g.me?.role;
+  const stage = g.totalRounds === 1 ? 'Série unique' : g.round === 1 ? 'Échauffement' : g.round === g.totalRounds ? 'Série finale' : 'Ça se corse';
 
   return (
     <div className="screen reveal">
       <TopBar />
       <ProgressBar endsAt={g.phaseEndsAt} duration={g.phaseDuration} />
-      <div className="reveal-head">
-        <div className="mono small muted">SÉRIE {g.round} SUR {g.totalRounds}</div>
-        {g.mission && <RoundLevel level={g.mission.level} round={g.round} total={g.totalRounds} />}
+      <div className="head">
         <h2 className="display">Ton dossier secret</h2>
-        <p className="muted small">Cache ton écran. Une taupe vient d’être désignée… peut-être toi.</p>
+        <p className="soft">Cache ton écran. Une taupe vient d’être désignée au hasard.</p>
+        {g.mission && (
+          <p className="head-meta">
+            {stage}
+            <Level value={g.mission.level} />
+          </p>
+        )}
       </div>
 
       {!g.me ? (
-        <div className="board-wait">
-          <MoleLogo size={180} />
-          <p className="display">Les agents consultent leur dossier…</p>
+        <div className="stage">
+          <MoleArt width={300} />
+          <p className="stage-text">Chacun consulte son dossier</p>
         </div>
       ) : (
-      <Scanner onFirstReveal={() => setSeen(true)}>
-        {mole ? (
-          <div className="role role-mole">
-            <MoleLogo size={58} animated={false} evil />
-            <div className="role-kicker mono">TON RÔLE</div>
-            <div className="role-title">LA TAUPE</div>
-            <p>
-              Tu connais <strong>toutes les réponses</strong> : la bonne réponse s’affiche en vert à chaque question. Fais échouer les missions sans te faire démasquer
-              {g.settings.sabotages ? ' — un gadget au choix par série t’y aidera.' : '.'}
-            </p>
+        <Folder open={scanner.open} code={`${g.code}-${g.round}`}>
+          <div className={`role ${role === 'mole' ? 'role-mole' : role === 'owl' ? 'role-owl' : 'role-agent'}`}>
+            <div className="role-scene">
+              {role === 'mole' ? <MoleArt width={160} /> : role === 'owl' ? <OwlArt width={114} /> : <Pawn player={me} width={92} />}
+            </div>
+            <div className="role-body">
+              <h3 className="role-title">{role === 'mole' ? 'Tu es la taupe' : role === 'owl' ? 'Tu es la Chouette' : 'Tu es agent'}</h3>
+              {role === 'mole' ? (
+                <p>
+                  La bonne réponse s’affiche en vert à chaque question. Fais échouer les missions sans te faire démasquer.
+                  {g.settings.sabotages ? ' Un gadget par série t’y aide.' : ''}
+                </p>
+              ) : role === 'owl' ? (
+                <p>
+                  Une fois par série, ouvre ton dossier et observe un joueur : tu sauras s’il est la taupe. Reste discrète, elle voudra te
+                  trouver.
+                </p>
+              ) : (
+                <p>
+                  {me?.joinedMidGame ? 'Tu arrives en cours de route. ' : ''}
+                  Réponds juste, observe les autres et démasque la taupe avant la fin de la série.
+                  {g.mission?.owl ? ' Une Chouette veille parmi vous.' : ''}
+                </p>
+              )}
+            </div>
           </div>
-        ) : g.me?.role === 'owl' ? (
-          <div className="role role-owl">
-            <OwlLogo size={60} animated={false} />
-            <div className="role-kicker mono">TON RÔLE · AGENTE SPÉCIALE</div>
-            <div className="role-title">LA CHOUETTE</div>
-            <p>
-              Tu vois dans le noir : une fois par série, observe un joueur dans ton <strong>dossier</strong> et découvre s’il est la taupe. Si la
-              taupe est démasquée, elle tentera de te trouver : reste discrète.
-            </p>
-          </div>
-        ) : (
-          <div className="role role-agent">
-            <div className="role-badge">🕵️</div>
-            <div className="role-kicker mono">TON RÔLE</div>
-            <div className="role-title">AGENT</div>
-            <p>
-              {late ? 'Tu arrives en cours de route : tu es agent pour cette série. ' : ''}
-              Réponds juste, observe les autres et <strong>démasque la taupe</strong> avant la fin de la série.
-              {g.mission?.owl ? ' Une Chouette veille parmi vous… mais qui ?' : ''}
-            </p>
-          </div>
-        )}
-      </Scanner>
+        </Folder>
       )}
 
       <div className="bottom-bar">
-        {g.me && (
-          <button
-            className="btn btn-primary btn-xl"
-            disabled={!seen || meReady}
-            onClick={() => {
-              sfx.lock();
-              api.ready();
-            }}
-          >
-            {meReady ? '✓ Prêt — en attente des autres' : seen ? 'J’ai compris, je suis prêt' : 'Scanne ton empreinte d’abord'}
-          </button>
-        )}
         <div className="ready-row">
           {g.players.map((p) => (
-            <Avatar key={p.id} player={p} size={30} dim={!p.ready} badge={p.ready ? '✓' : undefined} />
+            <Avatar key={p.id} player={p} size={28} dim={!p.ready} done={p.ready} />
           ))}
-          <span className="mono small muted">
-            {readyCount}/{g.players.length}
+          <span>
+            {readyCount} sur {g.players.length} prêts
           </span>
         </div>
+        {g.me && (
+          <div className="scan">
+            <FingerButton scanner={scanner} />
+            {scanner.seen && !scanner.holding && !me?.ready ? (
+              <button
+                className="btn btn-primary btn-xl"
+                onClick={() => {
+                  sfx.lock();
+                  api.ready();
+                }}
+              >
+                J’ai compris
+              </button>
+            ) : (
+              <p>{scanner.open ? 'Relâche pour refermer' : me?.ready ? 'En attente des autres' : 'Maintiens ton doigt sur l’empreinte pour ouvrir'}</p>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

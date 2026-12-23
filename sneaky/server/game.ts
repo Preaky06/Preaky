@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  AVATAR_COLORS,
   AVATARS,
   DEFAULT_SETTINGS,
   BANK_CATEGORIES,
@@ -69,6 +70,8 @@ export interface Player {
   token: string;
   name: string;
   avatar: number;
+  /** Couleur du pion (indice dans AVATAR_COLORS), unique dans le salon. */
+  color: number;
   sockets: Set<string>;
   connected: boolean;
   disconnectedAt: number | null;
@@ -335,11 +338,13 @@ export class Room {
       while (taken.has(`${name} ${i}`.toLowerCase())) i++;
       name = `${name.slice(0, NAME_MAX - 2)} ${i}`;
     }
+    const free = this.freeAvatar(Number.isInteger(avatar) && avatar >= 0 && avatar < AVATARS.length ? avatar : 0);
     const p: Player = {
       id: randomUUID(),
       token: randomUUID(),
       name,
-      avatar: this.freeAvatar(Number.isInteger(avatar) && avatar >= 0 && avatar < AVATARS.length ? avatar : 0),
+      avatar: free,
+      color: this.freeColor(free),
       sockets: new Set(),
       connected: false,
       disconnectedAt: null,
@@ -366,6 +371,16 @@ export class Room {
       if (!used.has(a)) return a;
     }
     return wanted;
+  }
+
+  /** 24 animaux pour 12 couleurs : on prend la suivante quand celle de l'animal est déjà sur la table. */
+  private freeColor(avatar: number, exceptId?: string): number {
+    const used = new Set([...this.players.values()].filter((p) => p.id !== exceptId).map((p) => p.color));
+    for (let i = 0; i < AVATAR_COLORS.length; i++) {
+      const c = (avatar + i) % AVATAR_COLORS.length;
+      if (!used.has(c)) return c;
+    }
+    return avatar % AVATAR_COLORS.length;
   }
 
   attach(player: Player, socketId: string) {
@@ -400,7 +415,10 @@ export class Room {
     if (name && ![...this.players.values()].some((o) => o.id !== p.id && o.name.toLowerCase() === name.toLowerCase())) {
       p.name = name;
     }
-    if (Number.isInteger(avatar) && avatar >= 0 && avatar < AVATARS.length) p.avatar = this.freeAvatar(avatar, p.id);
+    if (Number.isInteger(avatar) && avatar >= 0 && avatar < AVATARS.length && avatar !== p.avatar) {
+      p.avatar = this.freeAvatar(avatar, p.id);
+      p.color = this.freeColor(p.avatar, p.id);
+    }
     this.changed();
   }
 
@@ -410,7 +428,7 @@ export class Room {
     this.players.delete(playerId);
     if (reason === 'kicked') this.hooks.onKick(this, p);
     this.log(
-      reason === 'kicked' ? `${p.name} a été exclu(e) du salon.` : `${p.name} a quitté l'opération.`,
+      reason === 'kicked' ? `${p.name} a été exclu·e du salon.` : `${p.name} a quitté l'opération.`,
       'bad',
     );
     if (this.hostId === playerId) this.transferHost();
@@ -619,8 +637,8 @@ export class Room {
         r.sabotagesUsed.push({ kind, question: index + 1 });
       }
     }
-    if (r.jammed) this.log('📡 Brouillage détecté sur les transmissions !', 'alert');
-    if (r.rushed) this.log('⏱️ Le chrono a été saboté : temps divisé par deux !', 'alert');
+    if (r.jammed) this.log('Brouillage détecté sur les transmissions !', 'alert');
+    if (r.rushed) this.log('Le chrono a été saboté : temps divisé par deux !', 'alert');
     this.meeting = null;
     this.vote = null;
     this.voteResult = null;
@@ -736,7 +754,7 @@ export class Room {
       success ? `Question ${r.qIndex + 1} : mission réussie.` : `Question ${r.qIndex + 1} : mission échouée.`,
       success ? 'good' : 'bad',
     );
-    if (intelUnlocked) this.log('🗂️ Nouvel indice débloqué pour la prochaine réunion.', 'good');
+    if (intelUnlocked) this.log('Nouvel indice débloqué pour la prochaine réunion.', 'good');
     this.setPhase('questionResult');
     this.schedule(RESULT_TIME, () => this.afterResult());
     this.changed();
@@ -787,7 +805,7 @@ export class Room {
     if (!r || !p) return 'Aucune série en cours.';
     if (this.phase !== 'questionResult') return 'Une réunion ne peut être convoquée qu’entre deux questions.';
     if (r.lastResult?.isLast) return 'Le briefing de fin de série arrive de toute façon.';
-    if (r.benched.has(playerId)) return 'Tu as été écarté(e), tu ne peux plus convoquer de réunion.';
+    if (r.benched.has(playerId)) return 'Tu as été écarté·e, tu ne peux plus convoquer de réunion.';
     if (p.emergencyLeft <= 0) return 'Tu as déjà utilisé ta réunion d’urgence.';
     p.emergencyLeft--;
     p.stats.emergencies++;
@@ -861,9 +879,9 @@ export class Room {
       skipVotes: new Set(),
     };
     this.setPhase('meeting');
-    if (kind === 'emergency') this.log(`🚨 ${this.name(calledBy)} convoque une réunion d'urgence !`, 'alert');
+    if (kind === 'emergency') this.log(`${this.name(calledBy)} convoque une réunion d'urgence !`, 'alert');
     else this.log(`Briefing de fin de série ${r.number} : débattez, puis votez.`, 'alert');
-    if (falsified) this.log('⚠️ Une pièce du dossier a été falsifiée par la taupe.', 'alert');
+    if (falsified) this.log('Une pièce du dossier a été falsifiée par la taupe.', 'alert');
 
     let duration = this.settings.meetingTime;
     if (this.settings.speakingTurns) {
@@ -922,7 +940,7 @@ export class Room {
     m.defenses.get(targetId)?.delete(playerId);
     const had = m.accusations.get(targetId)?.has(playerId);
     this.toggle(m.accusations, targetId, playerId);
-    if (!had) this.log(`👉 ${this.name(playerId)} soupçonne ${this.name(targetId)}.`, 'bad');
+    if (!had) this.log(`${this.name(playerId)} soupçonne ${this.name(targetId)}.`, 'bad');
     this.changed();
   }
 
@@ -933,7 +951,7 @@ export class Room {
     m.accusations.get(targetId)?.delete(playerId);
     const had = m.defenses.get(targetId)?.has(playerId);
     this.toggle(m.defenses, targetId, playerId);
-    if (!had) this.log(`🛡️ ${this.name(playerId)} se porte garant(e) de ${this.name(targetId)}.`, 'good');
+    if (!had) this.log(`${this.name(playerId)} se porte garant·e de ${this.name(targetId)}.`, 'good');
     this.changed();
   }
 
@@ -1047,10 +1065,10 @@ export class Room {
       for (const p of this.players.values()) {
         if (p.id !== moleId && !p.joinedMidGame) this.addLine(p.id, 'Taupe démasquée (équipe)', POINTS.agentTeamCatch);
       }
-      this.log(`🎯 ${this.name(accusedId)} était bien la taupe !`, 'good');
+      this.log(`${this.name(accusedId)} était bien la taupe !`, 'good');
     } else if (accusedId) {
       r.benched.add(accusedId);
-      this.log(`❌ ${this.name(accusedId)} était innocent(e)… et se retrouve écarté(e) pour la série.`, 'bad');
+      this.log(`${this.name(accusedId)} était innocent·e… et se retrouve écarté·e pour la série.`, 'bad');
     } else {
       this.log('Personne n’a été démasqué.', 'info');
     }
@@ -1105,7 +1123,7 @@ export class Room {
     this.meeting = null;
     this.vote = null;
     this.setPhase('hunt');
-    this.log('🦉 La taupe démasquée tente une dernière chose : attraper la Chouette…', 'alert');
+    this.log('La taupe démasquée tente une dernière chose : attraper la Chouette…', 'alert');
     this.schedule(HUNT_TIME, () => this.resolveHunt(null));
     this.changed();
   }
@@ -1124,9 +1142,9 @@ export class Room {
     if (targetId && targetId === r.owlId && r.moleId) {
       r.owlCaptured = true;
       this.addLine(r.moleId, 'Chouette capturée', POINTS.moleCatchOwl);
-      this.log(`🦉 ${this.name(targetId)} était la Chouette… et s'est fait attraper !`, 'bad');
+      this.log(`${this.name(targetId)} était la Chouette… et s'est fait attraper !`, 'bad');
     } else {
-      this.log(targetId ? `🦉 ${this.name(targetId)} n'était pas la Chouette. Elle s'est envolée.` : '🦉 La taupe n’a désigné personne.', 'good');
+      this.log(targetId ? `${this.name(targetId)} n'était pas la Chouette. Elle s'est envolée.` : 'La taupe n’a désigné personne.', 'good');
     }
     this.schedule(HUNT_REVEAL_TIME, () => this.endRound());
     this.changed();
@@ -1179,7 +1197,7 @@ export class Room {
       huntTargetId: r.hunt?.targetId ?? null,
     };
     this.summaries.push({ round: r.number, moleId: mole?.id ?? null, owlId: r.owlId, outcome });
-    if (outcome === 'escaped') this.log(`🐀 ${this.name(r.moleId)} était la taupe et s'en est sorti(e) !`, 'bad');
+    if (outcome === 'escaped') this.log(`${this.name(r.moleId)} était la taupe et s'en est sorti·e !`, 'bad');
     r.ready = new Set();
     this.meeting = null;
     this.vote = null;
@@ -1218,18 +1236,18 @@ export class Room {
       }
       return top ? { p: top as Player, v } : null;
     };
-    const add = (id: string, emoji: string, title: string, description: string, r: { p: Player; v: number } | null, fmt: (v: number) => string) => {
-      if (r) awards.push({ id, emoji, title, description, playerId: r.p.id, value: fmt(r.v) });
+    const add = (id: string, title: string, description: string, r: { p: Player; v: number } | null, fmt: (v: number) => string) => {
+      if (r) awards.push({ id, title, description, playerId: r.p.id, value: fmt(r.v) });
     };
-    add('brain', '🧠', 'Cerveau de l’opération', 'Le plus de bonnes réponses en tant qu’agent', best((p) => p.stats.correct), (v) => `${v} bonne${v > 1 ? 's' : ''} réponse${v > 1 ? 's' : ''}`);
-    add('sleuth', '🔎', 'Fin limier', 'Le plus de votes contre la vraie taupe', best((p) => p.stats.votesOnMole), (v) => `${v} vote${v > 1 ? 's' : ''} juste${v > 1 ? 's' : ''}`);
-    add('bluff', '🎭', 'Maître du bluff', 'La taupe la plus rentable', best((p) => p.stats.molePoints, 1), (v) => `${v} pts en taupe`);
-    add('ghost', '🫥', 'Insaisissable', 'Taupe jamais démasquée', best((p) => p.stats.moleEscapes), (v) => `${v} évasion${v > 1 ? 's' : ''}`);
-    add('paranoid', '🌀', 'Paranoïaque', 'Le plus de votes contre des innocents', best((p) => p.stats.votesOnInnocent), (v) => `${v} fausse${v > 1 ? 's' : ''} piste${v > 1 ? 's' : ''}`);
-    add('scapegoat', '🐐', 'Bouc émissaire', 'Innocent le plus suspecté', best((p) => p.stats.votesReceivedInnocent), (v) => `${v} vote${v > 1 ? 's' : ''} reçu${v > 1 ? 's' : ''}`);
-    add('whistle', '🚨', 'Lanceur d’alerte', 'Le plus de réunions d’urgence', best((p) => p.stats.emergencies), (v) => `${v} alerte${v > 1 ? 's' : ''}`);
-    add('owl', '🦉', 'Œil de nuit', 'Chouette qui a repéré la taupe', best((p) => p.stats.owlHits), (v) => `${v} taupe${v > 1 ? 's' : ''} repérée${v > 1 ? 's' : ''}`);
-    add('flash', '⚡', 'Gâchette rapide', 'Le plus souvent premier à verrouiller', best((p) => p.stats.fastestLocks), (v) => `${v} fois premier`);
+    add('brain', 'Cerveau de l’opération', 'Le plus de bonnes réponses en tant qu’agent', best((p) => p.stats.correct), (v) => `${v} bonne${v > 1 ? 's' : ''} réponse${v > 1 ? 's' : ''}`);
+    add('sleuth', 'Fin limier', 'Le plus de votes contre la vraie taupe', best((p) => p.stats.votesOnMole), (v) => `${v} vote${v > 1 ? 's' : ''} juste${v > 1 ? 's' : ''}`);
+    add('bluff', 'Maître du bluff', 'La taupe la plus rentable', best((p) => p.stats.molePoints, 1), (v) => `${v} pts en taupe`);
+    add('ghost', 'Insaisissable', 'Taupe jamais démasquée', best((p) => p.stats.moleEscapes), (v) => `${v} évasion${v > 1 ? 's' : ''}`);
+    add('paranoid', 'Paranoïaque', 'Le plus de votes contre des innocents', best((p) => p.stats.votesOnInnocent), (v) => `${v} fausse${v > 1 ? 's' : ''} piste${v > 1 ? 's' : ''}`);
+    add('scapegoat', 'Bouc émissaire', 'Innocent le plus suspecté', best((p) => p.stats.votesReceivedInnocent), (v) => `${v} vote${v > 1 ? 's' : ''} reçu${v > 1 ? 's' : ''}`);
+    add('whistle', 'Lanceur d’alerte', 'Le plus de réunions d’urgence', best((p) => p.stats.emergencies), (v) => `${v} alerte${v > 1 ? 's' : ''}`);
+    add('owl', 'Œil de nuit', 'Chouette qui a repéré la taupe', best((p) => p.stats.owlHits), (v) => `${v} taupe${v > 1 ? 's' : ''} repérée${v > 1 ? 's' : ''}`);
+    add('flash', 'Gâchette rapide', 'Le plus souvent premier à verrouiller', best((p) => p.stats.fastestLocks), (v) => `${v} fois premier`);
     return awards;
   }
 
@@ -1283,7 +1301,7 @@ export class Room {
         this.speakerRemaining = Math.max(100, this.meeting.speakerEndsAt - Date.now());
         this.meeting.speakerEndsAt = null;
       }
-      this.log('⏸️ Opération en pause.');
+      this.log('Opération en pause.');
     } else {
       this.paused = false;
       if (this.timerFn) {
@@ -1295,7 +1313,7 @@ export class Room {
         this.speakerTimer = setTimeout(() => this.nextSpeaker(), this.speakerRemaining);
         this.speakerRemaining = 0;
       }
-      this.log('▶️ Reprise de l’opération.');
+      this.log('Reprise de l’opération.');
     }
     this.changed();
   }
@@ -1338,6 +1356,7 @@ export class Room {
         id: p.id,
         name: p.name,
         avatar: p.avatar,
+        color: p.color,
         isHost: p.id === this.hostId,
         connected: p.connected,
         score: showLive ? p.score : p.shownScore,

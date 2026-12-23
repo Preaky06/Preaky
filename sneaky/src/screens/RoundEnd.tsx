@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { SABOTAGES } from '../../shared/constants.ts';
+import { MoleArt, OwlArt, Pawn } from '../components/Art.tsx';
 import { TopBar } from '../components/Chrome.tsx';
 import { Journal } from '../components/Intel.tsx';
-import { MoleLogo, OwlLogo } from '../components/Logo.tsx';
-import { Avatar, Countdown, ProgressBar, Stamp } from '../components/ui.tsx';
+import { Avatar, Countdown, ProgressBar, SectionTitle, Stamp } from '../components/ui.tsx';
 import { useGame, useOnce, usePlayers } from '../lib/hooks.ts';
 import { sfx } from '../lib/sound.ts';
 import { api } from '../net.ts';
+
+const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
 export function Leaderboard({ deltas, limit }: { deltas?: Record<string, number>; limit?: number }) {
   const g = useGame();
@@ -16,12 +18,12 @@ export function Leaderboard({ deltas, limit }: { deltas?: Record<string, number>
       {sorted.slice(0, limit ?? sorted.length).map((p, i) => {
         const d = deltas?.[p.id] ?? 0;
         return (
-          <li key={p.id} className={`board-row ${p.id === g.me?.id ? 'board-me' : ''}`} style={{ animationDelay: `${i * 0.06}s` }}>
-            <span className="board-rank mono">{i + 1}</span>
+          <li key={p.id} className={`board-row ${p.id === g.me?.id ? 'board-me' : ''}`}>
+            <span className="board-rank">{i + 1}</span>
             <Avatar player={p} size={34} />
-            <span className="board-name">{p.name}</span>
-            {deltas && d !== 0 && <span className={`board-delta mono ${d > 0 ? 'green' : 'red'}`}>{d > 0 ? `+${d}` : d}</span>}
-            <span className="board-score mono">{p.score}</span>
+            <span className="board-name">{p.id === g.me?.id ? 'Toi' : p.name}</span>
+            {deltas && d !== 0 && <span className={`board-delta ${d > 0 ? 'good' : 'bad'}`}>{signed(d)}</span>}
+            <span className="board-score">{p.score}</span>
           </li>
         );
       })}
@@ -36,26 +38,20 @@ function OwlReveal() {
   const owl = players[re.owlId!];
   const peeked = re.owlPeek ? players[re.owlPeek.targetId] : null;
   const status = re.owlCaptured
-    ? 'Capturée par la taupe'
+    ? 'Capturée par la taupe.'
     : re.outcome === 'caught'
-      ? 'Restée dans l’ombre'
+      ? 'Restée dans l’ombre.'
       : re.outcome === 'escaped'
-        ? 'La taupe lui a échappé'
-        : 'Série interrompue';
+        ? 'La taupe lui a échappé.'
+        : 'Série interrompue.';
   return (
-    <div className={`owl-reveal ${re.owlCaptured ? 'owl-captured' : ''}`}>
-      <OwlLogo size={56} animated={false} />
-      <div className="owl-reveal-body">
-        <span className="mono small">LA CHOUETTE ÉTAIT</span>
-        <span className="owl-reveal-name">
-          <Avatar player={owl} size={26} /> {owl?.id === g.me?.id ? 'Toi' : (owl?.name ?? '???')}
-        </span>
-        <span className="owl-reveal-status">{status}</span>
-        <small className="muted">
-          {peeked
-            ? `Elle avait observé ${peeked.name} : ${re.owlPeek!.isMole ? 'la taupe !' : 'innocent·e.'}`
-            : 'Elle n’a observé personne.'}
-        </small>
+    <div className="card owl-reveal">
+      <OwlArt width={76} />
+      <div>
+        <strong>{owl?.id === g.me?.id ? 'Tu étais la Chouette' : `${owl?.name ?? 'Un joueur parti'} était la Chouette`}</strong>
+        <p className="soft">
+          {status} {peeked ? `Elle a observé ${peeked.name}, ${re.owlPeek!.isMole ? 'la taupe.' : 'innocent·e.'}` : 'Elle n’a observé personne.'}
+        </p>
       </div>
     </div>
   );
@@ -67,7 +63,7 @@ export function RoundEnd() {
   const players = usePlayers();
   const [showLog, setShowLog] = useState(false);
   const mole = re.moleId ? players[re.moleId] : null;
-  const iWasMole = re.moleId === g.me?.id;
+  const iWasMole = !!re.moleId && re.moleId === g.me?.id;
   const meReady = g.players.find((p) => p.id === g.me?.id)?.ready;
   const myTotal = re.myLines.reduce((a, l) => a + l.points, 0);
   const last = g.round >= g.totalRounds;
@@ -78,84 +74,86 @@ export function RoundEnd() {
     <div className="screen roundend">
       <TopBar />
       <ProgressBar endsAt={g.phaseEndsAt} duration={g.phaseDuration} />
-      <div className="reveal-head">
-        <div className="mono small muted">FIN DE LA SÉRIE {re.round}</div>
-        <h2 className="display">La taupe était…</h2>
+      <div className="head">
+        <h2 className="display display-xl">La taupe était…</h2>
       </div>
 
-      <div className={`mole-reveal ${re.outcome === 'escaped' ? 'mole-escaped' : 'mole-caught'}`}>
-        <div className="mole-reveal-bg">
-          <MoleLogo size={120} animated={false} evil={re.outcome === 'escaped'} />
+      <div className="perch perch-on">
+        <MoleArt width={210} />
+        <div className="mole-reveal verdict-card paper">
+          <div className="verdict-row">
+            <Pawn player={mole} width={80} />
+            <div className="verdict-body">
+              <div className="verdict-name">{iWasMole ? 'Toi' : (mole?.name ?? re.moleName)}</div>
+              <Stamp tone={re.outcome === 'escaped' ? 'bad' : re.outcome === 'left' ? 'neutral' : 'good'} delay={0.4}>
+                {re.outcome === 'escaped' ? 'Infiltrée' : re.outcome === 'left' ? 'En fuite' : 'Démasquée'}
+              </Stamp>
+            </div>
+          </div>
+          <p className="soft">
+            {re.outcome === 'caught'
+              ? `Démasquée ${re.caughtIn === 'emergency' ? 'lors d’une réunion d’urgence' : 'au vote final'}.`
+              : re.outcome === 'escaped'
+                ? 'Elle a échappé à tous les soupçons.'
+                : 'Elle a quitté la partie.'}
+          </p>
         </div>
-        <Avatar player={mole} size={84} ring="#FF3B5C" />
-        <div className="mole-reveal-name">{iWasMole ? 'Toi !' : (mole?.name ?? re.moleName)}</div>
-        <Stamp tone={re.outcome === 'escaped' ? 'red' : re.outcome === 'left' ? 'gray' : 'green'} big delay={0.4}>
-          {re.outcome === 'escaped' ? 'Infiltrée' : re.outcome === 'left' ? 'En fuite' : 'Démasquée'}
-        </Stamp>
-        <p className="muted small">
-          {re.outcome === 'caught'
-            ? `Démasquée ${re.caughtIn === 'emergency' ? 'lors d’une réunion d’urgence' : 'au vote final'}.`
-            : re.outcome === 'escaped'
-              ? 'Elle a échappé à tous les soupçons.'
-              : 'Elle a quitté la partie.'}
-        </p>
       </div>
 
       {re.owlId && <OwlReveal />}
 
-      <div className="stat-row">
-        <div className="stat">
-          <strong>
-            {re.teamCorrect}/{re.played}
-          </strong>
-          <small>missions réussies</small>
+      <dl className="card summary">
+        <div>
+          <dt>Missions réussies</dt>
+          <dd>
+            {re.teamCorrect} sur {re.played}
+          </dd>
         </div>
-        <div className="stat">
-          <strong>{re.sabotagesUsed.length ? re.sabotagesUsed.map((s) => SABOTAGES[s.kind].emoji).join(' ') : '—'}</strong>
-          <small>sabotages</small>
+        <div>
+          <dt>Bonnes réponses de la taupe</dt>
+          <dd>
+            {re.moleAnswers.filter((a, i) => a !== null && a === re.log[i]?.correct).length} sur {re.played}
+          </dd>
         </div>
-        <div className="stat">
-          <strong>{re.moleAnswers.filter((a, i) => a !== null && a === re.log[i]?.correct).length}/{re.played}</strong>
-          <small>bonnes réponses de la taupe</small>
+        <div>
+          <dt>Gadget utilisé</dt>
+          <dd>{re.sabotagesUsed.length ? re.sabotagesUsed.map((s) => SABOTAGES[s.kind].label).join(', ') : 'aucun'}</dd>
         </div>
-      </div>
+      </dl>
 
       {g.me && (
-        <div className="card my-lines">
-          <div className="section-title">
-            <span>Tes points</span>
-            <span className={`mono ${myTotal >= 0 ? 'green' : 'red'}`}>{myTotal >= 0 ? `+${myTotal}` : myTotal}</span>
-          </div>
-          {re.myLines.length === 0 ? (
-            <p className="muted small">Aucun point cette série.</p>
-          ) : (
-            re.myLines.map((l) => (
-              <div key={l.label} className="line">
-                <span>{l.label}</span>
-                <span className={`mono ${l.points >= 0 ? 'green' : 'red'}`}>{l.points >= 0 ? `+${l.points}` : l.points}</span>
-              </div>
-            ))
-          )}
-        </div>
+        <>
+          <SectionTitle right={<span className={myTotal >= 0 ? 'good' : 'bad'}>{signed(myTotal)}</span>}>Tes points</SectionTitle>
+          <dl className="card summary">
+            {re.myLines.length === 0 ? (
+              <p className="hint">Aucun point cette série.</p>
+            ) : (
+              re.myLines.map((l) => (
+                <div key={l.label}>
+                  <dt>{l.label}</dt>
+                  <dd>{signed(l.points)}</dd>
+                </div>
+              ))
+            )}
+          </dl>
+        </>
       )}
 
-      <div className="section-title">
-        <span>Classement</span>
-      </div>
+      <SectionTitle>Classement</SectionTitle>
       <Leaderboard deltas={re.deltas} />
 
-      <button className="btn btn-link" onClick={() => setShowLog(!showLog)}>
-        {showLog ? 'Masquer' : '🔍 Voir les réponses de la taupe'}
+      <button className="btn btn-ghost" onClick={() => setShowLog(!showLog)}>
+        {showLog ? 'Masquer les réponses de la taupe' : 'Voir les réponses de la taupe'}
       </button>
       {showLog && <Journal history={re.log} moleAnswers={re.moleAnswers} />}
 
       <div className="bottom-bar">
+        <Countdown endsAt={g.phaseEndsAt} prefix="Suite dans" />
         {g.me && (
           <button className="btn btn-primary btn-xl" disabled={meReady} onClick={() => api.ready()}>
-            {meReady ? '✓ En attente des autres' : last ? 'Voir le débriefing final' : 'Série suivante →'}
+            {meReady ? 'En attente des autres' : last ? 'Voir le débriefing final' : 'Série suivante'}
           </button>
         )}
-        <Countdown endsAt={g.phaseEndsAt} prefix="Suite dans" />
       </div>
     </div>
   );

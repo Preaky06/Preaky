@@ -24,6 +24,30 @@ function makeRoom(n = 5) {
 
 const tick = (ms: number) => vi.advanceTimersByTime(ms);
 
+describe('pions', () => {
+  const colorsOf = (room: Room, id: string) => room.viewFor(id).players.map((p) => p.color);
+
+  it('donne une couleur différente à chacun des 12 joueurs', () => {
+    const room = new Room('TEST', { onChange: () => {}, onReaction: () => {}, onKick: () => {} });
+    // Les animaux 0 et 12, 1 et 13… partagent la même couleur de départ.
+    const ids = Array.from({ length: 12 }, (_, i) => {
+      const p = room.addPlayer(`Agent${i}`, i % 2 ? 12 + (i >> 1) : i >> 1);
+      if (typeof p === 'string') throw new Error(p);
+      return p.id;
+    });
+    expect(new Set(colorsOf(room, ids[0])).size).toBe(12);
+  });
+
+  it('garde des couleurs distinctes quand un joueur change d’animal', () => {
+    const { room, ids } = makeRoom(4);
+    room.updateProfile(ids[3], 'Agent3', 12);
+    const colors = colorsOf(room, ids[0]);
+    expect(new Set(colors).size).toBe(4);
+    room.updateProfile(ids[3], 'Nouveau nom', 12);
+    expect(colorsOf(room, ids[0])).toEqual(colors);
+  });
+});
+
 describe('banque de questions', () => {
   it('contient des questions valides et uniques', () => {
     expect(BANK.length).toBeGreaterThanOrEqual(360);

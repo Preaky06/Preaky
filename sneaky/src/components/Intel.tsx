@@ -1,26 +1,21 @@
 import type { Intel, RoundLogEntry } from '../../shared/types.ts';
+import { FilePen, RadioTower, Timer } from 'lucide-react';
 import { usePlayers } from '../lib/hooks.ts';
+import { typo } from '../lib/text.ts';
 import { AnswersRow } from './Answers.tsx';
-import { Avatar, CategoryChip, Empty } from './ui.tsx';
-
-const ICON: Record<Intel['kind'], string> = {
-  innocent: '✅',
-  intercept: '📻',
-  circle: '🎯',
-  accuracy: '📊',
-  tempo: '⏱️',
-};
+import { ICON, IntelIcon } from './icons.tsx';
+import { Avatar, CategoryTag, Empty, SectionTitle } from './ui.tsx';
 
 export function IntelCard({ intel, index }: { intel: Intel; index: number }) {
   const players = usePlayers();
   return (
-    <div className="intel-card" style={{ animationDelay: `${0.15 + index * 0.25}s` }}>
+    <div className="intel-card paper" style={{ animationDelay: `${0.1 + index * 0.12}s` }}>
       <div className="intel-card-head">
-        <span className="intel-icon">{ICON[intel.kind]}</span>
+        <IntelIcon kind={intel.kind} />
         <span className="intel-title">{intel.title}</span>
-        <span className="intel-ref mono">PIÈCE {String(index + 1).padStart(2, '0')}</span>
+        <span className="intel-ref">Pièce {index + 1}</span>
       </div>
-      <p className="intel-text">{intel.text}</p>
+      <p className="intel-text">{typo(intel.text)}</p>
       {intel.playerIds.length > 0 && (
         <div className="intel-players">
           {intel.playerIds.map((id) => (
@@ -36,29 +31,25 @@ export function IntelList({ intel, falsified, archive }: { intel: Intel[]; falsi
   return (
     <div className="intel-list">
       {falsified && (
-        <div className="falsified">
-          <span>🖋️</span>
-          <div>
-            <strong>Une pièce de ce dossier est fausse.</strong>
-            <small>La taupe a falsifié l’un des indices ci-dessous. À vous de trouver lequel.</small>
-          </div>
+        <div className="notice notice-bad">
+          <FilePen {...ICON} />
+          <span>
+            <strong>Une pièce de ce dossier est fausse</strong>
+            <small>La taupe a falsifié l’un des indices ci-dessous.</small>
+          </span>
         </div>
       )}
       {intel.length === 0 ? (
-        <Empty icon="🗃️">
-          Aucun nouvel indice. Réussissez plus de missions pour en débloquer… ou fiez-vous à votre flair.
-        </Empty>
+        <Empty>Aucun nouvel indice. Il en tombe un toutes les deux missions réussies.</Empty>
       ) : (
         intel.map((it, i) => <IntelCard key={it.id} intel={it} index={i} />)
       )}
       {archive.length > 0 && (
         <>
-          <div className="section-title">
-            <span>Indices des réunions précédentes</span>
-          </div>
+          <SectionTitle>Réunions précédentes</SectionTitle>
           {archive.map((a, k) => (
             <div key={k} className="archive">
-              {a.falsified && <p className="small red">🖋️ Ce lot contenait une pièce falsifiée.</p>}
+              {a.falsified && <p className="hint bad">Ce lot contenait une pièce falsifiée.</p>}
               {a.intel.map((it, i) => (
                 <IntelCard key={it.id} intel={it} index={i} />
               ))}
@@ -74,40 +65,41 @@ const LETTERS = 'ABCD';
 
 export function Journal({ history, moleAnswers }: { history: RoundLogEntry[]; moleAnswers?: (number | null)[] }) {
   const players = usePlayers();
-  if (!history.length) return <Empty icon="📒">Aucune question jouée pour l’instant.</Empty>;
+  if (!history.length) return <Empty>Aucune question jouée pour l’instant.</Empty>;
   return (
     <div className="journal">
       {history.map((h, idx) => {
         const total = h.distribution.reduce((a, b) => a + b, 0) || 1;
         const ma = moleAnswers?.[idx];
         return (
-          <div key={h.index} className={`journal-item ${h.success ? 'j-ok' : 'j-ko'}`}>
+          <div key={h.index} className="journal-item">
             <div className="journal-head">
-              <span className="mono small">Q{h.index + 1}</span>
-              <CategoryChip id={h.category} />
-              {h.jammed && <span title="Brouillage">📡</span>}
-              {h.rushed && <span title="Coupe-chrono">⏱️</span>}
-              <span className={`journal-res ${h.success ? 'green' : 'red'}`}>{h.success ? 'RÉUSSIE' : 'ÉCHOUÉE'}</span>
+              <CategoryTag id={h.category} />
+              {h.jammed && <RadioTower {...ICON} aria-label="Brouillage" />}
+              {h.rushed && <Timer {...ICON} aria-label="Coupe-chrono" />}
+              <span className={`journal-res ${h.success ? 'good' : 'bad'}`}>{h.success ? 'Réussie' : 'Échouée'}</span>
             </div>
-            <p className="journal-q">{h.text}</p>
+            <p className="journal-q">
+              {h.index + 1}. {typo(h.text)}
+            </p>
             <div className="journal-dist">
               {h.options.map((o, i) => (
                 <div key={i} className={`jd-row ${i === h.correct ? 'jd-correct' : ''}`}>
-                  <span className="jd-letter mono">{LETTERS[i]}</span>
-                  <span className="jd-text">{o}</span>
+                  <span className="jd-letter">{LETTERS[i]}</span>
+                  <span className="jd-text">{typo(o)}</span>
                   <span className="jd-bar">
-                    <span style={{ width: `${(h.distribution[i] / total) * 100}%` }} />
+                    <span style={{ transform: `scaleX(${h.distribution[i] / total})` }} />
                   </span>
-                  <span className="jd-count mono">{h.distribution[i]}</span>
-                  {moleAnswers && ma === i && <span className="jd-mole">🐀</span>}
+                  <span className="jd-count">{h.distribution[i]}</span>
+                  {moleAnswers && ma === i && <span className="jd-mole">taupe</span>}
                 </div>
               ))}
             </div>
-            {moleAnswers && ma === null && <p className="small muted">🐀 La taupe n’a pas répondu.</p>}
+            {moleAnswers && ma === null && <p className="hint">La taupe n’a pas répondu.</p>}
             <AnswersRow entry={h} />
             {h.lockOrder.length > 0 && (
               <div className="journal-locks">
-                <span className="mono small muted">Verrouillage :</span>
+                <span>Ordre de verrouillage</span>
                 {h.lockOrder.map((id) => (
                   <Avatar key={id} player={players[id]} size={22} />
                 ))}

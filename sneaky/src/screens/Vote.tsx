@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { ChipArt, gridCols, Pawn } from '../components/Art.tsx';
 import { TopBar } from '../components/Chrome.tsx';
-import { NOTE_ICON } from '../components/Dossier.tsx';
+import { NoteTag } from '../components/Dossier.tsx';
 import { Avatar, TimerRing } from '../components/ui.tsx';
 import { useGame, useNotes, useOnce } from '../lib/hooks.ts';
 import { sfx } from '../lib/sound.ts';
@@ -14,7 +15,6 @@ export function Vote() {
   const [choice, setChoice] = useState<string | null>(v.myVote);
   const eligible = g.me ? v.eligible.includes(g.me.id) : false;
   const candidates = g.players.filter((p) => v.eligible.includes(p.id) && p.id !== g.me?.id);
-  const votedCount = v.votedIds.length;
 
   useEffect(() => setChoice(v.myVote), [v.myVote]);
   useOnce(`${g.round}-${g.questionIndex}-vote`, () => {
@@ -32,52 +32,64 @@ export function Vote() {
   return (
     <div className="screen vote">
       <TopBar />
-      <div className="meeting-head">
-        <div className="meeting-title">
-          <span className="mono small">{v.kind === 'emergency' ? 'VOTE D’URGENCE' : `VOTE FINAL · SÉRIE ${g.round}`}</span>
-          <h2 className="display">Qui est la taupe ?</h2>
-          <span className="meeting-caller">
-            {votedCount}/{v.eligible.length} votes · tu peux changer d’avis jusqu’à la fin
-          </span>
+      <div className="head head-timer">
+        <div>
+          <h2 className="display display-xl">Qui est la taupe ?</h2>
+          <p className="soft">{!g.me || !eligible ? 'Le vote est en cours.' : choice ? 'Vote enregistré. Tu peux encore en changer.' : 'Pose ton jeton devant un suspect.'}</p>
         </div>
         <TimerRing endsAt={g.phaseEndsAt} duration={g.phaseDuration} paused={g.paused} />
       </div>
 
-      {!g.me ? null : !eligible ? (
-        <div className="card center">
+      {!g.me ? (
+        <div className="vote-grid" style={{ '--cols': gridCols(v.eligible.length, true) } as CSSProperties}>
+          {g.players
+            .filter((p) => v.eligible.includes(p.id))
+            .map((p) => (
+              <div key={p.id} className="vote-card">
+                <Pawn player={p} width={96} />
+                <span className="vote-name">{p.name}</span>
+              </div>
+            ))}
+        </div>
+      ) : !eligible ? (
+        <div className="card">
           <p>Tu as été écarté·e cette série : tu ne votes pas.</p>
-          <p className="muted small">Mais rien ne t’empêche de convaincre les autres à voix haute…</p>
+          <p className="hint">Rien ne t’empêche de convaincre les autres à voix haute.</p>
         </div>
       ) : (
-        <div className="vote-grid">
+        <div className="vote-grid" style={{ '--cols': gridCols(candidates.length) } as CSSProperties}>
           {candidates.map((p) => {
             const note = notes[p.id];
             return (
               <button key={p.id} className={`vote-card ${choice === p.id ? 'vote-on' : ''}`} onClick={() => cast(p.id)}>
-                <Avatar player={p} size={60} badge={p.hasVoted ? '✓' : undefined} />
+                <span className="vote-pawn">
+                  <Pawn player={p} width={candidates.length > 6 ? 72 : 96} />
+                  {choice === p.id && <ChipArt width={56} className="vote-chip" />}
+                </span>
                 <span className="vote-name">{p.name}</span>
-                {note && <span className="suspect-note">{NOTE_ICON[note]}</span>}
-                {choice === p.id && <span className="vote-mark">VOTE</span>}
+                {note && <NoteTag note={note} />}
               </button>
             );
           })}
         </div>
       )}
 
-      {g.me && eligible && (
-        <div className="bottom-bar">
-          <button className={`btn btn-xl ${choice === 'skip' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => cast('skip')}>
-            🤷 Je passe (pas assez de preuves)
-          </button>
-          <p className="hint center">{choice ? '✓ Vote enregistré' : 'Touche un suspect pour voter.'}</p>
+      <div className="bottom-bar">
+        <div className="ready-row">
+          {g.players
+            .filter((p) => v.eligible.includes(p.id))
+            .map((p) => (
+              <Avatar key={p.id} player={p} size={28} dim={!p.hasVoted} done={p.hasVoted} />
+            ))}
+          <span>
+            {v.votedIds.length} sur {v.eligible.length} ont voté
+          </span>
         </div>
-      )}
-      <div className="ready-row">
-        {g.players
-          .filter((p) => v.eligible.includes(p.id))
-          .map((p) => (
-            <Avatar key={p.id} player={p} size={26} dim={!p.hasVoted} badge={p.hasVoted ? '✓' : undefined} />
-          ))}
+        {g.me && eligible && (
+          <button className={`btn btn-xl ${choice === 'skip' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => cast('skip')}>
+            Je passe, pas assez de preuves
+          </button>
+        )}
       </div>
     </div>
   );

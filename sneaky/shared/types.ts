@@ -66,6 +66,8 @@ export interface PublicPlayer {
   id: string;
   name: string;
   avatar: number;
+  /** Indice dans AVATAR_COLORS, unique dans le salon. */
+  color: number;
   isHost: boolean;
   connected: boolean;
   score: number;
@@ -219,7 +221,6 @@ export interface RoundEndView {
 
 export interface Award {
   id: string;
-  emoji: string;
   title: string;
   description: string;
   playerId: string;

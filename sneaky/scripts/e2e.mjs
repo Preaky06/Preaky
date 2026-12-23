@@ -30,7 +30,7 @@ const auditPage = (p, name) =>
       const vw = document.documentElement.clientWidth;
       const out = [];
       for (const el of document.querySelectorAll('.app *, .sheet *')) {
-        if (el.closest('svg, .reactions, .confetti, .toasts, .mole-reveal-bg, .bg-grid, .scanner-cover')) continue;
+        if (el.closest('svg, .reactions, .confetti, .toasts, .cloth, .folder-cover')) continue;
         const cs = getComputedStyle(el);
         if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') continue;
         const r = el.getBoundingClientRect();
@@ -42,7 +42,7 @@ const auditPage = (p, name) =>
         else if (!cs.display.startsWith('inline') && cs.overflowX === 'visible' && el.scrollWidth > el.clientWidth + 2) out.push(`déborde : ${label}`);
         else if (cs.textOverflow !== 'ellipsis') {
           // Texte qui sort de la carte qui le contient.
-          const card = el.parentElement?.closest('.role-pill, .agent-card, .vote-card, .suspect, .ans-card, .stat, .chip, .btn, .option, .award, .board-row, .tally-row, .intel-card, .gadget, .carnet-item');
+          const card = el.parentElement?.closest('.role-pill, .agent-card, .vote-card, .suspect, .ans-card, .stat, .chip, .btn, .option, .award, .board-row, .tally-row, .intel-card, .gadget, .carnet-item, .owl-target, .tallyline, .q-card, .verdict-card, .podium-block, .notice, .bottom-bar');
           if (card) {
             const c = card.getBoundingClientRect();
             if (r.right > c.right + 1 || r.left < c.left - 1) out.push(`sort de sa carte : ${label}`);
@@ -80,6 +80,7 @@ for (let i = 0; i < guests.length; i++) {
   await g.waitForSelector('.code-letters');
 }
 // Réglages : 2 séries de 3 questions, tour de parole activé
+await host.click('.sgroup summary >> nth=0');
 for (let k = 0; k < 2; k++) await host.click('[aria-label="Moins Séries"]');
 for (let k = 0; k < 2; k++) await host.click('[aria-label="Moins Questions par série"]');
 await host.waitForTimeout(300);
@@ -117,7 +118,7 @@ for (let i = 0; i < pages.length; i++) {
 console.log('Taupe :', names[moleIndex], '· Chouette :', names[owlIndex]);
 if (owlIndex < 0 || owlIndex === moleIndex) throw new Error('Pas de Chouette distincte à 4 joueurs');
 for (const p of pages) {
-  const txt = await p.locator('.bottom-bar .btn-xl').first().innerText().catch(() => '(aucun bouton)');
+  const txt = await p.locator('.bottom-bar .btn-xl').first().innerText({ timeout: 3000 }).catch(() => '(aucun bouton)');
   if (!txt.includes('compris')) console.log('⚠️ bouton inattendu :', txt, await p.locator('.topbar-phase').innerText().catch(() => '?'));
   await p.click('text=J’ai compris');
 }

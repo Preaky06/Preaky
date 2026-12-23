@@ -4,15 +4,15 @@ export function Rules() {
   return (
     <div className="rules">
       <section>
-        <h3>🎯 Le principe</h3>
+        <h3>Le principe</h3>
         <p>
           Vous jouez <strong>ensemble, dans la même pièce</strong>, chacun sur son téléphone. La partie se joue en plusieurs{' '}
           <strong>séries</strong> de questions de culture générale. À chaque série, un joueur tiré au sort devient{' '}
-          <strong className="red">la taupe</strong> : il connaît toutes les réponses. Personne ne sait qui c’est.
+          <strong className="bad">la taupe</strong> : il connaît toutes les réponses. Personne ne sait qui c’est.
         </p>
       </section>
       <section>
-        <h3>🧠 Les questions</h3>
+        <h3>Les questions</h3>
         <p>
           Chaque question est une mission d’équipe. Tout le monde répond sur son téléphone, et vous avez le droit (et même le devoir) de{' '}
           <strong>débattre à voix haute</strong> avant de verrouiller. La mission est réussie si la <strong>réponse majoritaire</strong> est
@@ -32,14 +32,14 @@ export function Rules() {
         </p>
       </section>
       <section>
-        <h3>🗂️ Les indices</h3>
+        <h3>Les indices</h3>
         <p>
           Toutes les 2 missions réussies, l’équipe débloque un <strong>indice</strong> (3 maximum par série), révélé à la réunion suivante :
           agent blanchi, réponse interceptée de la taupe, périmètre de suspects, profil de réponses…
         </p>
       </section>
       <section>
-        <h3>🚨 Réunions & votes</h3>
+        <h3>Réunions et votes</h3>
         <p>
           À la fin de chaque série, un <strong>briefing</strong> a lieu : débat, accusations, puis vote. Entre deux questions, chaque agent
           peut aussi déclencher une <strong>réunion d’urgence</strong> (une fois par partie, par défaut).
@@ -50,7 +50,7 @@ export function Rules() {
         </p>
       </section>
       <section>
-        <h3>🦉 La Chouette (dès 4 joueurs)</h3>
+        <h3>La Chouette (dès 4 joueurs)</h3>
         <p>
           À chaque série, un agent tiré au sort est secrètement <strong>la Chouette</strong>. Une fois par série, à partir de la fin de la
           première question, elle ouvre son <strong>Œil de nuit</strong> dans son dossier : elle choisit un joueur et apprend en secret
@@ -63,24 +63,21 @@ export function Rules() {
         </p>
       </section>
       <section>
-        <h3>🕶️ Les gadgets de la taupe</h3>
+        <h3>Les gadgets de la taupe</h3>
         <ul>
           {Object.values(SABOTAGES).map((s) => (
             <li key={s.label}>
-              <strong>
-                {s.emoji} {s.label}
-              </strong>{' '}
-              — {s.description}
+              <strong>{s.label}.</strong> {s.description}
             </li>
           ))}
         </ul>
-        <p className="muted">
+        <p className="hint">
           À chaque série, la taupe peut utiliser <strong>un seul</strong> de ces gadgets, au choix. Les sabotages de question sont annoncés
           à tous. Une falsification reste sans effet si aucun indice n’est révélé.
         </p>
       </section>
       <section>
-        <h3>🏆 Les points</h3>
+        <h3>Les points</h3>
         <table className="points">
           <tbody>
             <tr>
@@ -99,23 +96,23 @@ export function Rules() {
               <td>Faire écarter un innocent</td>
               <td>{POINTS.agentVotedInnocent}</td>
             </tr>
-            <tr className="red">
+            <tr className="bad">
               <td>Taupe : mission échouée</td>
               <td>+{POINTS.moleFail}</td>
             </tr>
-            <tr className="red">
+            <tr className="bad">
               <td>Taupe : vote d’un agent sur un innocent</td>
               <td>+{POINTS.moleMisdirect}</td>
             </tr>
-            <tr className="red">
+            <tr className="bad">
               <td>Taupe : non démasquée en fin de série</td>
               <td>+{POINTS.moleEscape}</td>
             </tr>
-            <tr className="red">
+            <tr className="bad">
               <td>Taupe : démasquée</td>
               <td>{POINTS.moleCaught}</td>
             </tr>
-            <tr className="red">
+            <tr className="bad">
               <td>Taupe : Chouette capturée</td>
               <td>+{POINTS.moleCatchOwl}</td>
             </tr>
@@ -125,10 +122,10 @@ export function Rules() {
             </tr>
           </tbody>
         </table>
-        <p className="muted">Les scores sont cachés pendant une série (sinon la taupe serait trop facile à repérer) et révélés à la fin.</p>
+        <p className="hint">Les scores sont cachés pendant une série (sinon la taupe serait trop facile à repérer) et révélés à la fin.</p>
       </section>
       <section>
-        <h3>💡 Conseils</h3>
+        <h3>Conseils</h3>
         <ul>
           <li>Observez qui verrouille vite, qui hésite, qui insiste trop.</li>
           <li>Notez vos soupçons dans le carnet du dossier : il est privé.</li>

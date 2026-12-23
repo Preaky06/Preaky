@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { BookOpen, ChevronRight, Crown, PenLine, Plus, Share2, Timer, Trash2, UserX, VenetianMask } from 'lucide-react';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import QRCode from 'qrcode';
 import { AVATARS, CATEGORIES, BANK_CATEGORIES, LIMITS, MAX_PLAYERS, MIN_PLAYERS, MIN_PLAYERS_OWL, NAME_MAX } from '../../shared/constants.ts';
-import { MoleLogo, OwlLogo } from '../components/Logo.tsx';
+import { gridCols, MoleArt, OwlArt, Pawn } from '../components/Art.tsx';
+import { CategoryIcon, ICON } from '../components/icons.tsx';
 import type { CategoryId, CustomQuestion, Difficulty, PublicPlayer, Settings } from '../../shared/types.ts';
 import { TopBar, Ticker } from '../components/Chrome.tsx';
-import { Avatar, ConfirmButton, Sheet, Stepper, Toggle } from '../components/ui.tsx';
+import { ConfirmButton, SectionTitle, Sheet, Stepper, Toggle } from '../components/ui.tsx';
 import { saveProfile } from '../lib/device.ts';
 import { useGame } from '../lib/hooks.ts';
 import { sfx } from '../lib/sound.ts';
@@ -53,7 +55,7 @@ function availableQuestions(counts: Counts | null, s: Settings, custom: number) 
 function QR({ url }: { url: string }) {
   const [svg, setSvg] = useState('');
   useEffect(() => {
-    QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#10141C', light: '#EFE6D2' } })
+    QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#211b12', light: '#f1e7cf' } })
       .then(setSvg)
       .catch(() => setSvg(''));
   }, [url]);
@@ -66,10 +68,10 @@ function ProfileEditor({ me, onClose, taken }: { me: PublicPlayer; onClose: () =
   return (
     <div className="stack">
       <input className="input" value={name} maxLength={NAME_MAX} onChange={(e) => setName(e.target.value)} />
-      <div className="avatar-grid">
+      <div className="pawn-grid">
         {AVATARS.map((_, i) => (
-          <button key={i} className={`avatar-pick ${avatar === i ? 'avatar-pick-on' : ''}`} disabled={taken.has(i)} onClick={() => setAvatar(i)}>
-            <Avatar avatar={i} size={46} dim={taken.has(i)} />
+          <button key={i} className={`pawn-pick ${avatar === i ? 'on' : ''}`} disabled={taken.has(i)} onClick={() => setAvatar(i)}>
+            <Pawn avatar={i} width={56} />
           </button>
         ))}
       </div>
@@ -134,14 +136,15 @@ function CustomEditor({ onClose }: { onClose: () => void }) {
         <input
           key={i}
           className={`input ${i === 0 ? 'input-good' : ''}`}
-          placeholder={i === 0 ? '✅ Bonne réponse' : `❌ Mauvaise réponse ${i}`}
+          placeholder={i === 0 ? 'Bonne réponse' : `Mauvaise réponse ${i}`}
           value={v}
           maxLength={70}
           onChange={(e) => setA(a.map((x, j) => (j === i ? e.target.value : x)))}
         />
       ))}
       <button className="btn btn-ghost" onClick={add}>
-        ＋ Ajouter la question
+        <Plus {...ICON} />
+        Ajouter la question
       </button>
       {list.length > 0 && (
         <ol className="custom-list">
@@ -149,10 +152,10 @@ function CustomEditor({ onClose }: { onClose: () => void }) {
             <li key={i}>
               <span>
                 <strong>{c.q}</strong>
-                <small>✅ {c.answers[0]}</small>
+                <small>{c.answers[0]}</small>
               </span>
               <button className="icon-btn" onClick={() => setList(list.filter((_, j) => j !== i))} aria-label="Supprimer">
-                ✕
+                <Trash2 {...ICON} />
               </button>
             </li>
           ))}
@@ -184,7 +187,7 @@ function CustomEditor({ onClose }: { onClose: () => void }) {
               className="btn btn-ghost"
               onClick={() => {
                 setRaw(JSON.stringify(list));
-                void navigator.clipboard?.writeText(JSON.stringify(list)).then(() => toast('Copié !', 'good'));
+                void navigator.clipboard?.writeText(JSON.stringify(list)).then(() => toast('Copié.', 'good'));
               }}
             >
               Exporter
@@ -214,36 +217,50 @@ function SettingsPanel({ s, editable, customCount }: { s: Settings; editable: bo
 
   if (!editable) {
     return (
-      <div className="card settings-summary">
-        <div className="summary-grid">
+      <div className="card">
+        <dl className="summary">
           <div>
-            <strong>{s.rounds}</strong>
-            <small>séries</small>
+            <dt>Séries</dt>
+            <dd>{s.rounds}</dd>
           </div>
           <div>
-            <strong>{s.questionsPerRound}</strong>
-            <small>questions / série</small>
+            <dt>Questions par série</dt>
+            <dd>{s.questionsPerRound}</dd>
           </div>
           <div>
-            <strong>{s.questionTime}s</strong>
-            <small>par question</small>
+            <dt>Temps par question</dt>
+            <dd>{s.questionTime} s</dd>
           </div>
           <div>
-            <strong>{Math.round(s.meetingTime / 60 * 10) / 10} min</strong>
-            <small>de réunion</small>
+            <dt>Durée des réunions</dt>
+            <dd>{Math.round((s.meetingTime / 60) * 10) / 10} min</dd>
           </div>
-        </div>
-        <div className="chips">
-          {CATEGORIES.filter((c) => s.categories.includes(c.id)).map((c) => (
-            <span key={c.id} className="chip chip-sm" style={{ color: c.color, borderColor: `${c.color}55` }}>
-              {c.emoji} {c.label}
-            </span>
-          ))}
-          {s.useCustom && customCount > 0 && <span className="chip chip-sm">🏠 {customCount} questions maison</span>}
-        </div>
+          <div>
+            <dt>Réunions d’urgence par joueur</dt>
+            <dd>{s.emergencyPerPlayer}</dd>
+          </div>
+          <div>
+            <dt>Gadgets de la taupe</dt>
+            <dd>{s.sabotages ? 'oui' : 'non'}</dd>
+          </div>
+          <div>
+            <dt>Tour de parole</dt>
+            <dd>{s.speakingTurns ? 'oui' : 'non'}</dd>
+          </div>
+          <div>
+            <dt>Réponse de chacun</dt>
+            <dd>{s.revealAnswers === 'full' ? 'visible' : 'juste ou faux'}</dd>
+          </div>
+          <div>
+            <dt>Durée de la partie</dt>
+            <dd>≈ {minutes} min</dd>
+          </div>
+        </dl>
         <p className="hint">
-          {s.owl ? '🦉 Chouette (dès 4 joueurs)' : '🦉 Sans Chouette'} · {s.sabotages ? '🕶️ Gadgets de la taupe activés' : '🕶️ Sans gadgets'} · {s.speakingTurns ? '🎙️ Tour de parole' : '🗣️ Débat libre'} · {s.revealAnswers === 'full' ? '🔎 Réponses de chacun visibles' : '✓✗ Juste/faux de chacun visible'} ·
-          🚨 {s.emergencyPerPlayer} réunion{s.emergencyPerPlayer > 1 ? 's' : ''} d’urgence · ≈ {minutes} min
+          {CATEGORIES.filter((c) => s.categories.includes(c.id))
+            .map((c) => c.label)
+            .join(', ')}
+          {s.useCustom && customCount > 0 ? `, ${customCount} questions maison` : ''}
         </p>
       </div>
     );
@@ -251,7 +268,7 @@ function SettingsPanel({ s, editable, customCount }: { s: Settings; editable: bo
 
   return (
     <div className="settings-groups">
-      <SettingsGroup icon="⏱️" title="Rythme" summary={`${s.rounds} séries · ${s.questionsPerRound} questions · ≈ ${minutes} min`} defaultOpen>
+      <SettingsGroup icon={<Timer {...ICON} />} title="Rythme" summary={`${s.rounds} séries de ${s.questionsPerRound} questions, ≈\u00a0${minutes}\u00a0min`}>
         <Stepper label="Séries" value={s.rounds} min={LIMITS.rounds[0]} max={LIMITS.rounds[1]} onChange={(v) => set({ rounds: v })} />
         <Stepper
           label="Questions par série"
@@ -265,21 +282,25 @@ function SettingsPanel({ s, editable, customCount }: { s: Settings; editable: bo
         <Stepper label="Durée du vote" value={s.voteTime} min={LIMITS.voteTime[0]} max={LIMITS.voteTime[1]} step={5} unit="s" onChange={(v) => set({ voteTime: v })} />
       </SettingsGroup>
 
-      <SettingsGroup icon="🎭" title="Rôles & règles" summary={[s.owl ? '🦉 Chouette' : null, s.sabotages ? '🕶️ Gadgets' : null, s.speakingTurns ? '🎙️ Tour de parole' : null].filter(Boolean).join(' · ') || 'Règles de base'}>
-        <Toggle label="🦉 La Chouette" hint="Dès 4 joueurs : une agente secrète peut observer un joueur par série" value={s.owl} onChange={(v) => set({ owl: v })} />
-        <Toggle label="🕶️ Gadgets de la taupe" hint="Brouillage, coupe-chrono ou faux indice : un au choix par série" value={s.sabotages} onChange={(v) => set({ sabotages: v })} />
-        <Toggle label="🎙️ Tour de parole" hint="Chacun son tour pour se défendre" value={s.speakingTurns} onChange={(v) => set({ speakingTurns: v })} />
+      <SettingsGroup
+        icon={<VenetianMask {...ICON} />}
+        title="Rôles et règles"
+        summary={[s.owl ? 'Chouette' : null, s.sabotages ? 'gadgets' : null, s.speakingTurns ? 'tour de parole' : null].filter(Boolean).join(', ') || 'Règles de base'}
+      >
+        <Toggle label="La Chouette" hint="Dès 4 joueurs : une agente secrète peut observer un joueur par série" value={s.owl} onChange={(v) => set({ owl: v })} />
+        <Toggle label="Gadgets de la taupe" hint="Brouillage, coupe-chrono ou faux indice : un au choix par série" value={s.sabotages} onChange={(v) => set({ sabotages: v })} />
+        <Toggle label="Tour de parole" hint="Chacun son tour pour se défendre" value={s.speakingTurns} onChange={(v) => set({ speakingTurns: v })} />
         {s.speakingTurns && (
           <Stepper label="Temps de parole" value={s.speakingTime} min={LIMITS.speakingTime[0]} max={LIMITS.speakingTime[1]} step={5} unit="s" onChange={(v) => set({ speakingTime: v })} />
         )}
         <Toggle
-          label="🔎 Montrer la réponse de chacun"
+          label="Montrer la réponse de chacun"
           hint={s.revealAnswers === 'full' ? 'Après chaque question : la lettre choisie et juste/faux' : 'Après chaque question : seulement juste/faux (plus de bluff)'}
           value={s.revealAnswers === 'full'}
           onChange={(v) => set({ revealAnswers: v ? 'full' : 'correctness' })}
         />
         <Stepper
-          label="Réunions d’urgence / agent"
+          label="Réunions d’urgence"
           value={s.emergencyPerPlayer}
           min={LIMITS.emergencyPerPlayer[0]}
           max={LIMITS.emergencyPerPlayer[1]}
@@ -287,7 +308,11 @@ function SettingsPanel({ s, editable, customCount }: { s: Settings; editable: bo
         />
       </SettingsGroup>
 
-      <SettingsGroup icon="📚" title="Questions" summary={`${s.categories.length} catégories · ${{ easy: 'Détente', mixed: 'Mixte', hard: 'Expert' }[s.difficulty]}${customCount ? ` · ${customCount} maison` : ''}`}>
+      <SettingsGroup
+        icon={<BookOpen {...ICON} />}
+        title="Questions"
+        summary={`${s.categories.length} catégories, niveau ${{ easy: 'détente', mixed: 'mixte', hard: 'expert' }[s.difficulty]}${customCount ? `, ${customCount} maison` : ''}`}
+      >
         <div className="segmented" role="radiogroup" aria-label="Difficulté">
           {(
             [
@@ -303,7 +328,7 @@ function SettingsPanel({ s, editable, customCount }: { s: Settings; editable: bo
         </div>
         <p className="hint">Les questions se corsent au fil des séries, quel que soit le niveau choisi.</p>
         <div className="cat-head">
-          <span className="label mono">Catégories</span>
+          <span className="label">Catégories</span>
           <span className="row">
             <button className="btn btn-link btn-sm" onClick={() => set({ categories: [...BANK_CATEGORIES] })}>
               Toutes
@@ -319,23 +344,25 @@ function SettingsPanel({ s, editable, customCount }: { s: Settings; editable: bo
             return (
               <button
                 key={c.id}
-                className={`chip chip-toggle ${on ? 'chip-on' : ''}`}
-                style={on ? { color: c.color, borderColor: c.color, background: `${c.color}1f` } : undefined}
+                className={`chip ${on ? 'chip-on' : ''}`}
+                aria-pressed={on}
                 onClick={() => toggleCat(c.id)}
               >
-                {c.emoji} {c.label}
+                <CategoryIcon id={c.id} />
+                {c.label}
               </button>
             );
           })}
         </div>
-        <Toggle label={`🏠 Questions maison (${customCount})`} hint="Vos propres questions, mélangées aux autres" value={s.useCustom} onChange={(v) => set({ useCustom: v })} />
+        <Toggle label={`Questions maison (${customCount})`} hint="Vos propres questions, mélangées aux autres" value={s.useCustom} onChange={(v) => set({ useCustom: v })} />
         <button className="btn btn-ghost" onClick={() => setCustomOpen(true)}>
-          ✍️ Écrire des questions maison
+          <PenLine {...ICON} />
+          Écrire des questions maison
         </button>
       </SettingsGroup>
 
-      <p className={`hint center ${have !== null && have < need ? 'red' : ''}`}>
-        {have === null ? '' : `${have} questions disponibles · ${need} nécessaires · `}≈ {minutes} min de jeu
+      <p className={`hint center ${have !== null && have < need ? 'bad' : ''}`}>
+        {have === null ? '' : `${have} questions disponibles pour ${need} nécessaires`}
       </p>
       <Sheet open={customOpen} onClose={() => setCustomOpen(false)} title="Questions maison">
         <CustomEditor onClose={() => setCustomOpen(false)} />
@@ -344,16 +371,16 @@ function SettingsPanel({ s, editable, customCount }: { s: Settings; editable: bo
   );
 }
 
-function SettingsGroup({ icon, title, summary, defaultOpen, children }: { icon: string; title: string; summary: string; defaultOpen?: boolean; children: React.ReactNode }) {
+function SettingsGroup({ icon, title, summary, children }: { icon: ReactNode; title: string; summary: string; children: ReactNode }) {
   return (
-    <details className="sgroup" open={defaultOpen}>
+    <details className="sgroup">
       <summary>
         <span className="sgroup-icon">{icon}</span>
         <span className="sgroup-text">
           <strong>{title}</strong>
           <small>{summary}</small>
         </span>
-        <span className="sgroup-chevron">›</span>
+        <ChevronRight className="sgroup-chevron" {...ICON} />
       </summary>
       <div className="sgroup-body">{children}</div>
     </details>
@@ -364,36 +391,24 @@ function SettingsGroup({ icon, title, summary, defaultOpen, children }: { icon: 
 function RolesStrip({ connected, owl }: { connected: number; owl: boolean }) {
   const owlOn = owl && connected >= MIN_PLAYERS_OWL;
   const agents = connected - 1 - (owlOn ? 1 : 0);
-  const columns = owl ? 3 : 2;
   return (
-    <div className="roles-strip" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-      <div className="role-pill role-pill-mole">
-        <MoleLogo size={38} animated={false} />
+    <div className="roles-strip" style={{ gridTemplateColumns: `repeat(${owl ? 3 : 2}, minmax(0, 1fr))` }}>
+      <div className="role-pill">
+        <MoleArt width={76} />
         <strong>1 taupe</strong>
-        <small>connaît les réponses</small>
+        <small>voit les réponses</small>
       </div>
       {owl && (
-        <div className={`role-pill role-pill-owl ${owlOn ? '' : 'role-pill-off'}`}>
-          <OwlLogo size={38} animated={false} />
+        <div className={`role-pill ${owlOn ? '' : 'role-pill-off'}`}>
+          <OwlArt width={60} />
           <strong>{owlOn ? '1 chouette' : 'Chouette'}</strong>
           <small>{owlOn ? 'observe en secret' : `dès ${MIN_PLAYERS_OWL} joueurs`}</small>
         </div>
       )}
-      <div className="role-pill role-pill-agent">
-        <span className="role-pill-emoji">🕵️</span>
-        {connected < MIN_PLAYERS ? (
-          <>
-            <strong>Agents</strong>
-            <small>tous les autres</small>
-          </>
-        ) : (
-          <>
-            <strong>
-              {agents} agent{agents > 1 ? 's' : ''}
-            </strong>
-            <small>démasque{agents > 1 ? 'nt' : ''} la taupe</small>
-          </>
-        )}
+      <div className="role-pill">
+        <Pawn avatar={2} width={50} empty />
+        <strong>{connected < MIN_PLAYERS ? 'Agents' : `${agents} agent${agents > 1 ? 's' : ''}`}</strong>
+        <small>{connected < MIN_PLAYERS ? 'tous les autres' : agents > 1 ? 'cherchent la taupe' : 'cherche la taupe'}</small>
       </div>
     </div>
   );
@@ -402,22 +417,23 @@ function RolesStrip({ connected, owl }: { connected: number; owl: boolean }) {
 export function Lobby() {
   const g = useGame();
   const url = useJoinUrl(g.code);
-  const [qr, setQr] = useState(true);
+  const [qr, setQr] = useState(false);
   const [target, setTarget] = useState<PublicPlayer | null>(null);
   const [starting, setStarting] = useState(false);
   const isHost = g.me?.id === g.hostId;
   const connected = g.players.filter((p) => p.connected).length;
   const me = useMemo(() => g.players.find((p) => p.id === g.me?.id), [g.players, g.me]);
   const host = g.players.find((p) => p.id === g.hostId);
+  const slots = Math.max(MIN_PLAYERS, g.players.length);
 
   const share = async () => {
     sfx.tap();
-    const text = `Rejoins l’opération ${g.code} sur Sneaky 🕵️`;
+    const text = `Rejoins l’opération ${g.code} sur Sneaky`;
     try {
       if (navigator.share) await navigator.share({ title: 'Sneaky', text, url });
       else {
         await navigator.clipboard.writeText(url);
-        toast('Lien copié !', 'good');
+        toast('Lien copié.', 'good');
       }
     } catch {
       /* partage annulé */
@@ -434,69 +450,51 @@ export function Lobby() {
   return (
     <div className="screen lobby">
       <TopBar />
-      <div className="code-card">
-        <div className="code-tab mono">CODE D’ACCÈS</div>
-        <div className="code-letters">
-          {g.code.split('').map((c, i) => (
-            <span key={i} style={{ animationDelay: `${i * 0.08}s` }}>
-              {c}
-            </span>
-          ))}
+      <div className="code-card paper">
+        <div className="code-main">
+          <span className="label">Code du salon</span>
+          <div className="code-letters">{g.code}</div>
+          <span className="code-url">{url.replace(/^https?:\/\//, '')}</span>
         </div>
-        <div className="row center">
-          <button className="btn btn-ghost btn-sm" onClick={share}>
-            📤 Inviter
-          </button>
-          <button className="btn btn-ghost btn-sm" onClick={() => setQr(!qr)}>
-            {qr ? 'Masquer le QR' : '▦ QR code'}
-          </button>
-        </div>
-        {qr && (
-          <div className="qr-wrap">
-            <QR url={url} />
-            <span className="mono small muted">{url.replace(/^https?:\/\//, '')}</span>
-          </div>
-        )}
+        <button className="code-qr" onClick={() => setQr(true)} aria-label="Agrandir le QR code">
+          <QR url={url} />
+          <span className="code-qr-zoom">Agrandir</span>
+        </button>
       </div>
+      <button className="btn btn-ghost code-share" onClick={share}>
+        <Share2 {...ICON} />
+        Inviter des joueurs
+      </button>
 
-      <div className="section-title">
-        <span>
-          Agents ({g.players.length}/{MAX_PLAYERS})
-        </span>
-        <span className="muted small">min. {MIN_PLAYERS}</span>
-      </div>
-      <div className="agents-grid">
-        {g.players.map((p, i) => (
+      <SectionTitle right={`${g.players.length} sur ${MAX_PLAYERS}`}>Autour de la table</SectionTitle>
+      <div className="agents-grid" style={{ '--cols': gridCols(slots, true) } as CSSProperties}>
+        {g.players.map((p) => (
           <button
             key={p.id}
-            className={`agent-card ${p.id === g.me?.id ? 'agent-me' : ''}`}
-            style={{ animationDelay: `${i * 0.05}s` }}
+            className="agent-card"
             onClick={() => {
               if (p.id === g.me?.id || (isHost && p.id !== g.me?.id)) setTarget(p);
             }}
           >
-            <Avatar player={p} size={50} badge={p.isHost ? '👑' : undefined} />
+            <Pawn player={p} width={72} badge={p.isHost ? <Crown size={14} strokeWidth={2} aria-label="Chef d’opération" /> : undefined} />
             <span className="agent-name">{p.name}</span>
-            <span className="agent-sub">{p.id === g.me?.id ? 'toi' : p.connected ? 'en ligne' : 'hors ligne'}</span>
+            {(p.id === g.me?.id || !p.connected) && <span className="agent-sub">{p.connected ? 'toi' : 'hors ligne'}</span>}
           </button>
         ))}
-        {Array.from({ length: Math.max(0, MIN_PLAYERS - g.players.length) }).map((_, i) => (
+        {Array.from({ length: slots - g.players.length }).map((_, i) => (
           <div key={`e${i}`} className="agent-card agent-empty">
-            <span className="agent-slot">?</span>
+            <Pawn width={72} empty />
             <span className="agent-sub">en attente</span>
           </div>
         ))}
       </div>
 
-      <div className="section-title">
-        <span>Rôles de la série</span>
+      <div className="roles-block">
+        <SectionTitle>Rôles de la série</SectionTitle>
+        <RolesStrip connected={connected} owl={g.settings.owl} />
       </div>
-      <RolesStrip connected={connected} owl={g.settings.owl} />
 
-      <div className="section-title">
-        <span>Paramètres de mission</span>
-        {!isHost && <span className="muted small">réglés par {host?.name}</span>}
-      </div>
+      <SectionTitle right={isHost ? undefined : `réglée par ${host?.name ?? 'le chef'}`}>La partie</SectionTitle>
       <SettingsPanel s={g.settings} editable={isHost} customCount={g.customCount} />
 
       <Ticker />
@@ -504,18 +502,20 @@ export function Lobby() {
       <div className="bottom-bar">
         {isHost ? (
           <button className="btn btn-primary btn-xl" onClick={start} disabled={starting || connected < MIN_PLAYERS}>
-            {connected < MIN_PLAYERS ? `Encore ${MIN_PLAYERS - connected} agent${MIN_PLAYERS - connected > 1 ? 's' : ''}…` : '🚀 Lancer l’opération'}
+            {connected < MIN_PLAYERS ? `Il manque ${MIN_PLAYERS - connected} joueur${MIN_PLAYERS - connected > 1 ? 's' : ''}` : 'Lancer l’opération'}
           </button>
         ) : (
-          <div className="waiting">
-            <span className="radar-mini" />
-            En attente du chef d’opération…
-          </div>
+          <p className="waiting">{host?.name ?? 'Le chef'} lancera la partie.</p>
         )}
         <ConfirmButton className="btn btn-link btn-sm" confirmText="Confirmer : quitter" onConfirm={() => api.leave()}>
           Quitter le salon
         </ConfirmButton>
       </div>
+
+      <Sheet open={qr} onClose={() => setQr(false)} title="Scanner pour rejoindre" paper>
+        <QR url={url} />
+        <p className="qr-code">{g.code}</p>
+      </Sheet>
 
       <Sheet open={!!target} onClose={() => setTarget(null)} title={target?.id === g.me?.id ? 'Ton profil' : target?.name}>
         {target && target.id === g.me?.id && me && (
@@ -530,7 +530,8 @@ export function Lobby() {
                 setTarget(null);
               }}
             >
-              👑 Nommer chef d’opération
+              <Crown {...ICON} />
+              Nommer chef d’opération
             </button>
             <ConfirmButton
               className="btn btn-danger"
@@ -540,7 +541,8 @@ export function Lobby() {
                 setTarget(null);
               }}
             >
-              🚫 Exclure du salon
+              <UserX {...ICON} />
+              Exclure du salon
             </ConfirmButton>
           </div>
         )}

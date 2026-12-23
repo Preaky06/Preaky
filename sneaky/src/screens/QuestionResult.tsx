@@ -1,10 +1,13 @@
-import { TopBar } from '../components/Chrome.tsx';
+import { Check, FolderOpen, Siren, X } from 'lucide-react';
 import { AnswersBoard } from '../components/Answers.tsx';
+import { TopBar } from '../components/Chrome.tsx';
 import { Dossier } from '../components/Dossier.tsx';
+import { ICON } from '../components/icons.tsx';
 import { MissionTrack } from '../components/Mission.tsx';
-import { ConfirmButton, Countdown, ProgressBar, Stamp } from '../components/ui.tsx';
+import { ConfirmButton, Countdown, ProgressBar } from '../components/ui.tsx';
 import { useGame, useOnce } from '../lib/hooks.ts';
 import { sfx } from '../lib/sound.ts';
+import { typo } from '../lib/text.ts';
 import { vibrate } from '../lib/device.ts';
 import { api, toast } from '../net.ts';
 
@@ -27,7 +30,7 @@ export function QuestionResult() {
 
   // La Chouette est prévenue (sur son seul écran) dès que son pouvoir est utilisable.
   useOnce(g.owl?.canPeek ? `${g.round}-owl-ready` : null, () => {
-    toast('🦉 Ton Œil de nuit est prêt : ouvre ton dossier.', 'good');
+    toast('Ton Œil de nuit est prêt : ouvre ton dossier.', 'good');
     vibrate(30);
   });
 
@@ -39,68 +42,70 @@ export function QuestionResult() {
   return (
     <div className="screen result">
       <TopBar />
-      <ProgressBar endsAt={g.phaseEndsAt} duration={g.phaseDuration} tone={res.success ? 'green' : 'red'} />
+      <ProgressBar endsAt={g.phaseEndsAt} duration={g.phaseDuration} />
       <MissionTrack />
-      <div className="result-stamp">
-        <Stamp tone={res.success ? 'green' : 'red'} big>
-          {res.success ? 'Mission réussie' : 'Mission échouée'}
-        </Stamp>
-        {res.majority === null && <p className="muted small">Pas de majorité claire : la mission échoue.</p>}
-      </div>
-
-      <AnswersBoard results={res.results} picks={res.picks} lockOrder={res.lockOrder} />
-
-      <div className="q-card q-card-sm">
-        <div className="q-num mono">QUESTION {res.index + 1}</div>
-        <h3 className="q-text q-text-sm">{q.text}</h3>
-      </div>
-
-      <div className="options options-compact">
-        {q.options.map((o, i) => {
-          const count = res.distribution[i];
-          const isCorrect = i === res.correct;
-          const mine = res.myAnswer === i;
-          return (
-            <div
-              key={i}
-              className={`option option-result ${isCorrect ? 'option-correct' : mine ? 'option-wrong' : ''} ${res.majority === i ? 'option-majority' : ''}`}
-            >
-              <span className="option-bar" style={{ transform: `scaleX(${count / total})` }} />
-              <span className="option-letter">{LETTERS[i]}</span>
-              <span className="option-text">
-                {o}
-                {mine && <em className="option-me"> · toi</em>}
-              </span>
-              <span className="option-count mono">{count}</span>
-            </div>
-          );
-        })}
+      <div className="head result-stamp">
+        <h2 className="display display-xl">{res.success ? 'Mission réussie' : 'Mission échouée'}</h2>
+        <p className="soft">
+          {res.majority === null
+            ? `Pas de majorité claire. La bonne réponse était ${LETTERS[res.correct]}.`
+            : `La majorité a répondu ${LETTERS[res.majority]}, la bonne réponse était ${LETTERS[res.correct]}.`}
+        </p>
       </div>
 
       {res.intelUnlocked && (
-        <div className="intel-unlock">
-          <span>🗂️</span>
-          <div>
-            <strong>Indice débloqué !</strong>
+        <div className="notice">
+          <FolderOpen {...ICON} />
+          <span>
+            <strong>Indice débloqué</strong>
             <small>Il sera révélé à la prochaine réunion.</small>
-          </div>
+          </span>
         </div>
       )}
 
+      <AnswersBoard results={res.results} picks={res.picks} lockOrder={res.lockOrder} />
+
+      <div className="q-card q-card-sm paper">
+        <p className="q-text">{typo(q.text)}</p>
+        <div className="tallies">
+          {q.options.map((o, i) => {
+            const count = res.distribution[i];
+            const isCorrect = i === res.correct;
+            const mine = res.myAnswer === i;
+            return (
+              <div key={i} className={`tallyline ${isCorrect ? 'tallyline-good' : mine ? 'tallyline-bad' : ''}`}>
+                <span className="tallyline-mark">
+                  {isCorrect ? <Check size={16} strokeWidth={2.5} aria-label="Bonne réponse" /> : mine ? <X size={16} strokeWidth={2.5} aria-label="Ta réponse" /> : LETTERS[i]}
+                </span>
+                <span className="tallyline-text">
+                  {typo(o)}
+                  {mine && <small> (toi)</small>}
+                </span>
+                <span className="tallyline-bar">
+                  <span style={{ transform: `scaleX(${count / total})` }} />
+                </span>
+                <span className="tallyline-count">{count}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       <div className="bottom-bar">
+        <Countdown endsAt={g.phaseEndsAt} prefix={res.isLast ? 'Briefing de fin de série dans' : 'Question suivante dans'} />
         {me && (
           <div className="bottom-row">
             <Dossier />
             {canCall ? (
-              <ConfirmButton className="btn btn-emergency btn-xl" confirmText="🚨 Confirmer ?" onConfirm={call}>
-                🚨 Réunion d’urgence <small>({me.emergencyLeft})</small>
+              <ConfirmButton className="btn btn-emergency btn-xl" confirmText="Confirmer la réunion" onConfirm={call}>
+                <Siren {...ICON} />
+                Réunion d’urgence
               </ConfirmButton>
             ) : (
-              <span className="bottom-hint">{res.isLast ? 'Le briefing arrive…' : 'Débattez : la prochaine question arrive.'}</span>
+              <p className="bottom-hint">{res.isLast ? 'Le briefing arrive.' : 'Débattez à voix haute.'}</p>
             )}
           </div>
         )}
-        <Countdown endsAt={g.phaseEndsAt} prefix={res.isLast ? 'Briefing de fin de série dans' : 'Question suivante dans'} />
       </div>
     </div>
   );

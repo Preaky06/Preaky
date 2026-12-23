@@ -1,9 +1,15 @@
+import { Check, Minus, X } from 'lucide-react';
 import type { AnswerStatus, RoundLogEntry } from '../../shared/types.ts';
 import { useGame, usePlayers } from '../lib/hooks.ts';
-import { Avatar } from './ui.tsx';
+import { Avatar, SectionTitle } from './ui.tsx';
 
 const LETTERS = 'ABCD';
-const VERDICT: Record<AnswerStatus, string> = { ok: '✓ JUSTE', ko: '✗ FAUX', none: '⌛ —' };
+const VERDICT: Record<AnswerStatus, string> = { ok: 'Juste', ko: 'Faux', none: 'Sans réponse' };
+
+function Mark({ status, size = 18 }: { status: AnswerStatus; size?: number }) {
+  const I = status === 'ok' ? Check : status === 'ko' ? X : Minus;
+  return <I size={size} strokeWidth={2.5} aria-hidden />;
+}
 
 /** Tableau public « qui a eu juste ? » affiché après chaque question. */
 export function AnswersBoard({
@@ -21,33 +27,25 @@ export function AnswersBoard({
   const good = ids.filter((id) => results[id] === 'ok').length;
   return (
     <section className="answers">
-      <div className="section-title">
-        <span>Réponses des agents</span>
-        <span className="mono">
-          <span className="green">{good}</span> / {ids.length} justes
-        </span>
-      </div>
+      <SectionTitle right={`${good} juste${good > 1 ? 's' : ''} sur ${ids.length}`}>Qui a eu juste ?</SectionTitle>
       <div className="answers-grid">
-        {ids.map((id, i) => {
+        {ids.map((id) => {
           const status = results[id];
           const pick = picks?.[id];
           const rank = lockOrder.indexOf(id);
           return (
-            <div
-              key={id}
-              className={`ans-card ans-${status} ${id === g.me?.id ? 'ans-me' : ''}`}
-              style={{ animationDelay: `${0.25 + i * 0.07}s` }}
-            >
-              {rank >= 0 && (
-                <span className="ans-rank mono" title="Ordre de verrouillage">
-                  #{rank + 1}
+            <div key={id} className={`ans-card ans-${status}`}>
+              <Avatar player={players[id]} size={36} />
+              <span className="ans-body">
+                <span className="ans-name">{id === g.me?.id ? 'Toi' : players[id]?.name}</span>
+                <span className="ans-verdict">
+                  {VERDICT[status]}
+                  {pick !== undefined && pick !== null ? ` : ${LETTERS[pick]}` : ''}
+                  {rank >= 0 && <span title="Ordre de verrouillage"> · {rank === 0 ? '1er' : `${rank + 1}e`}</span>}
                 </span>
-              )}
-              <Avatar player={players[id]} size={40} />
-              <span className="ans-name">{id === g.me?.id ? 'Toi' : players[id]?.name}</span>
-              <span className="ans-verdict mono">
-                {pick !== undefined && pick !== null ? <b className="ans-pick">{LETTERS[pick]}</b> : null}
-                {VERDICT[status]}
+              </span>
+              <span className="ans-mark">
+                <Mark status={status} />
               </span>
             </div>
           );
@@ -70,7 +68,7 @@ export function AnswersRow({ entry }: { entry: RoundLogEntry }) {
         return (
           <span key={id} className={`ans-chip ans-${status}`} title={players[id]?.name}>
             <Avatar player={players[id]} size={22} />
-            <b>{pick !== undefined && pick !== null ? LETTERS[pick] : status === 'ok' ? '✓' : status === 'ko' ? '✗' : '–'}</b>
+            {pick !== undefined && pick !== null ? <b>{LETTERS[pick]}</b> : <Mark status={status} size={14} />}
           </span>
         );
       })}

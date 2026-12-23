@@ -1,9 +1,11 @@
+import { ArrowLeft, ArrowRight, BookOpen, Pencil, Tv } from 'lucide-react';
 import { useState } from 'react';
 import { AVATARS, NAME_MAX } from '../../shared/constants.ts';
-import { MoleLogo } from '../components/Logo.tsx';
+import { HeroArt, Pawn } from '../components/Art.tsx';
+import { ICON } from '../components/icons.tsx';
 import { Rules } from '../components/Rules.tsx';
 import { SoundToggle } from '../components/Chrome.tsx';
-import { Avatar, Sheet } from '../components/ui.tsx';
+import { Sheet } from '../components/ui.tsx';
 import { loadProfile, saveProfile } from '../lib/device.ts';
 import { sfx, unlockAudio } from '../lib/sound.ts';
 import { api, toast, useStore } from '../net.ts';
@@ -76,34 +78,30 @@ export function Home() {
       <div className="home-top">
         <SoundToggle />
       </div>
-      <div className="hero">
-        <div className="hero-radar" aria-hidden>
-          <span />
-        </div>
-        <MoleLogo size={170} />
-        <div className="hero-kicker mono">QUIZ D’INFILTRATION</div>
-        <h1 className="hero-title">
-          SNEA<span className="red">KY</span>
-        </h1>
-        <p className="hero-tagline">
-          Un quiz de culture générale. <br />
-          L’un de vous <span className="tagline-hl">connaît toutes les réponses</span>.
-        </p>
-      </div>
+      <h1 className="hero">
+        <HeroArt />
+      </h1>
+      <p className="hero-tagline">
+        Un quiz de culture générale.
+        <br />
+        L’un de vous connaît les réponses.
+      </p>
 
-      <div className="card profile-card">
-        <button className="profile-avatar" onClick={() => setPick(true)} aria-label="Changer d’avatar">
-          <Avatar avatar={profile.avatar} size={58} />
-          <span className="profile-edit">✎</span>
+      <div className="profile">
+        <button className="profile-pawn" onClick={() => setPick(true)} aria-label="Changer d’animal">
+          <Pawn avatar={profile.avatar} width={56} />
+          <span className="profile-edit">
+            <Pencil size={12} strokeWidth={2} aria-hidden />
+          </span>
         </button>
         <label className="profile-field">
-          <span className="label mono">Nom de code</span>
+          <span className="label">Ton nom de code</span>
           <input
             id="codename"
             className="input"
             value={profile.name}
             maxLength={NAME_MAX}
-            placeholder="Ex. : Renard"
+            placeholder="Renard"
             onChange={(e) => update({ name: e.target.value })}
             autoComplete="nickname"
           />
@@ -113,7 +111,7 @@ export function Home() {
       {mode === 'menu' && (
         <div className="home-actions">
           <button className="btn btn-primary btn-xl" onClick={create} disabled={busy || !online}>
-            <span>🕵️</span> Créer une opération
+            Créer une opération
           </button>
           <button
             className="btn btn-ghost btn-xl"
@@ -122,83 +120,92 @@ export function Home() {
               setMode('join');
             }}
           >
-            <span>🔑</span> Rejoindre avec un code
+            Rejoindre avec un code
           </button>
         </div>
       )}
 
       {mode === 'menu' && (
-        <div className="howto">
+        <ol className="howto">
           {[
-            ['Créez un salon', 'les autres rejoignent avec le code ou le QR'],
-            ['Une taupe connaît les réponses', 'répondez, débattez à voix haute, verrouillez'],
-            ['Démasquez-la', 'indices, réunions d’urgence, vote… et une Chouette'],
+            ['Créez un salon', 'Les autres rejoignent avec le code ou le QR.'],
+            ['Répondez ensemble', 'Débattez à voix haute. La taupe, elle, voit la bonne réponse.'],
+            ['Démasquez-la', 'Indices, réunions d’urgence et vote. Une Chouette veille.'],
           ].map(([t, d], i) => (
-            <div key={t} className="howto-step" style={{ animationDelay: `${0.1 + i * 0.08}s` }}>
+            <li key={t}>
               <span className="howto-n">{i + 1}</span>
               <span>
                 <strong>{t}</strong>
                 <small>{d}</small>
               </span>
-            </div>
+            </li>
           ))}
-        </div>
+        </ol>
       )}
 
       {mode === 'join' && (
         <div className="card join-card">
-          <span className="label mono">Code de l’opération</span>
+          <span className="label">Code de l’opération</span>
           {codeInput}
           <button className="btn btn-primary btn-xl" onClick={join} disabled={busy || !online || code.length !== 4}>
-            Infiltrer le salon →
+            Infiltrer le salon
+            <ArrowRight {...ICON} />
           </button>
           <button className="btn btn-link" onClick={() => setMode('menu')}>
-            ← Retour
+            <ArrowLeft {...ICON} />
+            Retour
           </button>
         </div>
       )}
 
       {mode === 'board' && (
         <div className="card join-card">
-          <span className="label mono">Code à afficher sur la TV</span>
+          <span className="label">Code à afficher sur la TV</span>
           {codeInput}
           <button className="btn btn-primary btn-xl" disabled={!online || code.length !== 4} onClick={() => api.spectate(code)}>
-            📺 Ouvrir le plateau
+            <Tv {...ICON} />
+            Ouvrir le plateau
           </button>
-          <p className="hint">L’écran plateau affiche la partie en grand, sans jamais révéler de secret. Idéal sur une TV ou un ordinateur.</p>
+          <p className="hint">L’écran plateau affiche la partie en grand, sans jamais révéler de secret.</p>
           <button className="btn btn-link" onClick={() => setMode('menu')}>
-            ← Retour
+            <ArrowLeft {...ICON} />
+            Retour
           </button>
         </div>
       )}
 
       <div className="home-links">
         <button className="btn btn-link" onClick={() => setRules(true)}>
-          📜 Règles du jeu
+          <BookOpen {...ICON} />
+          Règles du jeu
         </button>
         <button className="btn btn-link" onClick={() => setMode('board')}>
-          📺 Écran plateau
+          <Tv {...ICON} />
+          Écran TV
         </button>
       </div>
-      <p className="home-foot mono">3 à 12 agents · même pièce · un téléphone chacun</p>
-      <p className="home-foot home-version mono">Version {__APP_LABEL__}</p>
+      <p className="home-foot">
+        3 à 12 joueurs, un téléphone chacun
+        <br />
+        Version {__APP_LABEL__}
+      </p>
 
-      <Sheet open={rules} onClose={() => setRules(false)} title="Règles de l’opération">
+      <Sheet open={rules} onClose={() => setRules(false)} title="Règles du jeu" paper>
         <Rules />
       </Sheet>
-      <Sheet open={pick} onClose={() => setPick(false)} title="Choisis ton avatar">
-        <div className="avatar-grid">
+      <Sheet open={pick} onClose={() => setPick(false)} title="Choisis ton pion">
+        <div className="pawn-grid">
           {AVATARS.map((_, i) => (
             <button
               key={i}
-              className={`avatar-pick ${profile.avatar === i ? 'avatar-pick-on' : ''}`}
+              className={`pawn-pick ${profile.avatar === i ? 'on' : ''}`}
               onClick={() => {
                 sfx.tap();
                 update({ avatar: i });
                 setPick(false);
               }}
             >
-              <Avatar avatar={i} size={52} />
+              <Pawn avatar={i} width={56} />
             </button>
           ))}
         </div>

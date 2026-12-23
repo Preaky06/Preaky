@@ -1,54 +1,39 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { Check, Minus, Pause, Plus, X } from 'lucide-react';
 import { AVATARS, AVATAR_COLORS, categoryOf } from '../../shared/constants.ts';
 import type { CategoryId, PublicPlayer } from '../../shared/types.ts';
 import { useCountdown } from '../lib/hooks.ts';
 import { sfx } from '../lib/sound.ts';
+import { CategoryIcon } from './icons.tsx';
 
 export function avatarColor(i: number) {
   return AVATAR_COLORS[i % AVATAR_COLORS.length];
 }
 
 interface AvatarProps {
-  player?: Pick<PublicPlayer, 'avatar' | 'name' | 'connected'> | null;
+  player?: Pick<PublicPlayer, 'avatar' | 'color' | 'name' | 'connected'> | null;
   avatar?: number;
   size?: number;
-  badge?: ReactNode;
+  /** Coche « a répondu », « est prêt », « a voté ». */
+  done?: boolean;
   dim?: boolean;
-  ring?: string;
-  className?: string;
 }
 
-export function Avatar({ player, avatar, size = 44, badge, dim, ring, className = '' }: AvatarProps) {
+/** Le pion vu du dessus : disque de couleur et animal. Pour les listes ; en grand, utiliser Pawn. */
+export function Avatar({ player, avatar, size = 40, done, dim }: AvatarProps) {
   const a = player?.avatar ?? avatar ?? 0;
-  const color = avatarColor(a);
-  const offline = player && !player.connected;
+  const off = player && !player.connected;
   return (
-    <span
-      className={`avatar ${dim || offline ? 'avatar-dim' : ''} ${className}`}
-      style={{
-        width: size,
-        height: size,
-        fontSize: size * 0.56,
-        background: `radial-gradient(circle at 35% 30%, ${color}55, ${color}22 60%, #0000 100%), #141A25`,
-        boxShadow: `0 0 0 2px ${ring ?? color}${ring ? '' : '99'}, 0 4px 14px ${color}33`,
-      }}
-      title={player?.name}
-    >
-      <span className="avatar-emoji">{AVATARS[a % AVATARS.length]}</span>
-      {offline && <span className="avatar-off">zz</span>}
-      {badge && <span className="avatar-badge">{badge}</span>}
-    </span>
-  );
-}
-
-export function PlayerTag({ player, size = 28, suffix }: { player?: PublicPlayer; size?: number; suffix?: ReactNode }) {
-  if (!player) return <span className="ptag muted">???</span>;
-  return (
-    <span className="ptag">
-      <Avatar player={player} size={size} />
-      <span className="ptag-name">{player.name}</span>
-      {suffix}
+    <span className={`avatar ${dim || off ? 'avatar-dim' : ''}`} style={{ width: size, height: size, fontSize: size * 0.6 }} title={player?.name}>
+      <span className="avatar-disc" style={{ background: avatarColor(player?.color ?? a) }}>
+        {AVATARS[a % AVATARS.length]}
+      </span>
+      {done && (
+        <span className="avatar-done">
+          <Check size={11} strokeWidth={3} aria-hidden />
+        </span>
+      )}
     </span>
   );
 }
@@ -90,7 +75,7 @@ export function TimerRing({
           strokeDashoffset={c * (1 - (active ? ratio : paused ? ratio : 0))}
         />
       </svg>
-      <span className="timer-text">{paused ? '❚❚' : active ? seconds : '–'}</span>
+      <span className="timer-text">{paused ? <Pause size={20} aria-label="En pause" /> : active ? seconds : '–'}</span>
     </div>
   );
 }
@@ -100,42 +85,57 @@ export function Countdown({ endsAt, prefix }: { endsAt: number | null; prefix: s
   if (!active) return null;
   return (
     <span className="countdown">
-      {prefix} {seconds}s
+      {prefix} {seconds} s
     </span>
   );
 }
 
-export function ProgressBar({ endsAt, duration, tone = 'amber' }: { endsAt: number | null; duration: number | null; tone?: string }) {
+export function ProgressBar({ endsAt, duration }: { endsAt: number | null; duration: number | null }) {
   const { ratio, active } = useCountdown(endsAt, duration);
   return (
-    <div className={`pbar pbar-${tone}`}>
+    <div className="pbar">
       <div className="pbar-fill" style={{ transform: `scaleX(${active ? ratio : 0})` }} />
     </div>
   );
 }
 
-export function Stamp({ children, tone = 'red', delay = 0, big }: { children: ReactNode; tone?: 'red' | 'green' | 'amber' | 'blue' | 'gray'; delay?: number; big?: boolean }) {
+export type Tone = 'good' | 'bad' | 'neutral';
+
+/** Verdict tamponné sur une carte. */
+export function Stamp({ children, tone = 'bad', delay = 0 }: { children: ReactNode; tone?: Tone; delay?: number }) {
   useEffect(() => {
-    const t = setTimeout(() => sfx.stamp(), delay * 1000 + 180);
+    const t = setTimeout(() => sfx.stamp(), delay * 1000 + 120);
     return () => clearTimeout(t);
   }, [delay]);
   return (
-    <div className={`stamp stamp-${tone} ${big ? 'stamp-big' : ''}`} style={{ animationDelay: `${delay}s` }}>
+    <div className={`stamp stamp-${tone}`} style={{ animationDelay: `${delay}s` }}>
       {children}
     </div>
   );
 }
 
-export function CategoryChip({ id }: { id: CategoryId }) {
-  const c = categoryOf(id);
+export function CategoryTag({ id }: { id: CategoryId }) {
   return (
-    <span className="chip" style={{ color: c.color, borderColor: `${c.color}66`, background: `${c.color}14` }}>
-      <span>{c.emoji}</span> {c.label}
+    <span className="cat-tag">
+      <CategoryIcon id={id} />
+      {categoryOf(id).label}
     </span>
   );
 }
 
-export function Sheet({ open, onClose, children, title, tone }: { open: boolean; onClose: () => void; children: ReactNode; title?: ReactNode; tone?: 'red' | 'amber' }) {
+export function Level({ value }: { value: number }) {
+  const n = Math.max(1, Math.min(3, Math.round(value)));
+  return (
+    <span className="level" aria-label={`Niveau ${n} sur 3`}>
+      Niveau
+      {[1, 2, 3].map((i) => (
+        <i key={i} className={i <= n ? 'on' : ''} />
+      ))}
+    </span>
+  );
+}
+
+export function Sheet({ open, onClose, children, title, paper }: { open: boolean; onClose: () => void; children: ReactNode; title?: ReactNode; paper?: boolean }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -146,9 +146,13 @@ export function Sheet({ open, onClose, children, title, tone }: { open: boolean;
   // Portail vers <body> : la feuille couvre tout l'écran quel que soit son parent.
   return createPortal(
     <div className="sheet-backdrop" onClick={onClose}>
-      <div className={`sheet ${tone ? `sheet-${tone}` : ''}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-        <div className="sheet-grip" />
-        {title && <div className="sheet-title">{title}</div>}
+      <div className={`sheet ${paper ? 'paper' : ''}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+        <div className="sheet-head">
+          <div className="sheet-title">{title}</div>
+          <button className="icon-btn" onClick={onClose} aria-label="Fermer">
+            <X size={18} strokeWidth={1.75} aria-hidden />
+          </button>
+        </div>
         {children}
       </div>
     </div>,
@@ -184,21 +188,21 @@ export function Stepper({
       <span className="stepper-label">{label}</span>
       <div className="stepper-ctrl">
         <button className="stepper-btn" disabled={disabled || value <= min} onClick={() => set(value - step)} aria-label={`Moins ${label}`}>
-          −
+          <Minus size={18} strokeWidth={1.75} aria-hidden />
         </button>
         <span className="stepper-value">
           {value}
-          {unit && <small>{unit}</small>}
+          {unit && <small> {unit}</small>}
         </span>
         <button className="stepper-btn" disabled={disabled || value >= max} onClick={() => set(value + step)} aria-label={`Plus ${label}`}>
-          +
+          <Plus size={18} strokeWidth={1.75} aria-hidden />
         </button>
       </div>
     </div>
   );
 }
 
-export function Toggle({ label, hint, value, onChange, disabled }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+export function Toggle({ label, hint, value, onChange, disabled }: { label: ReactNode; hint?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <button
       className={`toggle ${value ? 'toggle-on' : ''}`}
@@ -248,24 +252,15 @@ export function ConfirmButton({ children, confirmText, onConfirm, className = ''
   );
 }
 
-export function Redacted({ children, reveal }: { children: ReactNode; reveal?: boolean }) {
-  return <span className={`redacted ${reveal ? 'redacted-reveal' : ''}`}>{children}</span>;
-}
-
 export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
     <div className="section-title">
-      <span>{children}</span>
-      {right}
+      <h3>{children}</h3>
+      {right && <span className="section-right">{right}</span>}
     </div>
   );
 }
 
-export function Empty({ icon, children }: { icon: string; children: ReactNode }) {
-  return (
-    <div className="empty">
-      <div className="empty-icon">{icon}</div>
-      <div>{children}</div>
-    </div>
-  );
+export function Empty({ children }: { children: ReactNode }) {
+  return <p className="empty">{children}</p>;
 }
