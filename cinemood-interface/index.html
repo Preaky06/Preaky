@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>CinéMood, nouvelle interface</title>
+<meta name="claude:search" content="Maquette cliquable d'un site qui recommande un film selon l'humeur. On choisit une humeur parmi neuf bandes de couleur, on répond à six autres questions pendant qu'une affiche se compose, puis on obtient un film, ses raisons et quatre autres choix. Aplats de couleur, titres Anton, affiches dessinées. Quiz, sélecteur de film.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Anton;src:url(fonts/anton.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Archivo;font-weight:400;src:url(fonts/archivo-400.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Archivo;font-weight:600;src:url(fonts/archivo-600.woff2) format('woff2');font-display:swap}
+:root{--ink:#17110f;--paper:#f6eef0;--red:#ff2d4f;--c:#ff2d4f;--ease:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--ink);scroll-behavior:smooth}
+body{margin:0;background:var(--ink);color:var(--paper);font:16px/1.5 Archivo,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ol,ul,dl,dd{margin:0;padding:0}
+ol,ul{list-style:none}
+h1,h2,h3,.big{font-family:Anton,Impact,sans-serif;font-weight:400;line-height:1.1;text-wrap:balance}
+button,a{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:start;cursor:pointer}
+a{text-decoration:none}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+h1:focus{outline:0}
+svg{display:block}
+.logo{height:26px;width:auto;fill:var(--paper)}
+.logo .mood{fill:var(--red)}
+.bar{width:100%;max-width:1320px;margin:auto;display:flex;align-items:center;gap:20px;height:64px;padding:0 20px}
+.bar .logo-btn{margin-inline-end:auto}
+.bar button{min-height:44px}
+.link{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:8px;background:var(--ink);color:var(--paper);font-weight:600;transition:opacity .15s}
+.btn.alt{background:none;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+@media(hover:hover){.btn:hover{opacity:.82}.link:hover{text-decoration-thickness:2px}}
+
+/* accueil : les neuf humeurs, comme une mire */
+.home{min-height:100dvh;display:flex;flex-direction:column}
+.intro{width:100%;max-width:1320px;margin:auto;padding:8px 20px 20px}
+.intro h1{font-size:clamp(36px,10.5vw,76px)}
+.intro p{margin-top:8px;color:#cfc3c4}
+.mire{flex:1;display:flex;flex-direction:column}
+.mire button{flex:1;min-height:56px;display:flex;align-items:center;gap:16px;padding:0 20px;background:var(--b);color:var(--ink);position:relative;transition:background-color .15s}
+.mire svg{width:40px;height:40px;flex:none}
+.mire .big{font-size:28px}
+.mire small{margin-inline-start:auto;font-size:14px;text-align:end}
+.mire button:focus-visible{outline-offset:-6px;z-index:1}
+@media(hover:hover){.mire button:hover{background:var(--paper)}}
+
+.sect{padding:64px 20px;max-width:1320px;margin:auto}
+.sect h2{font-size:clamp(32px,6vw,52px);margin-bottom:32px}
+.steps{display:grid;gap:40px}
+.steps li{display:grid;grid-template-columns:112px 1fr;gap:20px;align-items:center}
+.steps .aff{width:112px}
+.steps h3{font-size:24px;margin-bottom:4px}
+.steps p,.duo p{color:#cfc3c4}
+.duo{background:var(--red);color:var(--ink)}
+.duo p{color:var(--ink);max-width:52ch;margin-bottom:24px}
+.duo h2{margin-bottom:12px}.duo .sect{display:flex;justify-content:space-between;align-items:center;gap:40px}.duo svg{width:min(26vw,260px);flex:none}
+footer{padding:32px 20px 48px;color:#b3a6a7;font-size:14px;max-width:1320px;margin:auto}
+
+/* questions et résultat : tout le site prend la couleur de l'humeur */
+.tint{background:var(--c);color:var(--ink);min-height:100dvh}
+.tint .logo,.tint .logo .mood{fill:var(--ink)}
+.quiz{display:grid;grid-template-columns:132px 1fr;gap:0 20px;padding:0 20px 32px;max-width:1320px;margin:auto}
+.steps7{grid-column:1/-1;display:flex;gap:4px;align-items:center;margin-bottom:12px}
+.steps7 i{flex:1;height:4px;background:var(--ink);opacity:.22}
+.steps7 i.on{opacity:1}
+.steps7 span{margin-inline-start:12px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.recap{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0 16px;min-height:32px;margin-bottom:12px}
+.recap button{min-height:32px;font-size:14px}
+.quiz .aff{grid-column:1}
+.ask{align-self:center}
+.ask h1{font-size:clamp(28px,8vw,60px)}
+.ask p{font-size:14px;margin-top:8px}
+.opts{grid-column:1/-1;margin-top:20px;border-bottom:2px solid var(--ink)}
+.opts button{width:100%;min-height:60px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:2px solid var(--ink);padding:8px 12px;transition:background-color .15s,color .15s}
+.opts b{font-weight:600;font-size:18px;line-height:1.25}
+.opts small{font-size:14px;text-align:end;line-height:1.3}
+.opts .sel{background:var(--ink);color:var(--c)}
+@media(hover:hover){.opts button:hover{background:var(--ink);color:var(--c)}}
+.skip{grid-column:1/-1;min-height:48px;margin-top:8px;justify-self:start;align-self:start}
+.aff{width:100%;height:auto;aspect-ratio:2/3;box-shadow:0 2px 10px rgba(23,17,15,.22)}
+.in{animation:in .32s var(--ease) both}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.pop{animation:pop .5s var(--ease) both}
+@keyframes pop{from{opacity:0}}
+
+.wait{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:20px;text-align:center}
+.wait .aff{width:min(60vw,44dvh)}
+.wait .big{font-size:32px}
+
+.res{max-width:1320px;margin:auto;padding:0 20px 48px}
+.main{display:grid;gap:24px}
+.main .aff{width:min(56vw,300px)}
+.main h1{font-size:clamp(44px,13vw,96px);line-height:1.04}
+.match{font-weight:600;font-size:18px;margin-bottom:8px}
+.facts{margin:12px 0;font-weight:600}
+.syn{max-width:56ch}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.why{margin-top:32px;border-bottom:2px solid var(--ink)}
+.why h2,.more h2{font-size:28px;margin-bottom:12px}
+.why div{display:grid;grid-template-columns:1fr 1fr 24px;gap:12px;align-items:center;min-height:48px;padding:8px 0;border-top:2px solid var(--ink)}
+.why dt{font-size:15px}
+.why dd{font-weight:600;font-size:15px}
+.why svg{width:20px;height:20px;fill:none;stroke:var(--ink);stroke-width:2.5}
+.more{background:var(--ink);color:var(--paper)}
+.more .wrap{max-width:1320px;margin:auto;padding:48px 20px 64px}
+.four{display:grid;grid-template-columns:1fr 1fr;gap:28px 16px}
+.four button{display:flex;flex-direction:column;gap:4px;align-items:start}
+.four .aff{margin-bottom:8px;box-shadow:0 0 0 1px rgba(246,238,240,.28)}
+.four .big{font-size:20px}
+.four small{color:#cfc3c4;font-size:14px}
+@media(hover:hover){.four button:hover .big{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}}
+.end{display:flex;flex-wrap:wrap;gap:12px;margin-top:40px}
+.note{margin-top:32px;font-size:14px;color:#b3a6a7}
+.wipe{position:fixed;inset:0;z-index:9;transform-origin:0 0;pointer-events:none}
+dialog{border:0;border-radius:12px;padding:24px;max-width:min(440px,calc(100vw - 40px));background:var(--paper);color:var(--ink)}
+dialog::backdrop{background:rgba(23,17,15,.7)}
+dialog h2{font-size:28px;margin-bottom:8px}
+dialog .btn{margin-top:20px}
+
+@media(min-width:860px){
+.bar{padding:0 40px;height:80px;gap:32px}.logo{height:32px}
+.intro{padding:0 40px 28px;display:flex;align-items:end;justify-content:space-between;gap:40px}
+.intro h1{font-size:clamp(52px,5.6vw,76px)}.intro p{font-size:18px;margin-bottom:8px;white-space:nowrap}
+.mire{flex-direction:row;min-height:440px}
+.mire button{flex-direction:column;align-items:start;padding:24px 16px;gap:16px}
+.mire svg{width:min(100%,96px);height:auto}
+.mire .big{writing-mode:vertical-rl;transform:rotate(180deg);font-size:clamp(48px,5.8vw,92px);line-height:1.1;margin-top:auto}
+.mire small{margin:0;text-align:start;min-height:42px;line-height:1.4}
+.sect{padding:96px 40px}
+.steps{grid-template-columns:repeat(3,1fr);gap:40px}
+.steps li{grid-template-columns:1fr;align-content:start}
+.steps .aff{width:200px}
+footer{padding:32px 40px 48px}
+.quiz{grid-template-columns:minmax(0,1fr) auto;gap:0 96px;padding:0 40px 40px;grid-template-rows:auto auto auto auto 1fr;min-height:calc(100dvh - 80px)}
+.quiz .aff{grid-column:2;grid-row:3/6;width:auto;height:min(68dvh,620px);align-self:start}
+.ask{grid-column:1;grid-row:3;align-self:start}.ask p{font-size:16px}
+.opts,.skip{grid-column:1}.opts button{min-height:64px}.opts{margin-top:28px;align-self:start}
+.opts b{font-size:20px}.opts small{font-size:15px}
+.res{padding:8px 40px 64px}
+.main{grid-template-columns:340px 1fr;gap:56px;align-items:start}.main .aff{width:340px}
+.more .wrap{padding:64px 40px 80px}.four{grid-template-columns:repeat(4,1fr);gap:32px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<dialog id="dlg" aria-labelledby="dt"><h2 id="dt"></h2><p id="dp"></p><button class="btn" id="dx">Fermer</button></dialog>
+<script>
+{
+const LOGO=`<svg class="logo" viewBox="-72.2 -2390.2 7970.4 2542.4" role="img" aria-label="CinéMood"><path d="M488 16Q297 16 180.5 -103.0Q64 -222 64 -436V-1248Q64 -1504 165.5 -1640.0Q267 -1776 496 -1776Q621 -1776 718.5 -1730.0Q816 -1684 872.0 -1592.5Q928 -1501 928 -1362V-1058H578V-1318Q578 -1397 558.0 -1424.5Q538 -1452 496 -1452Q447 -1452 430.0 -1416.5Q413 -1381 413 -1322V-441Q413 -368 434.5 -338.0Q456 -308 496 -308Q541 -308 559.5 -345.0Q578 -382 578 -441V-758H932V-425Q932 -193 815.0 -88.5Q698 16 488 16Z M1033 0V-1760H1373V0Z M1513 0V-1760H1875L2037 -917V-1760H2377V0H2033L1857 -880V0Z M2533 0V-1760H3237V-1420H2891V-1077H3223V-746H2891V-343H3260V0ZM2661 -1813V-2036L3136 -2254V-1907Z"/><path class="mood" d="M3376 0V-1760H3912L4060 -687L4207 -1760H4748V0H4426V-1268L4224 0H3908L3694 -1268V0Z M5324 16Q5113 16 5001.5 -111.5Q4890 -239 4890 -480V-1316Q4890 -1542 5000.5 -1659.0Q5111 -1776 5324 -1776Q5537 -1776 5647.5 -1659.0Q5758 -1542 5758 -1316V-480Q5758 -239 5646.5 -111.5Q5535 16 5324 16ZM5327 -308Q5407 -308 5407 -463V-1322Q5407 -1452 5329 -1452Q5241 -1452 5241 -1319V-461Q5241 -379 5261.0 -343.5Q5281 -308 5327 -308Z M6320 16Q6109 16 5997.5 -111.5Q5886 -239 5886 -480V-1316Q5886 -1542 5996.5 -1659.0Q6107 -1776 6320 -1776Q6533 -1776 6643.5 -1659.0Q6754 -1542 6754 -1316V-480Q6754 -239 6642.5 -111.5Q6531 16 6320 16ZM6323 -308Q6403 -308 6403 -463V-1322Q6403 -1452 6325 -1452Q6237 -1452 6237 -1319V-461Q6237 -379 6257.0 -343.5Q6277 -308 6323 -308Z M6896 0V-1760H7380Q7570 -1760 7666.0 -1654.5Q7762 -1549 7762 -1346V-522Q7762 -272 7674.5 -136.0Q7587 0 7368 0ZM7250 -311H7311Q7408 -311 7408 -405V-1313Q7408 -1401 7384.5 -1426.5Q7361 -1452 7289 -1452H7250Z"/></svg>`;
+const K='#17110f',P='#f6eef0';
+
+/* ---------- les neuf humeurs du site, une couleur chacune ---------- */
+const MOODS=[
+ {id:'heureux',l:'Heureux',s:'la journée a été bonne',c:'#f6c431',q:'Tu veux prolonger ça comment ?',o:[['Un rire qui réchauffe','tendre et sans méchanceté','comédie familial','maison'],['Un rire amoureux','une histoire qui finit bien','comédie romance','ville'],['Un grand spectacle','cerveau en pause','action aventure','montagne'],['En musique','ça chante, ça danse','musique','scene']]},
+ {id:'amoureux',l:'Amoureux',s:'le cœur qui bat',c:'#ff93a6',q:'Quelle histoire d’amour te tente ?',o:[['Une belle histoire d’amour','regards et silences','romance drame','mer'],['Un rire amoureux','une histoire qui finit bien','comédie romance','ville'],['Une histoire qui serre le cœur','prévois les mouchoirs','drame romance','route'],['Portée par la musique','ça chante, ça danse','musique drame','scene']]},
+ {id:'triste',l:'Triste',s:'un coup de mou',c:'#7fabdf',q:'Qu’est-ce qui te ferait du bien ?',o:[['Un film qui fait du bien','on en ressort content','comédie familial','maison'],['Pleurer un bon coup','prévois les mouchoirs','drame','mer'],['Un vrai fou rire','n’importe quoi, et c’est bien','comédie','ville'],['Une petite aventure','sans prise de tête','aventure comédie','montagne']]},
+ {id:'fatigue',l:'Fatigué',s:'je veux juste me poser',c:'#b9aede',q:'Tu veux te reposer comment ?',o:[['Un film réconfortant','comme un plaid','familial animation','maison'],['Un film qui fait du bien','on en ressort content','comédie familial','foret'],['Une petite aventure','sans prise de tête','aventure comédie','montagne'],['Un grand spectacle','cerveau en pause','action aventure','mer']]},
+ {id:'enerve',l:'Énervé',s:'il faut que ça sorte',c:'#ff4b55',q:'Tu veux évacuer ça comment ?',o:[['Bagarres et explosions','de l’action pure','action','ville'],['Une course sans répit','ça ne s’arrête jamais','action thriller','route'],['Un casse bien ficelé','un plan, une équipe','crime thriller','ville'],['Au cœur d’une bataille','la guerre en grand','guerre action','montagne']]},
+ {id:'temeraire',l:'Téméraire',s:'prêt à frissonner',c:'#ff8136',q:'Qu’est-ce qui te fait le plus peur ?',o:[['Sursauter','de la vraie horreur','horreur','maison'],['Qu’on joue avec mes nerfs','une tension qui monte','thriller mystère','route'],['Ce qu’on ne peut pas expliquer','fantômes, malédictions','horreur fantastique','foret'],['Être traqué, piégé','survivre coûte que coûte','thriller action','montagne']]},
+ {id:'blase',l:'Blasé',s:'rien ne m’étonne',c:'#b8b9ab',q:'Qu’est-ce qui pourrait te réveiller ?',o:[['Une fin que je n’ai pas vue venir','tout bascule','mystère thriller','maison'],['Quelque chose de vraiment bizarre','hors de toute norme','fantastique science-fiction','espace'],['Une histoire vraie incroyable','et pourtant, c’est arrivé','histoire crime','ville'],['Un film qui change de ton','on rit, puis plus du tout','drame comédie','route']]},
+ {id:'curieux',l:'Curieux',s:'envie d’apprendre',c:'#46bd92',q:'Tu es curieux de quoi ?',o:[['Le monde qui m’entoure','la société, la justice','drame crime','ville'],['Ce qui se passe dans une tête','mémoire, folie, identité','mystère drame','maison'],['Ce qui s’est vraiment passé','l’Histoire, la vraie','histoire drame','montagne'],['Ce qui pourrait arriver','le futur, la science','science-fiction drame','espace']]},
+ {id:'reveur',l:'Rêveur',s:'la tête ailleurs',c:'#9794f2',q:'Tu as envie de partir où ?',o:[['Dans un monde magique','là où tout est possible','fantastique aventure','chateau'],['Dans l’espace','un autre monde','science-fiction aventure','espace'],['Dans le futur','ce qui pourrait arriver','science-fiction drame','ville'],['Dans un dessin animé','l’animation, pour tous','animation familial','foret']]}
+];
+/* ---------- les cinq questions suivantes, mêmes textes que le site ---------- */
+const REST=[
+ {k:'niv',q:'Tu te sens prêt à être secoué comment ?',o:[['Pas du tout','je veux rester tranquille',1],['Un peu','de la tension, sans excès',2],['Beaucoup','je veux que ça cogne',3],['À fond','rien ne me fait peur',4]]},
+ {k:'pub',q:'Tu regardes avec qui ?',o:[['Seul','personne à ménager','seul'],['À deux','même écran, même envie','deux'],['Entre amis','ça commente','amis'],['En famille','tous les âges','famille'],['Avec des enfants','rien de dur','enfants'],['Avec quelqu’un qui regarde peu de films','ça doit rester simple','novice']]},
+ {k:'dur',q:'Tu as combien de temps devant toi ?',o:[['Pas trop long','moins de 1h45',[0,105]],['Une soirée classique','environ 1h30 à 2h15',[88,135]],['Toute la soirée','2h et plus, ça me va',[118,400]],['Peu importe','aucune contrainte',null]]},
+ {k:'epo',q:'Plutôt récent ou plutôt ancien ?',o:[['Récent','2010 et après',[2010,2100]],['Années 80 à 2000','les classiques modernes',[1980,2009]],['Ancien','avant 1980',[1900,1979]],['Peu importe','toutes époques',null]]},
+ {k:'not',q:'Un film connu, ou une découverte ?',o:[['Un film connu','peu de risque',[1500,1e9]],['Une découverte','moins vu, mais bien noté',[150,3000]],['Peu importe','surprends-moi',null]]}
+];
+/* ---------- films inventés pour la maquette : titre, année, minutes, genres, note, votes, intensité, décor, résumé ---------- */
+const FILMS=[
+['Les Cartographes',2018,109,'science-fiction aventure familial',7.3,2410,2,'espace','Une famille de géomètres dresse la carte d’un monde inconnu, jusqu’au jour où la carte se redessine seule.'],
+['L’Écho des étoiles',2019,124,'science-fiction aventure drame',7.9,6840,2,'espace','Une astronome capte un signal qui ne vient d’aucune étoile connue et embarque pour le suivre.'],
+['Le Dernier Signal',2016,118,'science-fiction aventure mystère',7.6,5210,3,'espace','Seule en orbite, une ingénieure reçoit un message daté de demain.'],
+['Au-delà des dunes',2022,121,'science-fiction aventure',7.1,1980,2,'desert','Un convoi traverse un océan de sable vers une cité que personne n’a jamais vue.'],
+['La Septième Lune',2020,126,'science-fiction aventure fantastique',7.2,1320,1,'espace','Un garçon découvre qu’une des lunes de sa planète n’apparaît sur aucune carte.'],
+['Machine douce',2023,104,'science-fiction drame',6.9,2600,2,'ville','Une réparatrice garde chez elle un robot qui se souvient d’une autre famille.'],
+['Aux confins',2002,131,'science-fiction thriller',7.0,11000,3,'espace','Un équipage se réveille en route, avec un passager de trop.'],
+['Le Royaume de verre',2014,108,'fantastique aventure',7.0,6500,2,'chateau','Une souffleuse de verre doit réparer un royaume qui se fêle.'],
+['Le Dragon de Kelm',2010,119,'fantastique aventure familial',7.2,8200,2,'chateau','Le dernier dragon du pays a peur du feu, et un enfant est seul à le savoir.'],
+['Le Bal des ombres',1987,109,'horreur fantastique',7.0,6200,3,'chateau','Chaque hiver, un château donne un bal où l’on compte un danseur de moins.'],
+['Petit Renard',2016,88,'animation familial',7.4,3100,1,'foret','Un renard qui dort mal cherche la forêt la plus silencieuse du monde.'],
+['L’Île aux oiseaux',2012,94,'animation aventure familial',7.9,5600,1,'mer','Une petite fille échoue sur une île où chaque oiseau garde un souvenir.'],
+['Les Monstres gentils',2021,92,'animation comédie familial',7.3,4700,1,'ville','Trois monstres ratés ouvrent une école pour apprendre à faire peur.'],
+['Les Petites Heures',2015,97,'comédie romance',7.0,2100,1,'ville','Deux boulangers rivaux se croisent toutes les nuits à quatre heures.'],
+['Bonne Nuit Paris',2011,95,'comédie romance',6.6,1900,1,'ville','Un veilleur de nuit et une insomniaque visitent la ville quand elle dort.'],
+['Rue des Lilas',2009,104,'comédie familial',6.7,1500,1,'maison','Toute une rue se ligue pour qu’un vieux voisin ne parte pas.'],
+['Le Grand Détour',2018,101,'comédie aventure',6.9,3300,1,'route','Un père et sa fille ratent la bonne sortie et décident de continuer.'],
+['Mauvais Plan',2012,99,'comédie crime',6.8,4100,2,'ville','Quatre amis volent un camion vide et découvrent qu’il ne l’est pas.'],
+['Le Rire des autres',2024,98,'comédie drame',6.8,600,1,'scene','Un humoriste perd sa voix la veille du soir qui compte.'],
+['Premier Été',2021,103,'drame comédie',7.1,1100,1,'mer','Trois cousins gardent une maison au bord de l’eau, sans adulte.'],
+['Le Casse du siècle',2008,118,'crime comédie thriller',7.1,12000,2,'ville','Une équipe de retraités prépare le vol qu’elle avait raté à trente ans.'],
+['La Ligne rouge du port',2011,132,'crime thriller drame',7.5,8700,3,'mer','Un docker devient témoin et comprend que tout le port l’a vu voir.'],
+['Nuit blanche à Séoul',2019,117,'thriller crime action',7.8,4300,4,'ville','Une chauffeuse de taxi a jusqu’à l’aube pour rendre un client.'],
+['Sans retour',2016,116,'action thriller',6.8,9100,4,'route','Un convoyeur apprend en roulant ce qu’il transporte.'],
+['Les Fugitifs',1998,121,'action crime',7.3,18000,3,'route','Deux évadés menottés que tout oppose traversent le pays.'],
+['Haute Mer',2013,126,'aventure action',7.0,8800,3,'mer','Un remorqueur part seul chercher un cargo en pleine tempête.'],
+['La Brigade',2017,114,'action comédie',6.5,2300,2,'ville','Des pompiers de village héritent d’une mission de capitale.'],
+['Sous la glace',2015,111,'thriller aventure action',6.7,7400,4,'montagne','Une plongeuse polaire entend frapper de l’autre côté.'],
+['Les Vents du nord',2020,141,'drame guerre',7.6,1900,3,'montagne','Un facteur continue sa tournée pendant l’hiver du siège.'],
+['Les Héritiers du vent',1994,148,'histoire guerre drame action',7.8,14000,3,'montagne','Deux frères aviateurs se retrouvent dans des camps opposés.'],
+['Dix-Neuf Jours',2013,128,'drame histoire crime',7.7,2600,2,'ville','Le récit d’une occupation d’usine, heure par heure.'],
+['La Maison du bout',2017,102,'horreur thriller',6.6,3800,4,'maison','Une famille emménage dans une maison dont une pièce manque au plan.'],
+['Ce qui dort',2021,96,'horreur mystère fantastique',6.9,1700,3,'foret','Un village entier fait le même rêve, sauf une personne.'],
+['Les Témoins',2004,125,'mystère thriller',7.6,15000,3,'maison','Six voisins décrivent la même nuit. Aucune version ne colle.'],
+['Le Secret de Léna',2019,110,'mystère drame',7.2,1300,2,'maison','Une femme amnésique lit son propre journal, écrit par une autre main.'],
+['L’Hiver de Clara',2019,113,'drame romance',7.2,1200,1,'mer','Une gardienne de phare correspond avec un marin qu’elle n’a jamais vu.'],
+['Comme avant',2023,99,'romance drame',6.8,800,1,'route','Dix ans après, ils refont le même voyage, dans la même voiture.'],
+['La Dernière Note',2018,123,'musique drame romance',7.5,5100,2,'scene','Une pianiste qui devient sourde prépare son dernier concert.'],
+['Tempo',2022,106,'musique comédie',6.9,900,1,'scene','Une fanfare municipale est invitée par erreur à un festival techno.'],
+['Ville lumière',2007,119,'drame musique',7.1,2000,1,'scene','Un accordeur suit une voix entendue derrière une porte.'],
+['Grand Ciel',2006,135,'aventure drame',7.4,9900,2,'montagne','Une alpiniste retourne chercher une corde laissée trente ans plus tôt.'],
+['Les Enfants du canal',1979,102,'drame comédie familial',7.6,700,1,'mer','Une bande de gamins construit un bateau pour quitter l’écluse.'],
+['Le Train de minuit',1962,96,'mystère thriller crime',7.7,2900,2,'route','Un contrôleur trouve un billet composté pour un wagon qui n’existe pas.'],
+['La Planète voisine',1974,111,'science-fiction aventure fantastique',7.2,1800,2,'espace','Des radioamateurs parlent depuis des mois avec quelqu’un qui n’est pas sur Terre.'],
+['Mademoiselle Rose',1958,101,'comédie romance musique',7.4,1600,1,'scene','Une ouvreuse remplace la vedette le temps d’un soir, puis d’un autre.']
+].map((f,i)=>({i,t:f[0],y:f[1],m:f[2],g:f[3].split(' '),n:f[4],v:f[5],niv:f[6],d:f[7],s:f[8]}));
+
+/* ---------- affiche : trois encres (couleur, noir, papier) ---------- */
+const R=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
+const pt=(cx,cy,r,a)=>`${(cx+r*Math.cos(a)).toFixed(1)} ${(cy+r*Math.sin(a)).toFixed(1)}`;
+/* motif de l'humeur, dessiné dans un carré de 100 */
+const MOTIF={
+ heureux:(a,k)=>`<circle cx="50" cy="50" r="24" fill="${a}"/>`+R(12,i=>`<path d="M${pt(50,50,31,i*Math.PI/6)}L${pt(50,50,46,i*Math.PI/6)}" stroke="${k}" stroke-width="6"/>`),
+ amoureux:(a,k)=>`<circle cx="37" cy="50" r="28" fill="${k}"/><circle cx="63" cy="50" r="28" fill="${a}"/><path d="M50 25.2a28 28 0 0 1 0 49.6a28 28 0 0 1 0-49.6" fill="none" stroke="${k}" stroke-width="4"/>`,
+ triste:(a,k)=>`<path d="M20 46a30 30 0 0 1 60 0z" fill="${k}"/>`+R(5,i=>`<path d="M${22+i*14} ${56+(i%2)*8}v26" stroke="${i%2?a:k}" stroke-width="6"/>`),
+ fatigue:(a,k)=>`<circle cx="50" cy="42" r="30" fill="${a}"/><path d="M20 42a30 30 0 0 0 60 0z" fill="${k}"/><path d="M12 82h76M28 94h44" stroke="${k}" stroke-width="5"/>`,
+ enerve:(a,k)=>`<path d="M${R(24,i=>(i?'L':'')+pt(50,50,i%2?25:47,i*Math.PI/12-1.57))}z" fill="${k}"/><circle cx="50" cy="50" r="13" fill="${a}"/>`,
+ temeraire:(a,k)=>`<path d="M22 72A33 33 0 0 1 70 24z" fill="${k}"/><path d="M80 30A33 33 0 0 1 32 78z" fill="${a}"/><path d="M12 92L92 12" stroke="${k}" stroke-width="5"/>`,
+ blase:(a,k)=>`<circle cx="50" cy="50" r="38" fill="${a}"/><path d="M12 50a38 38 0 0 1 76 0z" fill="${k}"/><path d="M39 50a11 11 0 0 0 22 0z" fill="${k}"/><circle cx="50" cy="50" r="38" fill="none" stroke="${k}" stroke-width="5"/>`,
+ curieux:(a,k)=>`<circle cx="50" cy="50" r="43" fill="${k}"/><circle cx="50" cy="50" r="31" fill="${a}"/><circle cx="57" cy="44" r="17" fill="${k}"/><circle cx="63" cy="38" r="5" fill="${a}"/>`,
+ reveur:(a,k)=>`<path d="M62 10a40 40 0 1 0 28 62a34 34 0 0 1-28-62z" fill="${k}"/><circle cx="76" cy="38" r="8" fill="${a}"/><circle cx="90" cy="18" r="4" fill="${k}"/><circle cx="93" cy="52" r="3" fill="${k}"/>`
+};
+/* décors, de 200 de large, ligne d'horizon vers y = 210 */
+const DECOR={
+ chateau:(a,k)=>`<path d="M-40 360V262Q30 220 70 236V178h10v-10h8v10h8v-30l12-20 12 20v30h8v-10h8v10h10v58Q190 214 250 262V360z" fill="${k}"/><path d="M100 200a8 8 0 0 1 16 0v18h-16z" fill="${a}"/>`,
+ espace:(a,k)=>`<circle cx="100" cy="330" r="130" fill="${k}"/><ellipse cx="152" cy="186" rx="34" ry="8" fill="none" stroke="${k}" stroke-width="4" transform="rotate(-18 152 186)"/><circle cx="152" cy="186" r="16" fill="${a}" stroke="${k}" stroke-width="4"/>`+[[26,176],[48,196],[72,172],[184,216],[112,186]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.5" fill="${k}"/>`).join(''),
+ ville:(a,k)=>`<path d="M-40 360V226h52v-30h26v18h20v-52h26v70h14v-44h30v30h22v-52h24v38h20v22h60V360z" fill="${k}"/>`+[[64,176],[72,176],[64,192],[72,192],[112,202],[122,202],[162,178],[170,178],[162,194],[20,210]].map(p=>`<path d="M${p[0]} ${p[1]}h5v8h-5z" fill="${a}"/>`).join(''),
+ montagne:(a,k)=>`<path d="M-40 360V250L44 172l34 42 44-62 62 78 60 30V360z" fill="${k}"/><path d="M122 152l19 24-11 6-9-8-10 10-6-8zM44 172l15 18-9 5-7-6-10 4z" fill="${a}"/>`,
+ mer:(a,k)=>`<path d="M-40 360V226h280V360z" fill="${k}"/>`+R(5,j=>`<path d="M${-40-(j%2)*14} ${240+j*13}${R(11,()=>'q7 -8 14 0t14 0')}" fill="none" stroke="${a}" stroke-width="3"/>`)+`<path d="M118 226l6-14h34l-10 14zM138 208v-36l18 34z" fill="${k}"/>`,
+ foret:(a,k)=>`<path d="M-40 360V246h280V360z" fill="${k}"/>`+[[14,1],[44,1.35],[78,.95],[122,1.25],[156,1],[188,1.4]].map(([x,s],i)=>`<path transform="translate(${x} 252) scale(${s})" d="M0-66L-19-24h8L-23 4h46L11-24h8z" fill="${i%3==1?a:k}" stroke="${k}" stroke-width="3"/>`).join(''),
+ maison:(a,k)=>`<path d="M-40 360V252h280V360z" fill="${k}"/><path d="M58 254v-46l42-36 14 12v-14h12v24l16 14v46z" fill="${k}"/><path d="M76 216h16v18H76zM108 216h16v18h-16z" fill="${a}"/>`,
+ route:(a,k)=>`<path d="M-40 360V214H240V360z" fill="${k}"/><path d="M96 214h8l64 146H32z" fill="${a}"/><path d="M99 222h2l2 16h-6zM96 248h8l3 22H93zM91 282h18l6 40H85z" fill="${k}"/>`,
+ desert:(a,k)=>`<path d="M-40 360V226Q40 176 128 218T260 200V360z" fill="${a}"/><path d="M-40 360V264Q70 204 156 252T260 262V360z" fill="${k}"/>`,
+ scene:(a,k)=>`<path d="M-40 360V256h280V360z" fill="${k}"/><path d="M-20 160h62q-4 60-36 96h-26zM220 160h-62q4 60 36 96h26z" fill="${k}"/><path d="M12 160q4 54-12 96M28 160q0 60-24 96M188 160q-4 54 12 96M172 160q0 60 24 96" stroke="${a}" stroke-width="3" fill="none"/><path d="M100 256v-40M90 216h20" stroke="${k}" stroke-width="4"/><circle cx="100" cy="210" r="7" fill="${k}"/>`
+};
+const FOLK={seul:[[100,1]],deux:[[86,1],[116,1.06]],amis:[[60,1],[86,1.08],[114,.98],[140,1.05]],famille:[[70,1.05],[96,.68],[120,.6],[144,1]],enfants:[[66,1.08],[96,.66],[120,.6],[142,.68]],novice:[[84,1.04],[118,1]]};
+const folk=(id,f1,f2)=>FOLK[id].map(([x,s],i)=>`<g transform="translate(${x} 296) scale(${s})" fill="${id=='novice'&&i?f2:f1}"><circle cy="-42" r="9"/><path d="M-14 0v-18a14 14 0 0 1 28 0V0z"/></g>`).join('');
+const star=(x,y,r,f)=>`<path d="M${R(10,i=>(i?'L':'')+pt(x,y,i%2?r*.42:r,i*Math.PI/5-1.57))}z" fill="${f}"/>`;
+let uid=0;
+/* l'affiche qui se compose : s = état des réponses, neuf = clé de la dernière réponse (elle apparaît en fondu) */
+function affiche(s,neuf){
+ const c=s.mood?s.mood.c:'#ff2d4f',rec=s.epo&&s.epo[0]=='Récent',g=rec?c:P,a=rec?P:c,id='a'+uid++;
+ const G=(k,x)=>`<g${k==neuf?' class="pop"':''}>${x}</g>`;
+ let o=`<rect width="200" height="300" fill="${g}"/>`;
+ if(s.epo&&s.epo[0]=='Années 80 à 2000')o+=G('epo',R(3,i=>`<rect y="${16+i*13}" width="200" height="7" fill="${i==1?a:K}"/>`));
+ const lvl=s.niv?s.niv[2]||0:0,tilt=[0,0,-4,-9,-14][lvl];
+ o+=G('mood',`<g transform="translate(42 ${s.epo&&s.epo[0]=='Années 80 à 2000'?54:34}) scale(1.16)">${s.mood?MOTIF[s.mood.id](a,K):''}</g>`);
+ o+=s.lieu&&s.lieu[3]?G('lieu',`<g${neuf=='niv'?' class="pop"':''} transform="rotate(${tilt} 100 250)">${DECOR[s.lieu[3]](a,K)}</g>`):`<rect y="236" width="200" height="64" fill="${a}"/>`;
+ if(lvl>2)o+=G('niv',R(lvl==4?7:4,i=>`<path d="M${188-i*9} 12l-${22+i*4} ${50+i*3}" stroke="${K}" stroke-width="2.5"/>`));
+ if(s.pub&&s.pub[2])o+=G('pub',folk(s.pub[2],P,rec?P:c));
+ if(s.epo&&s.epo[0]=='Ancien')o+=G('epo',`<path fill-rule="evenodd" d="M0 0h200v300H0zM16 284h168V96a84 84 0 0 0-168 0z" fill="${K}"/>`);
+ if(s.dur&&s.dur[2]){const n=s.dur[2][1]<=105?6:s.dur[2][1]<=135?10:16;o+=G('dur',`<rect width="14" height="300" fill="${K}"/>`+R(n,i=>`<rect x="4" y="${8+i*18}" width="6" height="10" fill="${P}"/>`));}
+ const sy=s.epo&&s.epo[0]=='Années 80 à 2000'?74:24;
+ if(s.not&&s.not[2])o+=G('not',s.not[0]=='Un film connu'?star(168,sy+10,20,K)+star(168,sy+10,9,a):star(178,sy,7,K));
+ return `<svg class="aff" viewBox="-8 -12 216 324" role="img" aria-label="Affiche composée par tes réponses"><rect x="-8" y="-12" width="216" height="324" fill="${P}"/><clipPath id="${id}"><rect width="200" height="300"/></clipPath><g clip-path="url(#${id})">${o}</g></svg>`;
+}
+const MG={'horreur':'enerve','romance':'amoureux','drame':'triste','comédie':'heureux','science-fiction':'reveur','fantastique':'reveur','thriller':'temeraire','action':'temeraire','crime':'blase','mystère':'curieux','musique':'curieux','animation':'heureux','aventure':'heureux','familial':'fatigue','histoire':'fatigue','guerre':'enerve'};
+/* affiche d'un film inventé */
+function afficheFilm(f){
+ const mo=MG[f.g[f.i%f.g.length]],c=MOODS[(f.i*4+3)%9].c,inv=f.i%3==1,g=inv?K:c,k=inv?P:K,a=inv?c:P,id='f'+uid++;
+ const w=f.t.split(' '),L=[];for(const x of w){const l=L[L.length-1];if(l!=null&&(l+' '+x).length<=12)L[L.length-1]+=' '+x;else L.push(x);}
+ const fs=Math.min(34,170/(Math.max(...L.map(x=>x.length))*.46)),lh=fs*1.12,y0=26+fs*.86;
+ return `<svg class="aff" viewBox="0 0 200 300" role="img" aria-label="Affiche de ${f.t}"><clipPath id="${id}"><rect width="200" height="300"/></clipPath><g clip-path="url(#${id})"><rect width="200" height="300" fill="${g}"/><g transform="translate(${f.d=='chateau'?-6:f.i%2?92:14} ${Math.min(150,34+L.length*lh)}) scale(.88)">${MOTIF[mo](a,k)}</g><g transform="translate(0 30)">${DECOR[f.d](a,k)}</g><g font-family="Anton,Impact,sans-serif" font-size="${fs.toFixed(1)}" fill="${k}">${L.map((l,i)=>`<text x="14" y="${(y0+i*lh).toFixed(1)}">${l}</text>`).join('')}</g></g></svg>`;
+}
+
+/* ---------- choix des films : simple et vérifiable, juste pour que la maquette réagisse ---------- */
+const between=(x,r)=>!r||x>=r[0]&&x<=r[1];
+const near=(x,r,w)=>between(x,r)?1:Math.max(0,1-Math.min(Math.abs(x-r[0]),Math.abs(x-r[1]))/w);
+function note(f,s){
+ /* question 2 passée : on garde les genres de l'humeur, au lieu de l'oublier */
+ const L=s.lieu[2]?[s.lieu]:s.mood.o,g=Math.max(...L.map(o=>{const w=o[2].split(' '),h=w.filter(x=>f.g.includes(x)).length;return h==w.length?1:h?.68:0}))*(s.lieu[2]?1:.9),lv=s.niv[2]?1-Math.abs(f.niv-s.niv[2])/3:.8;
+ return{f,g,p:Math.round(40*g+16*near(f.m,s.dur[2],40)+16*near(f.y,s.epo[2],20)+10*near(f.v,s.not[2],6000)+10*lv+8*Math.min(1,(f.n-6)/1.8))};
+}
+const hm=m=>`${Math.floor(m/60)} h ${String(m%60).padStart(2,'0')}`;
+const cap=x=>x[0].toUpperCase()+x.slice(1);
+const NIV=['','Très calme','Un peu de tension','Ça secoue','Aucun répit'];
+function raisons(f,s){
+ const L=[],add=(a,b,ok)=>a&&a[2]&&L.push([a[0],b,ok]);
+ add(s.lieu,cap(f.g.slice(0,2).join(', ')),s.lieu[2]&&s.lieu[2].split(' ').some(x=>f.g.includes(x)));
+ add(s.niv,NIV[f.niv],Math.abs(f.niv-s.niv[2])<1);
+ add(s.dur,hm(f.m),between(f.m,s.dur[2]));
+ add(s.epo,'Sorti en '+f.y,between(f.y,s.epo[2]));
+ add(s.not,f.v.toLocaleString('fr-FR')+' votes',between(f.v,s.not[2]));
+ return L;
+}
+
+/* ---------- écrans ---------- */
+const app=document.getElementById('app'),dlg=document.getElementById('dlg');
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const KEYS=['lieu','niv','pub','dur','epo','not'],PASSE=['Je sais pas','',null];
+let S={},step=0,list=[],cur=0,out=new Set();
+const say=(t,p)=>{document.getElementById('dt').textContent=t;document.getElementById('dp').textContent=p;dlg.showModal()};
+document.getElementById('dx').onclick=()=>dlg.close();
+dlg.onclick=e=>{if(e.target==dlg)dlg.close()};
+function draw(h,tint){
+ app.innerHTML=h;document.body.style.setProperty('--c',tint||'#ff2d4f');
+ document.documentElement.style.background=tint||'';scrollTo({top:0,behavior:'instant'});
+}
+const on=(q,f)=>app.querySelectorAll(q).forEach((e,i)=>e.onclick=()=>f(e,i));
+const focusH=()=>app.querySelector('h1')?.focus({preventScroll:true});
+
+function home(){
+ S={};step=0;out.clear();
+ const ex={mood:MOODS[8],lieu:MOODS[8].o[1],niv:REST[0].o[1],pub:REST[1].o[1],dur:REST[2].o[1],epo:REST[3].o[0],not:REST[4].o[1]},f=n=>Object.fromEntries(Object.entries(ex).slice(0,n));
+ draw(`<div class="home"><header class="bar"><span class="logo-btn">${LOGO}</span><button data-duo>Mode Duo</button><button data-en aria-label="Passer en anglais">EN</button></header>
+ <div class="intro"><h1 tabindex="-1">Comment tu te sens ce soir ?</h1><p>7 questions, une minute, un film pour ce soir</p></div>
+ <div class="mire">${MOODS.map(m=>`<button style="--b:${m.c}"><svg viewBox="0 0 100 100" aria-hidden="true">${MOTIF[m.id](P,K)}</svg><span class="big">${m.l}</span><small>${m.s}</small></button>`).join('')}</div></div>
+ <section class="sect"><h2>Tes réponses composent une affiche</h2><ol class="steps">
+ <li>${affiche(f(1))}<div><h3>Tu dis comment tu te sens</h3><p>L’humeur donne sa couleur à toute la soirée.</p></div></li>
+ <li>${affiche(f(4))}<div><h3>Tu réponds à 6 questions</h3><p>Où partir, avec qui, combien de temps. Si tu ne sais pas, tu passes.</p></div></li>
+ <li>${afficheFilm(FILMS[0])}<div><h3>Tu as ton film</h3><p>Le meilleur choix avec ses raisons, et quatre autres si celui-là ne te tente pas.</p></div></li></ol></section>
+ <section class="duo"><div class="sect"><div><h2>À deux, un seul film</h2><p>Chacun répond de son côté. Le film trouvé ne contredit l’humeur d’aucun des deux.</p><button class="btn" data-duo>Lancer le Mode Duo</button></div><svg viewBox="4 18 92 64" aria-hidden="true">${MOTIF.amoureux(P,K)}</svg></div></section>
+ <footer>Gratuit, sans inscription. Maquette : les films et les affiches sont inventés.</footer>`);
+ on('.mire button',(e,i)=>pickMood(e,MOODS[i]));
+ on('[data-duo]',()=>say('Mode Duo','Cet écran n’est pas encore dessiné. Il reprendra le même principe, avec une couleur par personne.'));
+ on('[data-en]',()=>say('Version anglaise','La traduction du site reste en place, elle n’est pas branchée sur la maquette.'));
+}
+function pickMood(el,m){
+ S={mood:m};step=0;
+ if(calm){quiz('mood');return;}
+ const r=el.getBoundingClientRect(),w=document.createElement('div');w.className='wipe';w.style.background=m.c;document.body.append(w);
+ w.animate([{transform:`translate(${r.left}px,${r.top}px) scale(${r.width/innerWidth},${r.height/innerHeight})`},{transform:'none'}],{duration:420,easing:'cubic-bezier(.22,1,.36,1)',fill:'forwards'}).onfinish=()=>{quiz('mood');w.animate([{opacity:1},{opacity:0}],{duration:160}).onfinish=()=>w.remove()};
+}
+const question=()=>step==0?{q:S.mood.q,o:S.mood.o}:REST[step-1];
+const top_=(extra)=>`<header class="bar"><button class="logo-btn" data-home aria-label="CinéMood, retour à l’accueil">${LOGO}</button>${extra}</header>`;
+function quiz(neuf){
+ const q=question(),key=KEYS[step],done=['mood',...KEYS].filter(k=>S[k]);
+ draw(`<main class="tint">${top_('<button data-back class="link">Retour</button>')}<div class="quiz">
+ <div class="steps7" role="img" aria-label="Question ${step+2} sur 7">${R(7,i=>`<i class="${i<=step+1?'on':''}"></i>`)}<span>${step+2} sur 7</span></div>
+ <div class="recap" aria-label="Tes réponses, touche pour changer">${done.filter(k=>k=='mood'||KEYS.indexOf(k)<step).map(k=>`<button class="link" data-go="${k}">${k=='mood'?S.mood.l:S[k][0]}</button>`).join('')}</div>
+ ${affiche(Object.fromEntries(done.filter(k=>k=='mood'||KEYS.indexOf(k)<step).map(k=>[k,S[k]])),neuf)}
+ <div class="ask in"><h1 tabindex="-1">${q.q}</h1></div>
+ <div class="opts in">${q.o.map(o=>`<button class="${S[key]&&S[key][0]==o[0]?'sel':''}"><b>${o[0]}</b><small>${o[1]}</small></button>`).join('')}</div>
+ <button class="skip link" data-skip>Je sais pas, passer</button></div></main>`,S.mood.c);
+ const next=v=>{S[key]=v;if(step==5)wait();else{step++;quiz(key)}};
+ on('.opts button',(e,i)=>next(q.o[i]));
+ on('[data-skip]',()=>next(PASSE));
+ on('[data-back]',()=>{if(step){step--;quiz()}else home()});
+ on('[data-go]',e=>{const k=e.dataset.go;if(k=='mood')home();else{step=KEYS.indexOf(k);quiz()}});
+ on('[data-home]',home);focusH();
+}
+function wait(){
+ draw(`<main class="tint wait" role="status">${affiche(S,'not')}<p class="big">On cherche ton film</p></main>`,S.mood.c);
+ out.clear();rank();setTimeout(result,calm?300:1500);
+}
+function rank(){list=FILMS.filter(f=>!out.has(f.i)).map(f=>note(f,S)).sort((a,b)=>b.p-a.p).slice(0,5);cur=0}
+function result(){
+ const x=list[cur],f=x.f,rest=list.filter((_,i)=>i!=cur),W=raisons(f,S);
+ const sure=[...rest].sort((a,b)=>b.f.v-a.f.v)[0],gem=rest.filter(r=>r!=sure).sort((a,b)=>a.f.v-b.f.v)[0];
+ const ok='<svg viewBox="0 0 20 20" role="img" aria-label="Correspond"><path d="M3 11l5 5L17 5"/></svg>',pr='<svg viewBox="0 0 20 20" role="img" aria-label="Presque"><path d="M3 8q3.5-4 7 0t7 0M3 14q3.5-4 7 0t7 0"/></svg>';
+ draw(`<main class="tint">${top_('<button data-redo class="link">Refaire</button>')}<div class="res"><div class="main"><div class="in">${afficheFilm(f)}</div>
+ <div class="in"><p class="match">${x.p} % pour ce soir</p><h1 tabindex="-1">${f.t}</h1><p class="facts">${f.y}, ${hm(f.m)}, ${f.g.slice(0,2).join(' et ')}, ${String(f.n).replace('.',',')}\u00a0sur\u00a010</p><p class="syn">${f.s}</p>
+ <div class="acts"><button class="btn" data-see>Où le voir</button><button class="btn alt" data-see>Voir la fiche</button><button class="btn alt" data-no>Pas lui</button></div>
+ ${W.length?`<section class="why"><h2>Pourquoi lui</h2><dl>${W.map(w=>`<div><dt>${w[0]}</dt><dd>${w[1]}</dd>${w[2]?ok:pr}</div>`).join('')}</dl></section>`:''}</div></div></div>
+ <section class="more"><div class="wrap"><h2>Quatre autres pour ce soir</h2><div class="four">${rest.map(r=>`<button data-i="${list.indexOf(r)}">${afficheFilm(r.f)}<span class="big">${r.f.t}</span><small>${r==sure?'La valeur sûre':r==gem?'La pépite cachée':'Autre angle'}, ${r.p} %</small></button>`).join('')}</div>
+ <div class="end"><button class="btn" style="background:var(--c);color:var(--ink)" data-new>Rafraîchir la liste</button><button class="btn alt" data-redo>Refaire le questionnaire</button></div>
+ <p class="note">Maquette : films, notes et affiches inventés. Sur le vrai site, les affiches réelles prennent leur place.</p></div></section></main>`,S.mood.c);
+ on('[data-see]',()=>say(f.t,'Ce contenu reste celui du site actuel. Il prendra le nouvel habillage une fois l’interface validée.'));
+ on('[data-no]',()=>{out.add(f.i);rank();result()});
+ on('[data-new]',()=>{list.forEach(l=>out.add(l.f.i));if(FILMS.length-out.size<5)out.clear();rank();result()});
+ on('[data-i]',e=>{cur=+e.dataset.i;result()});
+ on('[data-redo],[data-home]',home);focusH();
+}
+home();
+}
+</script>
+</body>
+</html>
