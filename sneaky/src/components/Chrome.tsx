@@ -8,18 +8,6 @@ import { ICON } from './icons.tsx';
 import { Avatar, ConfirmButton, Sheet } from './ui.tsx';
 import { Rules } from './Rules.tsx';
 
-const PHASE_LABEL: Record<string, string> = {
-  roleReveal: 'Rôles secrets',
-  question: 'Question',
-  questionResult: 'Résultat',
-  meeting: 'Réunion',
-  vote: 'Vote',
-  voteResult: 'Verdict',
-  hunt: 'Contre-attaque',
-  roundEnd: 'Fin de série',
-  gameEnd: 'Débriefing',
-};
-
 export function SoundToggle() {
   const [m, setM] = useState(isMuted());
   return (
@@ -94,12 +82,12 @@ export function TopBar() {
   const [rules, setRules] = useState(false);
   const isHost = g.me && g.hostId === g.me.id;
   const inGame = g.phase !== 'lobby';
-  const title =
-    g.phase === 'question' && g.mission ? `Question ${g.questionIndex + 1} sur ${g.mission.total}` : (PHASE_LABEL[g.phase] ?? 'Salon');
+  // Les autres écrans portent déjà leur titre en grand : la barre se contente de situer la série.
+  const title = !inGame ? 'Salon' : g.phase === 'question' && g.mission ? `Question ${g.questionIndex + 1} sur ${g.mission.total}` : null;
   return (
     <header className="topbar">
       <div className="topbar-text">
-        <span className="topbar-phase">{title}</span>
+        {title && <span className="topbar-phase">{title}</span>}
         <span className="topbar-sub">{inGame && g.round > 0 ? `Série ${g.round} sur ${g.totalRounds}` : `Opération ${g.code}`}</span>
       </div>
       <div className="topbar-right">
@@ -169,11 +157,11 @@ export function Overlays() {
   );
 }
 
-/** Dernier événement public de la partie. */
-export function Ticker() {
-  const feed = useGame().feed;
-  const last = feed.slice(-1)[0];
-  if (!last) return null;
+/** Dernier événement public de la partie. `fresh` ignore celui qui était déjà là à l'ouverture de l'écran. */
+export function Ticker({ fresh }: { fresh?: boolean }) {
+  const last = useGame().feed.slice(-1)[0];
+  const [first] = useState(last?.id);
+  if (!last || (fresh && last.id === first)) return null;
   return (
     <p className={`ticker ticker-${last.tone}`} key={last.id}>
       {typo(last.text)}

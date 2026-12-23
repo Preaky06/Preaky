@@ -72,7 +72,7 @@ export function Question() {
           </div>
           <TimerRing endsAt={g.phaseEndsAt} duration={g.phaseDuration} paused={g.paused} size={56} />
         </div>
-        <h2 className="q-text">{typo(q.text)}</h2>
+        <h2 className={`q-text ${q.text.length > 90 ? 'q-text-long' : ''}`}>{typo(q.text)}</h2>
       </div>
 
       <div className={`options ${jamActive ? 'options-jammed' : ''}`}>

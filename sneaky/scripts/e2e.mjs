@@ -112,6 +112,9 @@ for (let i = 0; i < pages.length; i++) {
   const isOwl = (await p.locator('.role-owl').count()) > 0;
   if (isMole) moleIndex = i;
   if (isOwl) owlIndex = i;
+  // Doigt posé sur l'empreinte, on ne peut pas défiler : tout le texte du rôle doit être visible.
+  const under = await p.evaluate(() => document.querySelector('.role-body p').getBoundingClientRect().bottom - document.querySelector('.bottom-bar').getBoundingClientRect().top);
+  if (under > 0) errors.push(`[${names[i]}] texte du rôle caché sous la barre (${Math.round(under)} px)`);
   await shot(p, `06-role-${isMole ? 'taupe' : isOwl ? 'chouette' : 'agent'}-${names[i]}`);
   await p.mouse.up();
 }
@@ -119,7 +122,7 @@ console.log('Taupe :', names[moleIndex], '· Chouette :', names[owlIndex]);
 if (owlIndex < 0 || owlIndex === moleIndex) throw new Error('Pas de Chouette distincte à 4 joueurs');
 for (const p of pages) {
   const txt = await p.locator('.bottom-bar .btn-xl').first().innerText({ timeout: 3000 }).catch(() => '(aucun bouton)');
-  if (!txt.includes('compris')) console.log('⚠️ bouton inattendu :', txt, await p.locator('.topbar-phase').innerText().catch(() => '?'));
+  if (!/compris/i.test(txt)) console.log('⚠️ bouton inattendu :', txt, await p.locator('.topbar-sub').innerText().catch(() => '?'));
   await p.click('text=J’ai compris');
 }
 
@@ -135,6 +138,8 @@ async function playRound(round) {
       const mole = pages[moleIndex];
       // La taupe voit la bonne réponse directement à l'écran ; les agents voient « ? ».
       const shown = (await mole.locator('.secret-letter').innerText()).trim();
+      const ring = await mole.locator('.option-secret').first().evaluate((e) => getComputedStyle(e).boxShadow);
+      if (!ring.includes('69, 219, 160')) errors.push(`[taupe] la bonne réponse n’est plus entourée de vert : ${ring}`);
       for (let i = 0; i < pages.length; i++) {
         if (i === moleIndex) continue;
         const t = (await pages[i].locator('.secret-letter').innerText()).trim();

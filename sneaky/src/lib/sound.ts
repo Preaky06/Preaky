@@ -25,6 +25,11 @@ export function unlockAudio() {
   s.start(0);
 }
 
+/** Vrai quand un son lancé maintenant s'entendra : le navigateur attend un premier toucher. */
+export function audioReady() {
+  return !muted && ctx?.state === 'running';
+}
+
 export function isMuted() {
   return muted;
 }
@@ -71,7 +76,102 @@ function noise(dur: number, vol = 0.2, at = 0, filter = 1200) {
   s.start(t0);
 }
 
+interface Voice {
+  /** Hauteurs traversées : [temps en s, fréquence en Hz]. */
+  path: [number, number][];
+  dur: number;
+  vol: number;
+  at?: number;
+  type?: OscillatorType;
+  attack?: number;
+  /** Part de la note tenue avant qu'elle ne s'éteigne (0 : percussion). */
+  hold?: number;
+  /** Vibrato : fréquence en Hz, profondeur en Hz au départ (elle s'éteint avec la note). */
+  wobble?: [number, number];
+}
+/** Une note dont la hauteur suit un tracé : ressorts, sifflets, oisillons. */
+function voice({ path, dur, vol, at = 0, type = 'sine', attack = 0.006, hold = 0, wobble }: Voice) {
+  const c = ac();
+  if (!c) return;
+  const t0 = c.currentTime + at;
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.type = type;
+  path.forEach(([t, f], i) => (i ? o.frequency.exponentialRampToValueAtTime(f, t0 + t) : o.frequency.setValueAtTime(f, t0)));
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + attack);
+  if (hold) g.gain.linearRampToValueAtTime(vol * 0.85, t0 + Math.max(attack, dur * hold));
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g).connect(c.destination);
+  if (wobble) {
+    const l = c.createOscillator();
+    const d = c.createGain();
+    l.frequency.value = wobble[0];
+    d.gain.setValueAtTime(wobble[1], t0);
+    d.gain.linearRampToValueAtTime(wobble[1] * 0.15, t0 + dur);
+    l.connect(d).connect(o.frequency);
+    l.start(t0);
+    l.stop(t0 + dur + 0.02);
+  }
+  o.start(t0);
+  o.stop(t0 + dur + 0.02);
+}
+
+/** Un souffle dont le filtre balaie des fréquences : l'air déplacé par le maillet. */
+function swoosh(path: [number, number][], dur: number, vol: number) {
+  const c = ac();
+  if (!c) return;
+  const t0 = c.currentTime;
+  const len = Math.floor(c.sampleRate * dur);
+  const buf = c.createBuffer(1, len, c.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.sin((Math.PI * i) / len) ** 1.5;
+  const s = c.createBufferSource();
+  s.buffer = buf;
+  const f = c.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = 1.4;
+  path.forEach(([t, hz], i) => (i ? f.frequency.exponentialRampToValueAtTime(hz, t0 + t) : f.frequency.setValueAtTime(hz, t0)));
+  const g = c.createGain();
+  g.gain.value = vol;
+  s.connect(f).connect(g).connect(c.destination);
+  s.start(t0);
+}
+
 export const sfx = {
+  // --- accueil : la taupe et le maillet ---
+  swish: () => swoosh([[0, 350], [0.13, 2400], [0.24, 700]], 0.24, 0.6),
+  /** Raté : le bois claque sur le bord, les pions s'entrechoquent. */
+  tok: () => {
+    noise(0.03, 0.18, 0, 3200);
+    voice({ path: [[0, 540], [0.05, 400]], dur: 0.14, vol: 0.26, attack: 0.002 });
+    voice({ path: [[0, 1240], [0.03, 1060]], dur: 0.07, vol: 0.1, attack: 0.002, type: 'triangle' });
+    voice({ path: [[0, 150], [0.1, 90]], dur: 0.16, vol: 0.12, attack: 0.002 });
+    [0.09, 0.14, 0.2, 0.24, 0.31].forEach((at, i) => voice({ path: [[0, 1500 + ((i * 370) % 900)], [0.02, 1200]], dur: 0.045, vol: 0.08 - i * 0.01, at, attack: 0.002, type: 'triangle' }));
+  },
+  /** Touché : le crâne sonne creux, puis le ressort. */
+  bonk: () => {
+    noise(0.05, 0.18, 0, 1400);
+    voice({ path: [[0, 430], [0.07, 250], [0.3, 205]], dur: 0.4, vol: 0.32, attack: 0.002 });
+    voice({ path: [[0, 860], [0.06, 640]], dur: 0.18, vol: 0.14, attack: 0.002, type: 'triangle' });
+    voice({ path: [[0, 120], [0.12, 60]], dur: 0.24, vol: 0.16, attack: 0.002 });
+    voice({ path: [[0, 190], [0.18, 330], [0.75, 240]], dur: 0.8, vol: 0.16, at: 0.11, hold: 0.45, wobble: [17, 95], type: 'triangle' });
+  },
+  duck: () => voice({ path: [[0, 1100], [0.13, 260]], dur: 0.14, vol: 0.12, hold: 0.7, type: 'triangle' }),
+  peep: () => voice({ path: [[0, 240], [0.09, 820]], dur: 0.12, vol: 0.16, hold: 0.7 }),
+  /** Ricanement, quatre notes descendantes. */
+  laugh: () => [0, 0.15, 0.3, 0.45].forEach((at, i) => voice({ path: [[0, 760 - i * 45], [0.03, 900 - i * 50], [0.1, 640 - i * 45]], dur: 0.12, vol: 0.06, at, hold: 0.6, type: 'square' })),
+  /** Le tournis : oisillons et étoiles tournent autour de la tête. */
+  dizzy: () => {
+    for (let i = 0; i < 9; i++) voice({ path: [[0, [1568, 1319, 1760, 1397, 1976][i % 5]]], dur: 0.4, vol: 0.06, at: i * 0.27, wobble: [6, 14] });
+    [0.12, 0.72, 1.3, 1.86, 2.3].forEach((at, i) => {
+      const f = 2700 + (i % 2) * 420;
+      voice({ path: [[0, f], [0.04, f * 1.34], [0.09, f * 0.96]], dur: 0.1, vol: 0.08, at, hold: 0.6 });
+      voice({ path: [[0, f * 1.08], [0.05, f * 1.45], [0.1, f]], dur: 0.12, vol: 0.07, at: at + 0.13, hold: 0.6 });
+    });
+  },
+  /** Elle glisse au fond du trou. */
+  slip: () => voice({ path: [[0, 980], [0.55, 210]], dur: 0.6, vol: 0.12, hold: 0.75, wobble: [9, 26], attack: 0.03 }),
   tap: () => tone(660, 0.05, { type: 'triangle', vol: 0.08 }),
   tick: () => tone(1200, 0.04, { type: 'square', vol: 0.05 }),
   lock: () => {

@@ -130,7 +130,7 @@ export function Meeting() {
         <div>
           <h2 className="display display-xl">{emergency ? 'Réunion d’urgence' : 'Briefing'}</h2>
           <p className="soft">
-            {emergency && m.calledBy ? `Convoquée par ${players[m.calledBy]?.name ?? 'un joueur parti'}.` : 'Débattez, accusez, défendez-vous. Puis votez.'}
+            {emergency && m.calledBy ? `Convoquée par ${players[m.calledBy]?.name ?? 'un joueur parti'}.` : 'Débattez, accusez, puis votez.'}
           </p>
         </div>
         <TimerRing endsAt={g.phaseEndsAt} duration={g.phaseDuration} paused={g.paused} warnAt={10} />
@@ -158,7 +158,7 @@ export function Meeting() {
         {tab === 'journal' && <Journal history={g.history} />}
       </div>
 
-      <Ticker />
+      <Ticker fresh />
 
       {g.me && (
         <div className="bottom-bar">

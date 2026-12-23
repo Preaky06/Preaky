@@ -47,9 +47,10 @@ export function QuestionResult() {
       <div className="head result-stamp">
         <h2 className="display display-xl">{res.success ? 'Mission réussie' : 'Mission échouée'}</h2>
         <p className="soft">
-          {res.majority === null
-            ? `Pas de majorité claire. La bonne réponse était ${LETTERS[res.correct]}.`
-            : `La majorité a répondu ${LETTERS[res.majority]}, la bonne réponse était ${LETTERS[res.correct]}.`}
+          {res.majority === null ? 'Pas de majorité claire. ' : <>La majorité a répondu <b className="key">{LETTERS[res.majority]}</b>. </>}
+          <span className="nowrap">
+            Il fallait <b className="key key-good">{LETTERS[res.correct]}</b>
+          </span>
         </p>
       </div>
 

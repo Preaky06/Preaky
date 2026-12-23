@@ -32,7 +32,9 @@ export function Hunt() {
       <TopBar />
       <div className="head head-timer">
         <div>
-          <h2 className="display">La taupe contre-attaque</h2>
+          <h2 className="display display-tight">
+            La taupe <span className="nowrap">contre-attaque</span>
+          </h2>
           <p className="soft">
             {iAmMole
               ? `Trouve la Chouette et récupère ${POINTS.moleCatchOwl} points.`
@@ -54,7 +56,7 @@ export function Hunt() {
                   setChoice(id);
                 }}
               >
-                <Pawn player={players[id]} width={h.candidates.length > 6 ? 64 : 88} />
+                <Pawn player={players[id]} width={h.candidates.length > 6 ? 64 : h.candidates.length > 4 ? 88 : 116} />
                 <span className="vote-name">{players[id]?.name}</span>
               </button>
             ))}
@@ -77,7 +79,7 @@ export function Hunt() {
 
       {!h.resolved && !iAmMole && (
         <div className="stage">
-          <OwlArt width={250} />
+          <OwlArt width={220} />
           <p className="stage-text">Restez impassibles</p>
           <p className="soft">Un regard de trop, et elle est trouvée.</p>
         </div>

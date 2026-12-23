@@ -1,7 +1,8 @@
 // Images de l'interface du jeu : les modèles du film, rendus un par un sur fond transparent (ombre portée comprise).
 // Même méthode que le film : moyenne de N rendus où la lampe, le ciel et l'objectif bougent un peu.
 import * as THREE from 'three';
-import { WORD_W, makeChip, makeLetters, makeMole, makeOwl, makePawn } from './models.js';
+import { makeChip, makeMole, makeOwl, makePawn } from './models.js';
+import { STAGE, anchors, stageSprites } from './stage.js';
 import { halton, lerp } from './util.js';
 
 // Même ordre que AVATAR_COLORS dans shared/constants.ts.
@@ -24,7 +25,7 @@ const key = shadowed(new THREE.SpotLight('#ffe4c2', 3.1, 0, 0.42, 1, 0)); key.sh
 const dome = shadowed(new THREE.DirectionalLight('#c3d0ff', 1.5)); { const c = dome.shadow.camera; c.left = c.bottom = -7; c.right = c.top = 7; c.near = 1; c.far = 50; dome.shadow.normalBias = 0.05; }
 const amb = new THREE.AmbientLight('#d5dcff', 0.35), rim = new THREE.DirectionalLight('#9dbbff', 1.7); rim.position.set(5, 6, -9); scene.add(amb, rim);
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ color: '#000', opacity: 0.62 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
-// Sol invisible qui masque ce qui passe sous la table (le bas du corps de la taupe derrière les lettres).
+// Sol invisible qui masque ce qui passe sous la table.
 const under = new THREE.Mesh(floor.geometry, new THREE.MeshBasicMaterial({ colorWrite: false })); under.rotation.x = -Math.PI / 2; under.position.y = -0.01; under.renderOrder = -2; floor.renderOrder = -1;
 const ground = new THREE.Group(); ground.add(under, floor); scene.add(ground);
 
@@ -48,18 +49,14 @@ const SPRITES = {
     const edge = new THREE.Plane(new THREE.Vector3(0, 1, 0), -EDGE); m.userData.head.traverse((o) => { if (o.material) { o.material.clippingPlanes = [edge]; o.castShadow = false; } }); g.add(m); } },
   owl: { w: 720, h: 780, cam: { p: [0, 1.9, 13], q: [0, 1.33, 0], fov: 12.4 }, floor: false, make(g) { const o = makeOwl(); eyes(o, 1); o.rotation.y = -0.2; g.add(o); } },
   chip: { w: 256, h: 220, cam: { p: [0, 4.4, 4.6], q: [0, 0, 0], fov: 11.5 }, make(g) { const c = makeChip(chipTex()); c.position.y = 0.06; c.rotation.y = 0.35; g.add(c); } },
-  hero: {
-    w: 1242, h: 900, cam: { p: [0.3, 6.6, 18], q: [-0.02, 1.98, 0], fov: 20.2 },
-    make(g) {
-      const L = makeLetters(); L.forEach((l) => { l.rotation.x = -0.1; g.add(l); });
-      const k = (WORD_W * 0.264) / 2, top = L[2].userData.h, m = makeMole(); m.scale.setScalar(k * 1.12); perch(m); m.userData.head.rotation.set(0.12, 0.2, 0);
-      m.position.set((470.5 / 948.4 - 0.5) * WORD_W, top - 0.1 * k, -0.98 * k - 0.16); g.add(m);
-      const o = makeOwl(); eyes(o, 1); o.scale.setScalar(0.62); o.position.set(2.78, L[5].userData.h - 0.05, -0.18); o.rotation.set(0.05, -0.35, 0); g.add(o);
-      [[-3.0, -2.5, 0], [1.75, -3.4, 2], [4.35, -4.3, 3], [-4.7, -4.6, 1], [-1.75, -5.0, 5], [2.9, -6.2, 6]].forEach(([x, z, c]) => { const p = makePawn(PAWNS[c]); p.scale.setScalar(1.45); p.position.set(x, 0, z); g.add(p); });
-    },
-  },
 };
 PAWNS.forEach((c, i) => { SPRITES[`pawn-${i}`] = { w: 336, h: 432, cam: { p: [0, 3.1, 12], q: [0, 1.0, 0], fov: 11.4 }, make(g) { g.add(makePawn(c)); } }; });
+
+Object.assign(SPRITES, stageSprites(PAWNS, eyes));
+function stageCam(aspect) {
+  const t = (STAGE.tilt * Math.PI) / 180, q = STAGE.q; cam.fov = STAGE.fov; cam.aspect = aspect; cam.position.set(q[0], q[1] + Math.sin(t) * STAGE.dist, q[2] + Math.cos(t) * STAGE.dist); cam.lookAt(...q); cam.updateProjectionMatrix();
+}
+window.stageAnchors = () => { stageCam(STAGE.w / STAGE.h); cam.updateMatrixWorld(true); return anchors((v) => { const p = v.clone().project(cam); return [(p.x + 1) / 2, (1 - p.y) / 2]; }); };
 
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; const qs = new THREE.Scene(); qs.add(quad); const qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const fs = (frag, uniforms) => new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'varying vec2 vUv;\n' + frag });
@@ -75,10 +72,10 @@ mOut.blending = THREE.NoBlending;
 
 window.names = Object.keys(SPRITES);
 window.renderSprite = async (name, spp = 48, scale = 1) => {
-  const s = SPRITES[name], W = Math.round(s.w * scale), H = Math.round(s.h * scale), half = { format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
+  const s = SPRITES[name], B = s.bleed ?? 1, W = Math.round((s.stage ? STAGE.w * B : s.w) * scale), H = Math.round((s.stage ? STAGE.h : s.h) * scale), half = { format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
   root.clear(); s.make(root); ground.visible = s.floor !== false;
   const rtS = new THREE.WebGLRenderTarget(W, H, { ...half, type: THREE.HalfFloatType }), rtA = new THREE.WebGLRenderTarget(W, H, { ...half, type: THREE.FloatType, depthBuffer: false });
-  r.setSize(W, H, false); cam.aspect = W / H; cam.fov = s.cam.fov; cam.position.set(...s.cam.p); cam.lookAt(...s.cam.q); cam.updateProjectionMatrix();
+  r.setSize(W, H, false); if (s.stage) stageCam(W / H); else { cam.aspect = W / H; cam.fov = s.cam.fov; cam.position.set(...s.cam.p); cam.lookAt(...s.cam.q); cam.updateProjectionMatrix(); }
   r.setClearColor(0, 0); r.setRenderTarget(rtA); r.clear();
   for (let i = 0; i < spp; i++) {
     const k = i + 1, a = 2 * Math.PI * halton(k, 13), j = 1.3 * Math.sqrt(halton(k, 11));
@@ -91,7 +88,15 @@ window.renderSprite = async (name, spp = 48, scale = 1) => {
   cam.clearViewOffset(); quad.material = mOut; mOut.uniforms.t.value = rtA.texture; r.setRenderTarget(null); r.clear(); r.render(qs, qc);
   const head = new THREE.Vector3(0, 1.72, 0).project(cam), edge = new THREE.Vector3(0.42, 1.72, 0).project(cam); // repère de la tête du pion, pour y poser l'animal
   rtS.dispose(); rtA.dispose();
-  const bl = await new Promise((ok) => canvas.toBlob(ok, 'image/webp', 0.86)), u = new Uint8Array(await bl.arrayBuffer()); let str = ''; for (let i = 0; i < u.length; i += 32768) str += String.fromCharCode.apply(null, u.subarray(i, i + 32768));
-  return { data: btoa(str), head: [((head.x + 1) / 2) * 100, ((1 - head.y) / 2) * 100, ((edge.x - head.x) / 2) * 100] };
+  let src = canvas, box = null;
+  if (s.stage) { // recadrage au plus juste ; la position est gardée en fraction de la scène
+    const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; const x2 = c2.getContext('2d', { willReadFrequently: true }); x2.drawImage(canvas, 0, 0); const d = x2.getImageData(0, 0, W, H).data;
+    let x0 = W, y0 = H, x1 = 0, y1 = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 5) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    x0 = Math.max(0, x0 - 1); y0 = Math.max(0, y0 - 1); const w = Math.min(W, x1 + 2) - x0, h = Math.min(H, y1 + 2) - y0, sw = W / B;
+    src = document.createElement('canvas'); src.width = w; src.height = h; src.getContext('2d').drawImage(c2, x0, y0, w, h, 0, 0, w, h);
+    box = { x: (x0 - (W - sw) / 2) / sw, y: y0 / H, w: w / sw, h: h / H, pw: w, ph: h };
+  }
+  const bl = await new Promise((ok) => src.toBlob(ok, 'image/webp', 0.86)), u = new Uint8Array(await bl.arrayBuffer()); let str = ''; for (let i = 0; i < u.length; i += 32768) str += String.fromCharCode.apply(null, u.subarray(i, i + 32768));
+  return { data: btoa(str), box, head: [((head.x + 1) / 2) * 100, ((1 - head.y) / 2) * 100, ((edge.x - head.x) / 2) * 100] };
 };
 window.__ready = true;

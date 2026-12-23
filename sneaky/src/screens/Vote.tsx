@@ -63,8 +63,8 @@ export function Vote() {
             return (
               <button key={p.id} className={`vote-card ${choice === p.id ? 'vote-on' : ''}`} onClick={() => cast(p.id)}>
                 <span className="vote-pawn">
-                  <Pawn player={p} width={candidates.length > 6 ? 72 : 96} />
-                  {choice === p.id && <ChipArt width={56} className="vote-chip" />}
+                  <Pawn player={p} width={candidates.length > 6 ? 72 : candidates.length > 4 ? 92 : 120} />
+                  {choice === p.id && <ChipArt width={64} className="vote-chip" />}
                 </span>
                 <span className="vote-name">{p.name}</span>
                 {note && <NoteTag note={note} />}

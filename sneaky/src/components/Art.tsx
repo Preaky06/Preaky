@@ -3,16 +3,11 @@ import type { ReactNode } from 'react';
 import { AVATARS, AVATAR_COLORS } from '../../shared/constants.ts';
 import type { PublicPlayer } from '../../shared/types.ts';
 import chip from '../art/chip.webp';
-import hero from '../art/hero.webp';
 import mole from '../art/mole.webp';
 import owl from '../art/owl.webp';
 
 const pawnFiles = import.meta.glob<string>('../art/pawn-*.webp', { eager: true, import: 'default' });
 const PAWNS = AVATAR_COLORS.map((_, i) => pawnFiles[`../art/pawn-${i}.webp`]);
-
-export function HeroArt() {
-  return <img className="hero-art" src={hero} width={1242} height={900} alt="Sneaky" draggable={false} />;
-}
 
 /** La taupe : posée au-dessus d'une carte, ses griffes en dépassent le bord. */
 export function MoleArt({ width = 200, className = '' }: { width?: number; className?: string }) {

@@ -19,7 +19,7 @@ export function RoleReveal() {
       <TopBar />
       <ProgressBar endsAt={g.phaseEndsAt} duration={g.phaseDuration} />
       <div className="head">
-        <h2 className="display">Ton dossier secret</h2>
+        <h2 className="display display-tight">Ton dossier secret</h2>
         <p className="soft">Cache ton écran. Une taupe vient d’être désignée au hasard.</p>
         {g.mission && (
           <p className="head-meta">

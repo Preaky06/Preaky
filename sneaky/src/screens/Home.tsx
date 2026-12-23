@@ -1,11 +1,12 @@
 import { ArrowLeft, ArrowRight, BookOpen, Pencil, Tv } from 'lucide-react';
 import { useState } from 'react';
 import { AVATARS, NAME_MAX } from '../../shared/constants.ts';
-import { HeroArt, Pawn } from '../components/Art.tsx';
+import { ChipArt, MoleArt, Pawn } from '../components/Art.tsx';
 import { ICON } from '../components/icons.tsx';
 import { Rules } from '../components/Rules.tsx';
 import { SoundToggle } from '../components/Chrome.tsx';
 import { Sheet } from '../components/ui.tsx';
+import { WhackStage } from '../components/WhackStage.tsx';
 import { loadProfile, saveProfile } from '../lib/device.ts';
 import { sfx, unlockAudio } from '../lib/sound.ts';
 import { api, toast, useStore } from '../net.ts';
@@ -19,6 +20,7 @@ export function Home() {
   const [busy, setBusy] = useState(false);
   const [rules, setRules] = useState(false);
   const [pick, setPick] = useState(false);
+  const [typing, setTyping] = useState(false);
   const online = useStore((s) => s.connection === 'online');
 
   const update = (p: Partial<typeof profile>) => {
@@ -74,34 +76,32 @@ export function Home() {
   );
 
   return (
-    <div className="screen home">
+    <div className="screen home" onFocus={(e) => setTyping(e.target instanceof HTMLInputElement)} onBlur={() => setTyping(false)}>
       <div className="home-top">
         <SoundToggle />
       </div>
-      <h1 className="hero">
-        <HeroArt />
-      </h1>
-      <p className="hero-tagline">
-        Un quiz de culture générale.
-        <br />
-        L’un de vous connaît les réponses.
-      </p>
+      <header className="hero">
+        <WhackStage paused={typing || rules || pick} />
+        <h1 className="sr">Sneaky</h1>
+        <p className="hero-line">L’un de vous connaît les réponses</p>
+        <p className="hero-sub">Quiz de culture générale, 3 à 12 joueurs</p>
+      </header>
 
       <div className="profile">
         <button className="profile-pawn" onClick={() => setPick(true)} aria-label="Changer d’animal">
-          <Pawn avatar={profile.avatar} width={56} />
+          <Pawn avatar={profile.avatar} width={52} />
           <span className="profile-edit">
             <Pencil size={12} strokeWidth={2} aria-hidden />
           </span>
         </button>
         <label className="profile-field">
-          <span className="label">Ton nom de code</span>
+          <span className="sr">Ton nom de code</span>
           <input
             id="codename"
             className="input"
             value={profile.name}
             maxLength={NAME_MAX}
-            placeholder="Renard"
+            placeholder="Ton nom de code"
             onChange={(e) => update({ name: e.target.value })}
             autoComplete="nickname"
           />
@@ -126,14 +126,16 @@ export function Home() {
       )}
 
       {mode === 'menu' && (
-        <ol className="howto">
-          {[
-            ['Créez un salon', 'Les autres rejoignent avec le code ou le QR.'],
-            ['Répondez ensemble', 'Débattez à voix haute. La taupe, elle, voit la bonne réponse.'],
-            ['Démasquez-la', 'Indices, réunions d’urgence et vote. Une Chouette veille.'],
-          ].map(([t, d], i) => (
+        <ol className="howto paper">
+          {(
+            [
+              [<Pawn key="p" avatar={0} width={52} />, 'Créez un salon', 'Les autres rejoignent avec le code ou le QR.'],
+              [<MoleArt key="m" width={72} />, 'Répondez ensemble', 'Débattez à voix haute. La taupe, elle, voit la bonne réponse.'],
+              [<ChipArt key="c" width={60} />, 'Démasquez-la', 'Indices, réunions d’urgence et vote. Une Chouette veille.'],
+            ] as const
+          ).map(([art, t, d]) => (
             <li key={t}>
-              <span className="howto-n">{i + 1}</span>
+              <span className="howto-art">{art}</span>
               <span>
                 <strong>{t}</strong>
                 <small>{d}</small>
@@ -185,7 +187,7 @@ export function Home() {
         </button>
       </div>
       <p className="home-foot">
-        3 à 12 joueurs, un téléphone chacun
+        Un téléphone par joueur, tous dans la même pièce
         <br />
         Version {__APP_LABEL__}
       </p>

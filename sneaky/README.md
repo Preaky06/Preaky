@@ -143,6 +143,7 @@ python3 audio/build.py chemin/GeneralUser-GS.sf2                # musique, bruit
 ```
 
 - `npm run sprites -- tout` rend les mêmes modèles sur fond transparent : ce sont les pions, la taupe, la chouette et le jeton de l'interface (`src/art/*.webp`).
+- `docs/film/src/stage.js` modélise la scène d'accueil (taupe, trou, maillet) en calques séparés, rendus dans `src/art/stage/` par `npm run sprites -- 'stack,rim,mole-*,glasses,paws,hammer,crowd-*,letter-*,owl'`. La chorégraphie est dans `src/lib/whack.ts`, les bruitages dans `src/lib/sound.ts`.
 - Les moments clés sont dans `T` (`src/story.js`) ; `audio/build.py` reprend les mêmes repères. 108 BPM : 9 mesures font 20,000 s, la musique boucle juste.
 - Crédits et licences des sons : `docs/film/credits-sons.md`.
 
