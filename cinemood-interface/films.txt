@@ -1,0 +1,82 @@
+Amélie|Le Fabuleux Destin d’Amélie Poulain|2001|122|Jean-Pierre Jeunet|tendre romcom doux cocon|1||c|Une serveuse de Montmartre décide d’arranger en secret la vie des autres.
+The Intouchables|Intouchables|2011|112|Olivier Nakache et Éric Toledano|tendre doux vrai rire liens|1|f|c|Un aristocrate tétraplégique engage un jeune de banlieue que rien n’impressionne.
+Paddington 2|Paddington 2|2017|103|Paul King|tendre doux cocon aventure liens|1|k|c|Accusé d’un vol qu’il n’a pas commis, l’ours le plus poli de Londres se retrouve en prison.
+Little Miss Sunshine|Little Miss Sunshine|2006|101|Jonathan Dayton et Valerie Faris|tendre doux ton liens|1||d|Une famille au bord de la crise traverse l’Amérique en minibus pour un concours de beauté.
+The Grand Budapest Hotel|The Grand Budapest Hotel|2014|99|Wes Anderson|rire aventure casse noir|2||c|Un concierge de palace et son groom héritent d’un tableau, et de gros ennuis.
+When Harry Met Sally...|Quand Harry rencontre Sally|1989|96|Rob Reiner|romcom|1||c|Ils mettent douze ans à savoir s’ils peuvent rester amis.
+Notting Hill (film)|Coup de foudre à Notting Hill|1999|124|Roger Michell|romcom|1||c|Un libraire timide renverse son jus d’orange sur la plus grande star du monde.
+Some Like It Hot|Certains l’aiment chaud|1959|121|Billy Wilder|rire romcom|1|f|c|Témoins d’un règlement de comptes, deux musiciens se cachent dans un orchestre de femmes.
+Singin' in the Rain|Chantons sous la pluie|1952|103|Stanley Donen et Gene Kelly|musique romcom tendre|1|k|c|Hollywood passe au parlant, et une star du muet a une voix impossible.
+La La Land|La La Land|2016|128|Damien Chazelle|musique amour pleure|1|f|c|Une actrice et un pianiste s’aiment pendant que leurs rêves les éloignent.
+Whiplash (2014 film)|Whiplash|2014|106|Damien Chazelle|musique nerfs|3||c|Un jeune batteur tombe sur un professeur prêt à le briser pour le rendre grand.
+Sing Street|Sing Street|2016|106|John Carney|musique doux tendre liens|1|f|d|Dublin, 1985. Pour plaire à une fille, un lycéen invente un groupe, puis doit le former.
+Titanic (1997 film)|Titanic|1997|195|James Cameron|amour larmes spectacle pleure|2||c|Une passagère de première et un dessinateur sans le sou se rencontrent sur le mauvais paquebot.
+In the Mood for Love|In the Mood for Love|2000|98|Wong Kar-wai|amour pleure|1||d|Deux voisins comprennent que leurs conjoints les trompent ensemble.
+Before Sunrise|Before Sunrise|1995|101|Richard Linklater|amour romcom|1||d|Deux inconnus descendent d’un train à Vienne et ont jusqu’à l’aube pour se parler.
+Casablanca (film)|Casablanca|1942|102|Michael Curtiz|amour histoire pleure|1|f|c|De tous les cafés du monde, il fallait qu’elle entre dans le sien.
+Eternal Sunshine of the Spotless Mind|Eternal Sunshine of the Spotless Mind|2004|108|Michel Gondry|amour tete ton bizarre pleure|2||c|Après leur rupture, elle le fait effacer de sa mémoire. Il veut faire pareil.
+Past Lives (film)|Past Lives : Nos vies d’avant|2023|106|Celine Song|amour larmes pleure|1||d|Vingt ans après la Corée, deux amis d’enfance passent une semaine à New York.
+Grave of the Fireflies|Le Tombeau des lucioles|1988|89|Isao Takahata|larmes guerre histoire|3||c|Japon, 1945. Un adolescent tente de survivre avec sa petite sœur.
+Manchester by the Sea (film)|Manchester by the Sea|2016|137|Kenneth Lonergan|larmes|2||d|Un homme retourne dans la ville qu’il avait fuie pour s’occuper de son neveu.
+Life Is Beautiful|La vie est belle|1997|116|Roberto Benigni|larmes ton histoire liens|2||c|Déporté avec son fils, un père lui fait croire que tout est un jeu.
+My Neighbor Totoro|Mon voisin Totoro|1988|86|Hayao Miyazaki|anim doux cocon magie|1|k|c|Deux sœurs s’installent à la campagne, à côté d’un gros esprit de la forêt.
+Spirited Away|Le Voyage de Chihiro|2001|125|Hayao Miyazaki|anim magie|2|f|c|Une fillette doit travailler dans les bains des dieux pour sauver ses parents.
+WALL-E|WALL-E|2008|98|Andrew Stanton|anim espace futur cocon|1|k|c|Le dernier robot sur Terre tombe amoureux d’une sonde venue du ciel.
+Up (2009 film)|Là-haut|2009|96|Pete Docter|anim aventure doux liens cocon|1|k|c|Un veuf accroche des milliers de ballons à sa maison et s’envole.
+Ratatouille (film)|Ratatouille|2007|111|Brad Bird|anim cocon doux|1|k|c|Un rat au palais fin s’installe dans la cuisine d’un grand restaurant parisien.
+Raiders of the Lost Ark|Les Aventuriers de l’arche perdue|1981|115|Steven Spielberg|aventure spectacle|2|f|c|Un archéologue au fouet doit trouver l’Arche d’alliance avant les nazis.
+The Princess Bride (film)|Princess Bride|1987|98|Rob Reiner|aventure magie romcom cocon|1|k|c|Un grand-père lit à son petit-fils une histoire de duel, de pirates et d’amour.
+Jurassic Park (film)|Jurassic Park|1993|127|Steven Spielberg|spectacle traque aventure|3|f|c|Un parc d’attractions avec de vrais dinosaures, et une panne de courant.
+Mad Max: Fury Road|Mad Max : Fury Road|2015|120|George Miller|action course spectacle|4||c|Une fuite en camion-citerne à travers le désert, et presque pas d’arrêt.
+Die Hard|Piège de cristal|1988|132|John McTiernan|action|3||c|Un policier pieds nus se retrouve seul face à des braqueurs dans une tour.
+John Wick (film)|John Wick|2014|101|Chad Stahelski|action|4||c|On a volé la voiture et tué le chien de l’homme qu’il ne fallait pas.
+Speed (1994 film)|Speed|1994|116|Jan de Bont|course action|3|f|c|Sous 80 km/h, le bus explose.
+Baby Driver|Baby Driver|2017|113|Edgar Wright|course casse musique|3||c|Un as du volant ne conduit bien qu’avec la bonne chanson dans les oreilles.
+Duel (1971 film)|Duel|1971|90|Steven Spielberg|course traque nerfs|3||d|Sur une route déserte, un camion sans visage prend un automobiliste en chasse.
+Ocean's Eleven|Ocean’s Eleven|2001|117|Steven Soderbergh|casse|1|f|c|Onze spécialistes, trois casinos de Las Vegas, une seule nuit.
+Heat (1995 film)|Heat|1995|170|Michael Mann|casse action|3||c|Un braqueur méthodique et le policier qui le traque se ressemblent trop.
+Rififi|Du rififi chez les hommes|1955|118|Jules Dassin|casse|2||d|Quatre hommes percent un plafond pendant une demi-heure de film sans un mot.
+1917 (2019 film)|1917|2019|119|Sam Mendes|guerre course|4||c|Deux soldats traversent les lignes ennemies pour arrêter une attaque.
+Saving Private Ryan|Il faut sauver le soldat Ryan|1998|169|Steven Spielberg|guerre|4||c|Huit hommes partent en chercher un seul, derrière les lignes.
+Seven Samurai|Les Sept Samouraïs|1954|207|Akira Kurosawa|guerre action|3||c|Des paysans engagent sept guerriers pour défendre leur récolte.
+Get Out|Get Out|2017|104|Jordan Peele|nerfs horreur ton noir|3||c|Un week-end chez les beaux-parents, tous un peu trop accueillants.
+The Shining (film)|Shining|1980|144|Stanley Kubrick|surnaturel nerfs|4||c|Un écrivain garde un hôtel vide tout l’hiver avec sa femme et son fils.
+The Conjuring|Conjuring : Les Dossiers Warren|2013|112|James Wan|horreur surnaturel|4||c|Une famille appelle deux enquêteurs du paranormal. Il est déjà tard.
+Hereditary (film)|Hérédité|2018|127|Ari Aster|surnaturel horreur|4||d|À la mort de la grand-mère, une famille découvre ce qu’elle lui a laissé.
+Alien (film)|Alien, le huitième passager|1979|117|Ridley Scott|traque horreur espace|4||c|Sept membres d’équipage, un vaisseau, et quelque chose dans les conduits.
+Psycho (1960 film)|Psychose|1960|109|Alfred Hitchcock|nerfs horreur twist|3||c|Une voleuse en fuite s’arrête pour la nuit dans un motel vide.
+The Silence of the Lambs (film)|Le Silence des agneaux|1991|118|Jonathan Demme|nerfs|4||c|Pour arrêter un tueur, une élève du FBI doit se confier à un autre.
+A Quiet Place|Sans un bruit|2018|90|John Krasinski|traque horreur|3||c|Une famille survit en silence : le moindre son attire les créatures.
+The Sixth Sense|Sixième Sens|1999|107|M. Night Shyamalan|twist surnaturel|3||c|Un psychologue suit un petit garçon qui voit des gens que personne ne voit.
+Parasite (2019 film)|Parasite|2019|132|Bong Joon-ho|ton twist monde noir|3||c|Une famille sans argent se fait embaucher, un par un, chez des riches.
+Everything Everywhere All at Once|Everything Everywhere All at Once|2022|139|Daniel Kwan et Daniel Scheinert|bizarre ton|3||c|En plein contrôle fiscal, une gérante de laverie doit sauver tous les univers.
+Being John Malkovich|Dans la peau de John Malkovich|1999|113|Spike Jonze|bizarre tete noir|2||d|Derrière un classeur, une petite porte mène dans la tête d’un acteur.
+The Lobster|The Lobster|2015|119|Yórgos Lánthimos|bizarre ton noir|2||d|Les célibataires ont 45 jours pour trouver l’amour, ou être changés en animal.
+Catch Me If You Can|Arrête-moi si tu peux|2002|141|Steven Spielberg|vrai casse tendre|1|f|c|Un adolescent se fait passer pour pilote, médecin puis avocat, le FBI derrière lui.
+Argo (2012 film)|Argo|2012|120|Ben Affleck|vrai histoire nerfs|2||c|Pour sortir six Américains d’Iran, la CIA invente le tournage d’un film.
+Spotlight (film)|Spotlight|2015|129|Tom McCarthy|vrai monde|2||c|Des journalistes de Boston découvrent ce que toute une ville préférait taire.
+12 Angry Men (1957 film)|Douze Hommes en colère|1957|96|Sidney Lumet|monde|2|f|c|Onze jurés ont déjà décidé. Le douzième demande à en parler.
+Inside Out (2015 film)|Vice-versa|2015|95|Pete Docter|tete anim doux liens|1|k|c|Dans la tête d’une fille de onze ans, Joie et Tristesse se perdent.
+Memento (film)|Memento|2000|113|Christopher Nolan|tete twist|3||c|Un homme sans mémoire immédiate cherche un tueur avec des photos et des tatouages.
+Hidden Figures|Les Figures de l’ombre|2016|127|Theodore Melfi|histoire vrai monde liens|1|f|c|Trois mathématiciennes noires calculent les premiers vols américains dans l’espace.
+Schindler's List|La Liste de Schindler|1993|195|Steven Spielberg|histoire|4||c|Un industriel allemand dépense sa fortune pour garder ses ouvriers juifs en vie.
+The King's Speech|Le Discours d’un roi|2010|118|Tom Hooper|histoire vrai|1|f|c|Un roi bègue et un orthophoniste sans diplôme préparent une allocution.
+Arrival (film)|Premier Contact|2016|116|Denis Villeneuve|futur espace|2||c|Une linguiste doit comprendre des visiteurs avant que les armées ne s’en mêlent.
+Blade Runner|Blade Runner|1982|117|Ridley Scott|futur|3||c|Los Angeles sous la pluie. Un policier traque des androïdes qui veulent vivre.
+Her (2013 film)|Her|2013|126|Spike Jonze|futur amour|1||c|Un homme seul tombe amoureux de son système d’exploitation.
+Children of Men|Les Fils de l’homme|2006|109|Alfonso Cuarón|futur traque course|4||d|Plus aucune naissance depuis dix-huit ans, et soudain une femme enceinte.
+Gattaca|Bienvenue à Gattaca|1997|106|Andrew Niccol|futur|2||d|Dans un monde trié par l’ADN, un homme emprunte l’identité d’un autre pour partir.
+Interstellar (film)|Interstellar|2014|169|Christopher Nolan|espace futur|3|f|c|La Terre s’épuise. Un père part chercher une autre planète et promet de revenir.
+Gravity (2013 film)|Gravity|2013|91|Alfonso Cuarón|espace traque|3||c|Deux astronautes dérivent au-dessus de la Terre, reliés par un câble.
+The Martian (film)|Seul sur Mars|2015|141|Ridley Scott|espace aventure|2|f|c|Laissé pour mort sur Mars, un botaniste plante des pommes de terre.
+2001: A Space Odyssey|2001, l’Odyssée de l’espace|1968|139|Stanley Kubrick|espace futur bizarre|2||c|Un monolithe noir, un voyage vers Jupiter et un ordinateur qui n’obéit plus.
+Moon (2009 film)|Moon|2009|97|Duncan Jones|espace tete|2||d|Après trois ans seul sur la Lune, un employé découvre qu’il n’est plus seul.
+Apollo 13 (film)|Apollo 13|1995|140|Ron Howard|espace vrai histoire aventure|2|f|c|À mi-chemin de la Lune, un réservoir explose. Il faut rentrer.
+Pan's Labyrinth|Le Labyrinthe de Pan|2006|119|Guillermo del Toro|magie|4||c|Dans l’Espagne franquiste, une fillette reçoit trois épreuves d’un faune.
+The Lord of the Rings: The Fellowship of the Ring|Le Seigneur des anneaux : La Communauté de l’anneau|2001|178|Peter Jackson|magie spectacle aventure liens|3|f|c|Neuf compagnons partent détruire un anneau que tout le monde veut.
+Harry Potter and the Prisoner of Azkaban (film)|Harry Potter et le Prisonnier d’Azkaban|2004|142|Alfonso Cuarón|magie liens|2|f|c|Un prisonnier s’est évadé, et on dit qu’il cherche Harry.
+Spider-Man: Into the Spider-Verse|Spider-Man: New Generation|2018|117|Bob Persichetti, Peter Ramsey et Rodney Rothman|anim spectacle action|2|k|c|Un lycéen de Brooklyn apprend qu’il n’est pas le seul Spider-Man.
+Klaus (film)|La Légende de Klaus|2019|97|Sergio Pablos|anim doux cocon liens|1|k|d|Un facteur paresseux et un vieux fabricant de jouets changent un village glacé.
+Airplane!|Y a-t-il un pilote dans l’avion ?|1980|88|Jim Abrahams, David Zucker et Jerry Zucker|rire noir|1||c|Tout l’équipage est malade. Il reste un passager qui a peur de voler.
+Monty Python and the Holy Grail|Monty Python : Sacré Graal !|1975|91|Terry Gilliam et Terry Jones|rire bizarre noir|1||c|Le roi Arthur cherche le Graal, sans cheval, avec deux noix de coco.
+OSS 117: Cairo, Nest of Spies|OSS 117 : Le Caire, nid d’espions|2006|99|Michel Hazanavicius|rire noir|1||c|Un espion français très sûr de lui débarque en Égypte sans rien y comprendre.
