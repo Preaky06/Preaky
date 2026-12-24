@@ -56,7 +56,7 @@ def vitesse(x, semis):
 
 
 def accorde(x, notes=(9, 0, 4, 7)):
-    """décale le son vers la note la plus proche de l'accord de la mineur (± 1,5 demi-ton au plus)"""
+    """décale le son vers la note la plus proche de l'accord de la musique (± 1,5 demi-ton au plus)"""
     s = np.abs(np.fft.rfft(x.mean(0) * np.hanning(x.shape[1]), 1 << 18))
     f = np.fft.rfftfreq(1 << 18, 1 / SR)
     k = (f > 300) & (f < 6000)
@@ -68,13 +68,13 @@ def accorde(x, notes=(9, 0, 4, 7)):
 class Pose:
     """pose(bus, nom, t, dB) : dB par rapport au volume moyen de la musique"""
 
-    def __init__(self, ref):
-        self.ref, self.liste, self.rng = ref, [], np.random.default_rng(11)
+    def __init__(self, ref, notes=(9, 0, 4, 7)):
+        self.ref, self.notes, self.liste, self.rng = ref, notes, [], np.random.default_rng(11)
 
     def __call__(self, bus, nom, t, db, pan=0.0, semis=0.0, coupe=None, bas=None, haut=None, sur='sync', tonal=False, varie=0.0):
         x, s = charge(nom)
         if tonal:
-            x = accorde(x)
+            x = accorde(x, self.notes)
         semis += varie * self.rng.uniform(-1, 1)
         if semis:
             x, s = vitesse(x, semis), s / 2 ** (semis / 12)

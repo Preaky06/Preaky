@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Bande-son du motion design 3D (film3d/src/motion.js), 21 s, 120 BPM. Musique jouée par code, bruitages enregistrés
-(bruitages.py) calés sur les courbes de l'image.
-usage : python3 score_3d.py sortie.wav"""
+"""Bande-son du motion design 3D (film3d/src/motion.js), 21 s, 120 BPM. Musique enregistrée (musiques.py) remontée
+sur les coupes, bruitages enregistrés (bruitages.py) calés sur les courbes de l'image.
+usage : python3 score_3d.py sortie.wav [neon|orchestre]"""
 import math
 import sys
 
@@ -10,17 +10,16 @@ from scipy.io import wavfile
 
 import dsp
 import score_mograph as MG
-import samples as S
 import score_motion as SM
 DUR = 21.0
 dsp.DUR = DUR
 dsp.N = int(dsp.SR * DUR)
 from dsp import *  # noqa: F401,F403,E402
 N = dsp.N
-from score_motion import pluck, kick_synth  # noqa: E402
-from score_mograph import stab, CH  # noqa: E402
+from score_mograph import CH  # noqa: E402
 import score_explainer  # noqa: F401,E402
 from bruitages import Pose  # noqa: E402
+from musiques import MUSIQUES, monte  # noqa: E402
 dsp.DUR, dsp.N, SM.N, MG.N = DUR, N, N, N
 CHS = dict(CH)
 CHS['Em'] = ([55, 59, 64, 67], 28)
@@ -57,92 +56,15 @@ def mixer(stems, gains, wet, duck, path, dur, cible=-14.0, voix=None):
     return mix
 
 
-def build(out):
-    piano, strings = S.Piano(), S.GM('string_ensemble_1')
-    BD, SD, CP = S.k808('BD/BD2550'), S.k808('SD/SD5050'), S.k808('CP/CP')
-    CHH, OHH = S.k808('CH/CH'), S.k808('OH/OH25')
-    DR, BS, MU, PN, FX, IMP = (bus() for _ in range(6))
-    kicks, gros, hall, room = [], [], make_hall((2.6, 2.0, 1.2), 0.02, seed=5), make_hall((0.6, 0.45, 0.3), 0.005, seed=17)
-
-    def kick(t, g=1.0):
-        add(DR, BD * 0.8, t, g)
-        add(DR, kick_synth(), t, g * 0.9)
-        kicks.append(t)
-
-    # ---------- musique ----------
-    for i in range(6):
-        t = i * 0.5 or 0.03
-        kick(t, 0.75)
-        add(BS, analog_bass(33 + 12, 0.42, 0.7, cutoff=300 + 160 * i, env_amt=900, sub=0.4), t)
-    for i in range(24):
-        add(DR, CHH * 0.2 * (0.9, 0.35, 0.6, 0.35)[i % 4], i * 0.125, pan=0.35 * (-1) ** i)
-    for m, g in ((57, .8), (64, .7), (69, .6)):
-        add(MU, strings.note(m, 3.0, 0.5, attack=0.4, gain=g * 1.6), 0.0)
-    add(MU, stab('Am', 0.5, 0.5), 2.75)
-    for m in CHS['Fmaj7'][0] + [41]:
-        add(PN, piano.note(m, 0.42, 1.6, 1.0), 4.92)
-        add(MU, strings.note(m, 1.3, 0.7, attack=0.12, gain=1.4), 4.92)
-    add(PN, piano.note(76, 0.4, 1.2, 1.0), 5.25)
-    for t, g in ((1.5, .7), (2.75, 1), (6.0, 1), (8.0, .95), (12.5, .9), (13.5, 1.1), (17.0, 1.15)):
-        kick(t, g)
-    for j, m in enumerate((69, 72, 76, 81)):
-        add(PN, pluck(m, 0.4, 0.2), 8.02 + j * 0.03)
-        add(PN, piano.note(m, 0.4, 1.0, 1.0), 8.02)
-    for i, m in enumerate((69, 72, 74, 76, 79, 81)):  # une note par question
-        add(PN, pluck(m + 12, 0.3, 0.16), 9.52 + i * 0.5)
-        add(PN, piano.note(m, 0.34, 0.5, 0.8), 9.51 + i * 0.5)
-    add(PN, pluck(84, 0.4, 0.2), 12.52)
-    for j, m in enumerate((72, 76, 79, 84)):
-        add(PN, piano.note(m, 0.42, 1.0, 1.0), 15.0 + j * 0.012)
-    for m in (45, 52, 57, 60, 64):
-        add(MU, strings.note(m, 3.6, 0.9, attack=0.2, gain=1.5), 17.0)
-    add(PN, piano.note(33, 0.5, 3.6, 1.3), 17.0)
-    for j, m in enumerate((69, 72, 76, 74)):  # la signature : la, do, mi, ré, résolue sur le la
-        t = 17.5 + j * 0.25
-        add(PN, piano.note(m + 12, 0.45, 0.8, 1.2), t)
-        add(PN, piano.note(m, 0.35, 0.8, 1.0), t)
-    for m, g in ((81, .5), (76, .4), (72, .4), (57, .45)):
-        add(PN, piano.note(m, g, 2.6, 1.3), 18.5)
-    add(PN, piano.note(93, 0.3, 1.2, 1.2), 19.72)
-
-    # le groove
-    prog = [(6.0, 'Am'), (7.0, 'F'), (8.0, 'C'), (9.0, 'G'), (9.5, 'Am'), (10.5, 'F'), (11.5, 'C'), (12.5, 'G'), (13.5, 'Am'), (14.5, 'F'), (15.0, 'C'), (16.0, 'G')]
-
-    def accord(t):
-        return [n for a, n in prog if t >= a - 1e-9][-1]
-    for i in range(22):
-        t = 6.0 + i * 0.5
-        if t not in (6.0, 8.0, 12.5, 13.5):
-            kick(t, 0.95)
-        if i % 2:
-            add(DR, CP * 0.8, t)
-            add(DR, SD * 0.4, t)
-        add(MU, stab(accord(t + .25), 0.2, 0.26), t + 0.25)
-    for i in range(88):
-        t = 6.0 + i * 0.125
-        add(DR, CHH * 0.25 * (0.9, 0.35, 0.6, 0.35)[i % 4], t, pan=0.3)
-        if i % 4 == 2:
-            add(DR, OHH * 0.2, t, pan=-0.3)
-    for i in range(44):
-        t = 6.0 + i * 0.25
-        r = CHS[accord(t)][1]
-        add(BS, analog_bass(r + 12 + (12 if i % 4 == 3 else 0), 0.22, 0.78 * (0.9 if i % 2 == 0 else 0.6), cutoff=620, env_amt=1900, sub=0.24), t)
-        n = CHS[accord(t)][0]
-        add(PN, pluck(n[(0, 2, 1, 3, 2, 1, 3, 2)[i % 8] % len(n)] + 12, 0.2, 0.07), t, pan=0.25 * (-1) ** i)
-    for a, n in prog:
-        for m in CHS[n][0]:
-            add(MU, strings.note(m, 1.0, 0.35, attack=0.08, gain=0.8), a)
-
-    duck = duck_env(kicks, 0.28, 0.6, 0.075)
-    BS *= duck
-    MU *= 1 - 0.4 * (1 - duck)
-    MU, PN = hp(MU, 130), hp(PN, 60)
-    DR = soft(DR * 1.05, 1.2)
-    G = {'d': .3, 'b': .58, 'm': .95, 'p': 1.25}
-    st = {'d': DR, 'b': BS, 'm': MU, 'p': PN}
+def build(out, style='neon'):
+    mus, coup = monte(style, N)
+    FX, IMP = bus(), bus()
+    gros, hall, room = [], make_hall((2.6, 2.0, 1.2), 0.02, seed=5), make_hall((0.6, 0.45, 0.3), 0.005, seed=17)
     import pyloudnorm as pyln
-    ref = pyln.Meter(SR).integrated_loudness(sum(st[k] * G[k] for k in st).T)
-    pose = Pose(ref)
+    lufs = lambda x: pyln.Meter(SR).integrated_loudness(x.T)
+    mus *= (g := 10 ** ((-15 - lufs(mus)) / 20))
+    ref = lufs(mus)
+    pose = Pose(ref, MUSIQUES[style]['notes'])
 
     # ---------- bruitages ----------
     def impact(t, taille, pan=0.0):
@@ -277,10 +199,10 @@ def build(out):
     for i in range(4):
         pose(IMP, 'impact-medium-firm', 17.45 + i * 0.05, -3, (i - 1.5) * 0.3, semis=i * .8)
         pose(FX, 'click-rocker-medium', 17.95 + i * 0.06, -8, (i - 1.5) * 0.3, varie=.5)
-    pose(FX, 'swish-medium', 18.24, -5)
+    pose(FX, 'swish-medium', 18.24, -1)
     pose(IMP, 'impact-heavy-soft', 18.36, 1)
     pose(FX, 'mechanical-latch-light', 18.36, -4)
-    pose(FX, 'keyboard-typing-quick-short', 18.62, -7, coupe=.5, sur='debut')
+    pose(FX, 'keyboard-typing-quick-short', 18.62, -1, coupe=.5, sur='debut')
     pose(FX, 'click-mouse-firm', 19.5, -1)
     pose(FX, 'shimmer-long-soft', 19.7, -8, tonal=True)
 
@@ -290,14 +212,14 @@ def build(out):
     for t, g in gros:
         if g > 1:
             place *= 1 - (.18 if g == 2 else .3) * np.where(tt >= t, np.exp(-(tt - t) / .22), np.clip(1 - (t - tt) / .05, 0, 1))
-    for k in ('b', 'm', 'p'):
-        st[k] = st[k] * place
+    mus *= place
     FX, IMP = compress(hp(FX, 60), -20, 1.8, 0.01, 0.1), soft(IMP, 1.05)
-    wet = reverb(st['m'] * 0.3 + st['p'] * 0.32, hall) * 0.42 + reverb(st['d'] * 0.1 + FX * .22 + IMP * .06, room) * 0.35 + reverb(FX * .05, hall) * .3
-    L = lambda x: pyln.Meter(SR).integrated_loudness(x.T)
-    print(f"musique {ref:.1f} LUFS, bruitages {L(FX + IMP):.1f} LUFS, {len(pose.liste)} sons posés, {len(set(n for _, n, _ in pose.liste))} enregistrements")
-    return mixer({**st, 'f': FX, 'i': IMP}, {**G, 'f': 1.0, 'i': 1.0}, wet, duck, out, DUR), pose.liste
+    apres = sum(np.clip((tt - q + .01) / .02, 0, 1) * (tt < q + 3) for q in MUSIQUES[style]['queues'])  # l'écho n'existe qu'après l'arrêt
+    wet = reverb(coup * g, hall) * .9 * np.clip(apres, 0, 1) + reverb(FX * .22 + IMP * .06, room) * 0.35 + reverb(FX * .05, hall) * .3
+    print(f"{style} : musique {ref:.1f} LUFS, bruitages {lufs(FX + IMP):.1f} LUFS, {len(pose.liste)} sons posés, {len(set(n for _, n, _ in pose.liste))} enregistrements")
+    st = {'m': mus, 'f': FX, 'i': IMP}
+    return mixer(st, dict.fromkeys(st, 1.0), wet, None, out, DUR), pose.liste, st
 
 
 if __name__ == '__main__':
-    build(sys.argv[1])
+    build(sys.argv[1], *sys.argv[2:3])

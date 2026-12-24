@@ -14,8 +14,9 @@ Fichiers dans `out/film3d/` : `cinemood-3d-9x16.mp4`, `cinemood-3d-16x9.mp4` (mo
 - `film3d/src/moteur.js` : moteur 3D (Three.js). Chaque image est la moyenne de 8 à 12 rendus décalés dans le temps, sur l'ouverture de l'objectif et sur les lumières : flou de mouvement, profondeur de champ et ombres douces calculés, sans filtre.
 - `film3d/src/objets.js` : tickets, téléphone, affiches, textes en relief. `src/motion.js` : le motion design.
 - `film3d/src/perso.js` : le personnage (fonctions de distance, visage articulé). `src/salon.js` : le décor. `src/pub.js` : les huit plans et les sous-titres. `src/tempo.js` : minutage partagé entre l'image et le son.
-- `audio/score_3d.py` : musique du motion design et bruitages enregistrés, posés par `audio/bruitages.py` sur leur point de synchronisation (sons dans `audio/bruitages/`, tous CC0).
-- `audio/score_pub.py` : musique et bruitages de la publicité ; option `sans-voix`. `audio/voix_pub.py` : voix off (plusieurs prises, contrôle par reconnaissance vocale) ; prises retenues dans `audio/voix-pub/`.
+- `audio/score_3d.py` : bande-son du motion design, `python3 score_3d.py sortie.wav [neon|orchestre]`. `audio/musiques.py` remonte des musiques enregistrées sur les coupes du film ; `audio/bruitages.py` pose les bruitages enregistrés sur leur point de synchronisation (sources dans `audio/musiques/` et `audio/bruitages/`, toutes CC0).
+- `out/film3d/cinemood-3d-9x16.mp4` et `16x9` portent la musique « neon », `cinemood-3d-orchestre-9x16.mp4` la musique « orchestre ».
+- `audio/score_pub.py` : musique jouée par code et bruitages enregistrés de la publicité ; option `sans-voix`. `audio/voix_pub.py` : voix off (plusieurs prises, contrôle par reconnaissance vocale) ; prises retenues dans `audio/voix-pub/`.
 - Les écrans du téléphone sont des captures du vrai parcours sur cinem00d.com : Rêveur, Dans l'espace, Un peu, À deux, Toute la soirée, Récent, Un film connu → Dune, 97 %.
 
 ```bash
@@ -412,7 +413,9 @@ inversées, impacts (taiko, timbales, 808, sous-grave), ralentissement de bande.
 - Cordes, chœur, taiko, timbales : *FluidR3 GM* par Frank Wen — licence MIT
 - Boîte à rythmes : échantillons de Roland TR-808 enregistrés par Michael Fischer — diffusion libre
 - Sons d'interface : *UI SFX* par Romain Simon — CC0
-- Bruitages du motion design 3D : [*SFX Kit*](https://github.com/wyzowl/sfx-kit) par Wyzowl — CC0 ; grosse caisse, gongs, cymbales et ocean drum : [*VCSL*](https://github.com/sgossner/VCSL), Versilian Studios — CC0 (aucune mention obligatoire)
+- Musiques du motion design 3D (aucune mention obligatoire) : « Retro Synths », [HoliznaCC0](https://opengameart.org/users/holizna) — CC0 ; « Epic Blockbuster 2 », Rafael Krux, [FreePD](https://freepd.com) — CC0
+- Mastication et papier de la publicité : [*80 CC0 creature SFX*](https://opengameart.org/content/80-cc0-creature-sfx) et [*100 CC0 SFX*](https://opengameart.org/content/100-cc0-sfx), rubberduck — CC0 ; tissu : [*RPG Audio*](https://kenney.nl/assets/rpg-audio), Kenney — CC0
+- Bruitages du motion design 3D et de la publicité : [*SFX Kit*](https://github.com/wyzowl/sfx-kit) par Wyzowl — CC0 ; grosse caisse, gongs, cymbales et ocean drum : [*VCSL*](https://github.com/sgossner/VCSL), Versilian Studios — CC0 (aucune mention obligatoire)
 
 Mention courte possible : « Musique originale. Piano : Salamander Grand Piano, Alexander Holm (CC BY 3.0). »
 
