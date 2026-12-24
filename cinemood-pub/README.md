@@ -7,6 +7,26 @@ encodage avec ffmpeg. Deux versions : **motion design typographique** (la plus r
 et **film cinématographique** (néon, pellicule, interface), plus un carrousel, une vidéo UGC et un
 **motion design explicatif du site** (44 s, interface réelle).
 
+## Films 3D : motion design (21 s) et publicité « La soirée perdue » (30,5 s)
+
+Fichiers dans `out/film3d/` : `cinemood-3d-9x16.mp4`, `cinemood-3d-16x9.mp4` (motion design), `cinemood-pub-soiree-9x16.mp4` (publicité, 30,5 s) et `cinemood-pub-soiree-courte-9x16.mp4` (26 s, sans le premier plan). Scénario complet : `scenario/SCENARIO.md` et `scenario/index.html`.
+
+- `film3d/src/moteur.js` : moteur 3D (Three.js). Chaque image est la moyenne de 8 à 12 rendus décalés dans le temps, sur l'ouverture de l'objectif et sur les lumières : flou de mouvement, profondeur de champ et ombres douces calculés, sans filtre.
+- `film3d/src/objets.js` : tickets, téléphone, affiches, textes en relief. `src/motion.js` : le motion design.
+- `film3d/src/perso.js` : le personnage (fonctions de distance, visage articulé). `src/salon.js` : le décor. `src/pub.js` : les huit plans et les sous-titres. `src/tempo.js` : minutage partagé entre l'image et le son.
+- `audio/score_3d.py`, `audio/score_pub.py` : musique et bruitages calés sur les mêmes courbes que l'image. `audio/voix_pub.py` : voix off (plusieurs prises, contrôle par reconnaissance vocale) ; prises retenues dans `audio/voix-pub/`.
+- Les écrans du téléphone sont des captures du vrai parcours sur cinem00d.com : Rêveur, Dans l'espace, Un peu, À deux, Toute la soirée, Récent, Un film connu → Dune, 97 %.
+
+```bash
+cd film3d && npm install
+./apercu.sh pub 432 768 4 /tmp/planche.jpg 4 2 6 12 14     # images fixes
+./calcul.sh pub.html 1080 1920 /tmp/images 915             # toutes les images, reprise possible
+cd ../audio && python3 score_pub.py voix-pub /tmp/pub.wav  # convertir d'abord les .flac en .wav
+cd ../film3d && ./encode.sh /tmp/images /tmp/pub.wav /tmp/pub.mp4
+```
+
+Voix : Supertonic 3 (Supertone), licence OpenRAIL-M. Affiches : propriété des studios, via TMDB ; à remplacer par des affiches inventées pour une diffusion payante.
+
 ## Logo
 
 `out/logo/` : le logo du site, « CINÉ » + « MOOD » en Anton, lettres converties en tracés (le fichier s'affiche
