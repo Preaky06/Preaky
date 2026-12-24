@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import bird from '../art/bird.webp';
 import star from '../art/star.webp';
-import { audioReady, playScene, stopScene, unlockAudio } from '../lib/sound.ts';
+import { audioReady, onAudioReady, playScene, stopScene, unlockAudio } from '../lib/sound.ts';
 import { BOX, EYES, FACES, HAMMER_REST, ORBIT, ORIGIN, choreograph, nextOutcome, place, type Sequence } from '../lib/whack.ts';
 
 const files = import.meta.glob<string>('../art/stage/*.webp', { eager: true, import: 'default' });
@@ -42,6 +42,7 @@ export function WhackStage({ paused }: { paused: boolean }) {
     let held = false;
     let hidden = false;
     let seen = true;
+    let halted = false;
     const parts = new Map([...el.querySelectorAll<HTMLElement>('[data-l]')].map((e) => [e.dataset.l!, e]));
 
     const start = (idle: number) => {
@@ -59,16 +60,34 @@ export function WhackStage({ paused }: { paused: boolean }) {
       };
       sync();
     };
+    const time = () => Number(anims[0]?.currentTime ?? 0);
+    /** Reprend les oisillons là où ils en sont ; faux si la taupe n'a pas le tournis. */
+    const birds = () => {
+      const d = seq?.cues.slice(0, cue).find(([at, n]) => n === 'dizzy' && time() - at < 2300);
+      if (!d) return false;
+      if (audioReady()) playScene('dizzy', (time() - d[0]) / 1000);
+      return true;
+    };
+    // Le son vient d'être débloqué : on doit l'entendre tout de suite, sans attendre le prochain coup.
+    const wake = () => {
+      if (!seq || halted || birds()) return;
+      const next = seq.cues[cue]?.[0] ?? Infinity;
+      if (next - time() > 700) ctl.current?.tap();
+    };
     const sync = () => {
       const stop = held || hidden || !seen;
       anims.forEach((a) => (stop ? a.pause() : a.playState === 'paused' && a.play()));
       cancelAnimationFrame(raf);
       if (stop) stopScene();
-      else raf = requestAnimationFrame(tick);
+      else {
+        if (halted) birds();
+        raf = requestAnimationFrame(tick);
+      }
+      halted = stop;
     };
     // Les bruitages suivent l'horloge de l'animation : ils restent calés quand elle s'arrête ou accélère.
     const tick = () => {
-      const now = Number(anims[0]?.currentTime ?? 0);
+      const now = time();
       while (seq && cue < seq.cues.length && seq.cues[cue][0] <= now + 12) {
         const [at, name] = seq.cues[cue++];
         if (now - at < 140 && audioReady()) playScene(name);
@@ -85,6 +104,10 @@ export function WhackStage({ paused }: { paused: boolean }) {
       sync();
     });
 
+    const off = onAudioReady(wake);
+    // Certains navigateurs laissent sonner sans geste (application installée, site souvent visité) : on tente.
+    unlockAudio();
+
     // Tout apparaît d'un bloc, une fois les calques décodés.
     Promise.all([...el.querySelectorAll('img')].map((i) => i.decode().catch(() => {}))).then(() => {
       if (!alive) return;
@@ -96,8 +119,8 @@ export function WhackStage({ paused }: { paused: boolean }) {
       ctl.current = {
         tap: () => {
           if (!seq || held) return;
-          if (Number(anims[0].currentTime) < seq.strike - 650) start(40);
-          else if (Number(anims[0].currentTime) > seq.strike + 500) {
+          if (time() < seq.strike - 650) start(40);
+          else if (time() > seq.strike + 500) {
             queued = true;
             anims.forEach((a) => a.updatePlaybackRate(1.7));
           }
@@ -111,6 +134,7 @@ export function WhackStage({ paused }: { paused: boolean }) {
     return () => {
       alive = false;
       ctl.current = null;
+      off();
       stopScene();
       cancelAnimationFrame(raf);
       anims.forEach((a) => a.cancel());

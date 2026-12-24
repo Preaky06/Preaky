@@ -6,8 +6,12 @@ let muted = localStorage.getItem('taupe:muted') === '1';
 function ac(): AudioContext | null {
   if (muted) return null;
   try {
-    if (!ctx) ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-    if (ctx.state === 'suspended') void ctx.resume();
+    if (!ctx) {
+      ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+      ctx.onstatechange = announce;
+    }
+    // iOS passe aussi par « interrupted » après un appel ou un changement d'application.
+    if (ctx.state !== 'running') void ctx.resume();
     return ctx;
   } catch {
     return null;
@@ -28,6 +32,27 @@ export function unlockAudio() {
 /** Vrai quand un son lancé maintenant s'entendra : le navigateur attend un premier toucher. */
 export function audioReady() {
   return !muted && ctx?.state === 'running';
+}
+
+const waiting = new Set<() => void>();
+function announce() {
+  if (audioReady()) waiting.forEach((f) => f());
+}
+/** Prévient dès que le son devient possible ; rend la fonction qui se désabonne. */
+export function onAudioReady(f: () => void) {
+  waiting.add(f);
+  return () => void waiting.delete(f);
+}
+
+/**
+ * Débloque le son au premier geste, où qu'il tombe sur la page. Selon le navigateur, c'est l'appui (souris),
+ * le relâchement (doigt) ou la touche du clavier qui compte : on les écoute tous, jusqu'à ce que le son tourne.
+ */
+export function unlockOnGesture() {
+  const go = () => {
+    if (!muted && ctx?.state !== 'running') unlockAudio();
+  };
+  for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(e, go, { capture: true, passive: true });
 }
 
 export function isMuted() {
@@ -57,10 +82,11 @@ function cut(name: keyof typeof buses) {
   setTimeout(() => g.disconnect(), 200);
 }
 
-/** Bruitage de l'animation d'accueil. */
-export function playScene(name: keyof typeof sfx) {
+/** Bruitage de l'animation d'accueil. `from` : reprendre le tournis en cours de route, en secondes. */
+export function playScene(name: keyof typeof sfx, from = 0) {
   target = 'scene';
-  sfx[name]();
+  if (name === 'dizzy') sfx.dizzy(from);
+  else sfx[name]();
   target = 'game';
 }
 
@@ -72,7 +98,7 @@ export function setMuted(v: boolean) {
   if (v) {
     cut('game');
     cut('scene');
-  }
+  } else announce();
   localStorage.setItem('taupe:muted', v ? '1' : '0');
 }
 
@@ -199,9 +225,11 @@ export const sfx = {
   /** Ricanement, quatre notes descendantes. */
   laugh: () => [0, 0.15, 0.3, 0.45].forEach((at, i) => voice({ path: [[0, 760 - i * 45], [0.03, 900 - i * 50], [0.1, 640 - i * 45]], dur: 0.12, vol: 0.06, at, hold: 0.6, type: 'square' })),
   /** Le tournis : oisillons et étoiles tournent autour de la tête. */
-  dizzy: () => {
-    for (let i = 0; i < 9; i++) voice({ path: [[0, [1568, 1319, 1760, 1397, 1976][i % 5]]], dur: 0.4, vol: 0.06, at: i * 0.27, wobble: [6, 14] });
-    [0.12, 0.72, 1.3, 1.86, 2.3].forEach((at, i) => {
+  dizzy: (from = 0) => {
+    for (let i = 0; i < 9; i++) if (i * 0.27 >= from) voice({ path: [[0, [1568, 1319, 1760, 1397, 1976][i % 5]]], dur: 0.4, vol: 0.06, at: i * 0.27 - from, wobble: [6, 14] });
+    [0.12, 0.72, 1.3, 1.86, 2.3].forEach((t, i) => {
+      if (t < from) return;
+      const at = t - from;
       const f = 2700 + (i % 2) * 420;
       voice({ path: [[0, f], [0.04, f * 1.34], [0.09, f * 0.96]], dur: 0.1, vol: 0.08, at, hold: 0.6 });
       voice({ path: [[0, f * 1.08], [0.05, f * 1.45], [0.1, f]], dur: 0.12, vol: 0.07, at: at + 0.13, hold: 0.6 });

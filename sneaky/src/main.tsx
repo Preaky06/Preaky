@@ -7,9 +7,9 @@ import '@fontsource/figtree/600.css';
 import '@fontsource/figtree/700.css';
 import './styles/global.css';
 import { App } from './App.tsx';
-import { unlockAudio } from './lib/sound.ts';
+import { unlockOnGesture } from './lib/sound.ts';
 
-window.addEventListener('pointerdown', () => unlockAudio(), { once: true });
+unlockOnGesture();
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
