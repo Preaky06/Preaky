@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Bande-son de la publicité 3D (film3d/src/pub.js), 30,5 s, 120 BPM : voix off, musique, bruitages calés sur l'image.
-usage : python3 score_pub.py <dossier des voix> sortie.wav"""
+usage : python3 score_pub.py <dossier des voix> sortie.wav [sans-voix]
+sans-voix : la musique garde sa place en creux aux moments des répliques, pour y poser une autre voix"""
 import json
 import math
 import re
@@ -47,7 +48,7 @@ def voix(f):
     return x / np.sqrt((x[np.abs(x) > .02] ** 2).mean()) * .13
 
 
-def build(dossier, out):
+def build(dossier, out, sans_voix=False):
     piano, strings = S.Piano(), S.GM('string_ensemble_1')
     BD, SD, CP = S.k808('BD/BD2550'), S.k808('SD/SD5050'), S.k808('CP/CP')
     CHH, OHH, CY = S.k808('CH/CH'), S.k808('OH/OH25'), S.k808('CY/CY5050')
@@ -64,8 +65,11 @@ def build(dossier, out):
     parle = np.zeros(N)
 
     def dire(x, t, g=1.0):
-        add(VO, stereo(x), t, g)
         a = int(t * SR)
+        if sans_voix:  # un creux continu, avec une marge de chaque côté
+            parle[max(0, a - int(.08 * SR)):a + len(x) + int(.05 * SR)] = 1
+            return
+        add(VO, stereo(x), t, g)
         parle[a:a + len(x)] = np.maximum(parle[a:a + len(x)], (np.abs(x[:max(0, min(len(x), N - a))]) > .01).astype(float))
     for k, t in T['voix'].items():
         dire(voix(f'{dossier}/v{k}.wav'), t)
@@ -236,16 +240,23 @@ def build(dossier, out):
         for m in CHS[n][0]:
             add(MU, strings.note(m, 1.0, 0.35, attack=0.08, gain=0.8), a)
 
+    if sans_voix:  # la réplique 2 : un seul creux du premier au dernier tampon
+        parle[int(4.87 * SR):int(8.3 * SR)] = 1
+
     # la voix passe devant : musique −7 dB et bruitages −3 dB pendant qu'elle parle
     e = signal.lfilter([1 - .99985], [1, -.99985], np.maximum.reduce([parle, np.roll(parle, -2400)]))
     e = np.clip(e * 1.4, 0, 1)
+    cr = 1.35 if sans_voix else 1  # creux plus marqué quand la voix viendra après
     duck = duck_env(kicks, 0.28, 0.6, 0.075)
-    BS *= duck * (1 - .45 * e)
-    MU, PN, FX = hp(MU, 140) * (1 - 0.4 * (1 - duck)) * (1 - .58 * e), hp(PN, 60) * (1 - .55 * e), hp(FX, 90) * (1 - .32 * e)
-    DR = soft(DR * 1.05, 1.2) * (1 - .4 * e)
+    BS *= duck * (1 - .45 * cr * e)
+    MU, PN, FX = hp(MU, 140) * (1 - 0.4 * (1 - duck)) * (1 - .58 * cr * e), hp(PN, 60) * (1 - .55 * cr * e), hp(FX, 90) * (1 - .32 * cr * e)
+    DR = soft(DR * 1.05, 1.2) * (1 - .4 * cr * e)
     wet = reverb(MU * 0.3 + PN * 0.32 + FX * 0.12 + IMP * 0.15, hall) * 0.4 + reverb(DR * 0.1 + VO * .05, room) * 0.3
     G = {'d': .27, 'b': .5, 'm': .8, 'p': 1.05, 'f': .95, 'i': .5, 'v': 3.0}
     st = {'d': DR, 'b': BS, 'm': MU, 'p': PN, 'f': FX, 'i': IMP, 'v': VO}
+    if sans_voix:
+        mixer(st, G, wet, duck, out, DUR, -19.0)
+        return
     v = np.sqrt((sum(VO * G['v']) ** 2)[parle > 0].mean() / 4)
     r = np.sqrt((sum(sum(st[k] * G[k] for k in st if k != 'v') + wet) ** 2)[parle > 0].mean() / 4)
     print(f'voix devant le reste : {20 * math.log10(v / r):.1f} dB pendant les répliques')
@@ -253,4 +264,4 @@ def build(dossier, out):
 
 
 if __name__ == '__main__':
-    build(sys.argv[1], sys.argv[2])
+    build(sys.argv[1], sys.argv[2], 'sans-voix' in sys.argv)

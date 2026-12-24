@@ -9,19 +9,20 @@ et **film cinématographique** (néon, pellicule, interface), plus un carrousel,
 
 ## Films 3D : motion design (21 s) et publicité « La soirée perdue » (30,5 s)
 
-Fichiers dans `out/film3d/` : `cinemood-3d-9x16.mp4`, `cinemood-3d-16x9.mp4` (motion design), `cinemood-pub-soiree-9x16.mp4` (publicité, 30,5 s) et `cinemood-pub-soiree-courte-9x16.mp4` (26 s, sans le premier plan). Scénario complet : `scenario/SCENARIO.md` et `scenario/index.html`.
+Fichiers dans `out/film3d/` : `cinemood-3d-9x16.mp4`, `cinemood-3d-16x9.mp4` (motion design), `cinemood-pub-sans-voix-9x16.mp4` (publicité, 30,5 s) et `cinemood-pub-sans-voix-courte-9x16.mp4` (26 s, sans le premier plan). La publicité est livrée sans voix off : la musique baisse déjà aux moments des répliques, le script minuté est dans `scenario/`. Scénario complet : `scenario/SCENARIO.md` et `scenario/index.html`.
 
 - `film3d/src/moteur.js` : moteur 3D (Three.js). Chaque image est la moyenne de 8 à 12 rendus décalés dans le temps, sur l'ouverture de l'objectif et sur les lumières : flou de mouvement, profondeur de champ et ombres douces calculés, sans filtre.
 - `film3d/src/objets.js` : tickets, téléphone, affiches, textes en relief. `src/motion.js` : le motion design.
 - `film3d/src/perso.js` : le personnage (fonctions de distance, visage articulé). `src/salon.js` : le décor. `src/pub.js` : les huit plans et les sous-titres. `src/tempo.js` : minutage partagé entre l'image et le son.
-- `audio/score_3d.py`, `audio/score_pub.py` : musique et bruitages calés sur les mêmes courbes que l'image. `audio/voix_pub.py` : voix off (plusieurs prises, contrôle par reconnaissance vocale) ; prises retenues dans `audio/voix-pub/`.
+- `audio/score_3d.py` : musique du motion design et bruitages enregistrés, posés par `audio/bruitages.py` sur leur point de synchronisation (sons dans `audio/bruitages/`, tous CC0).
+- `audio/score_pub.py` : musique et bruitages de la publicité ; option `sans-voix`. `audio/voix_pub.py` : voix off (plusieurs prises, contrôle par reconnaissance vocale) ; prises retenues dans `audio/voix-pub/`.
 - Les écrans du téléphone sont des captures du vrai parcours sur cinem00d.com : Rêveur, Dans l'espace, Un peu, À deux, Toute la soirée, Récent, Un film connu → Dune, 97 %.
 
 ```bash
 cd film3d && npm install
 ./apercu.sh pub 432 768 4 /tmp/planche.jpg 4 2 6 12 14     # images fixes
 ./calcul.sh pub.html 1080 1920 /tmp/images 915             # toutes les images, reprise possible
-cd ../audio && python3 score_pub.py voix-pub /tmp/pub.wav  # convertir d'abord les .flac en .wav
+cd ../audio && python3 score_pub.py voix-pub /tmp/pub.wav sans-voix  # convertir d'abord les .flac en .wav
 cd ../film3d && ./encode.sh /tmp/images /tmp/pub.wav /tmp/pub.mp4
 ```
 
@@ -411,6 +412,7 @@ inversées, impacts (taiko, timbales, 808, sous-grave), ralentissement de bande.
 - Cordes, chœur, taiko, timbales : *FluidR3 GM* par Frank Wen — licence MIT
 - Boîte à rythmes : échantillons de Roland TR-808 enregistrés par Michael Fischer — diffusion libre
 - Sons d'interface : *UI SFX* par Romain Simon — CC0
+- Bruitages du motion design 3D : [*SFX Kit*](https://github.com/wyzowl/sfx-kit) par Wyzowl — CC0 ; grosse caisse, gongs, cymbales et ocean drum : [*VCSL*](https://github.com/sgossner/VCSL), Versilian Studios — CC0 (aucune mention obligatoire)
 
 Mention courte possible : « Musique originale. Piano : Salamander Grand Piano, Alexander Holm (CC BY 3.0). »
 

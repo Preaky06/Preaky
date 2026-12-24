@@ -134,6 +134,26 @@
 
 **Avec un comédien.** Reprendre ce plan tel quel.
 
+## Script à enregistrer
+
+| Départ | Fin max | Texte | Intention | Repères |
+|---|---|---|---|---|
+| 0,5 s | 4,3 s | Le plaid, le pop-corn, tout est prêt. Il manque juste le film. | Content de sa soirée. Petite pause avant « Il manque juste le film », dit plus bas. | Le plaid 0,5 · le pop-corn 1,1 · tout est prêt 1,6 · Il manque 2,8 |
+| 4,95 s | 8,3 s | Déjà vu. Trop long. Bof. Peut-être ? Non. | Cinq mots, cinq coups de tampon. De plus en plus las, et le dernier « Non » est sec. | Déjà vu 4,95 · Trop long 5,7 · Bof 6,45 · Peut-être 7,1 · Non 7,8 |
+| 8,7 s | 12,7 s | Trente minutes plus tard, plus de pop-corn. Et toujours pas de film. | Voix de documentaire animalier, très sérieuse. Fin de phrase épuisée. | Trente minutes 8,7 · plus de pop-corn 10,0 · Et toujours 11,4 |
+| 12,95 s | 15 s | Et si ton humeur choisissait à ta place ? | Tout change ici : plus proche du micro, presque chuchoté, avec le sourire. | Commencer pile à 12,95 |
+| 15,25 s | 19,4 s | Sur CinéMood, tu dis comment tu te sens. Sept questions, une minute. | Énergie, rythme net, comme un ami qui te montre son téléphone. | Sur CinéMood 15,25 · tu dis 16,2 · Sept questions 17,8 · une minute 18,7 |
+| 19,95 s | 22,4 s | Et voilà ton film, avec la raison qui va avec. | Fierté. « Voilà » tombe au moment où l’affiche arrive sur la télé. | Et voilà 19,95 · avec la raison 21,0 |
+| 22,95 s | 25,2 s | Et ce soir, tu regardes vraiment quelque chose. | Détendu. Appuyer sur « vraiment ». | Et ce soir 22,95 · tu regardes 23,8 |
+| 25,8 s | 30 s | Cinémood point com, avec deux zéros. Gratuit, et sans inscription. | Posé, clair, sans crier. Articuler « deux zéros » : c’est l’adresse. | Cinémood 25,8 · avec deux zéros 27,1 · Gratuit 28,2 |
+
+Version de 26 s : même texte sans la première réplique, tous les temps avancés de 4,5 s.
+
+1. Enregistre chaque réplique dans un fichier séparé, trois prises à la suite, dans une pièce avec des tissus (chambre, placard ouvert), le téléphone à une main de la bouche.
+2. Pose chaque réplique au temps de départ indiqué. Si elle dépasse la limite, reprends-la un peu plus vite : une accélération au montage s’entend vite.
+3. La musique baisse déjà sous chaque réplique. Si ta voix reste couverte, descends le son de la vidéo à 70 % et laisse ta voix à 100 %.
+4. Garde les mots exacts : les sous-titres sont incrustés dans l’image.
+
 ## Tourner la version avec un comédien
 
 1. Matériel : un téléphone sur trépied, une lampe à ampoule chaude, un second téléphone qui affiche un écran rouge, un plaid, un seau, deux paquets de pop-corn, une trentaine de feuilles A4 pour les affiches.
