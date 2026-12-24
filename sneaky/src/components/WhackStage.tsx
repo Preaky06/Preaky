@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import bird from '../art/bird.webp';
 import star from '../art/star.webp';
-import { audioReady, sfx, unlockAudio } from '../lib/sound.ts';
+import { audioReady, playScene, stopScene, unlockAudio } from '../lib/sound.ts';
 import { BOX, EYES, FACES, HAMMER_REST, ORBIT, ORIGIN, choreograph, nextOutcome, place, type Sequence } from '../lib/whack.ts';
 
 const files = import.meta.glob<string>('../art/stage/*.webp', { eager: true, import: 'default' });
@@ -63,14 +63,15 @@ export function WhackStage({ paused }: { paused: boolean }) {
       const stop = held || hidden || !seen;
       anims.forEach((a) => (stop ? a.pause() : a.playState === 'paused' && a.play()));
       cancelAnimationFrame(raf);
-      if (!stop) raf = requestAnimationFrame(tick);
+      if (stop) stopScene();
+      else raf = requestAnimationFrame(tick);
     };
     // Les bruitages suivent l'horloge de l'animation : ils restent calés quand elle s'arrête ou accélère.
     const tick = () => {
       const now = Number(anims[0]?.currentTime ?? 0);
       while (seq && cue < seq.cues.length && seq.cues[cue][0] <= now + 12) {
         const [at, name] = seq.cues[cue++];
-        if (now - at < 140 && audioReady()) sfx[name]();
+        if (now - at < 140 && audioReady()) playScene(name);
       }
       raf = requestAnimationFrame(tick);
     };
@@ -110,6 +111,7 @@ export function WhackStage({ paused }: { paused: boolean }) {
     return () => {
       alive = false;
       ctl.current = null;
+      stopScene();
       cancelAnimationFrame(raf);
       anims.forEach((a) => a.cancel());
       io.disconnect();

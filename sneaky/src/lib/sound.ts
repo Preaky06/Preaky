@@ -34,8 +34,45 @@ export function isMuted() {
   return muted;
 }
 
+// Deux sorties séparées : l'animation d'accueil se coupe seule, sans toucher aux sons du jeu.
+const buses: { game: GainNode | null; scene: GainNode | null } = { game: null, scene: null };
+let target: keyof typeof buses = 'game';
+
+function out(c: AudioContext): GainNode {
+  let g = buses[target];
+  if (!g) {
+    g = buses[target] = c.createGain();
+    g.connect(c.destination);
+  }
+  return g;
+}
+
+/** Éteint en 60 ms tout ce qui sonne ou reste programmé sur une sortie ; le prochain son en ouvre une neuve. */
+function cut(name: keyof typeof buses) {
+  const g = buses[name];
+  if (!g || !ctx) return;
+  buses[name] = null;
+  g.gain.setValueAtTime(1, ctx.currentTime);
+  g.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.06);
+  setTimeout(() => g.disconnect(), 200);
+}
+
+/** Bruitage de l'animation d'accueil. */
+export function playScene(name: keyof typeof sfx) {
+  target = 'scene';
+  sfx[name]();
+  target = 'game';
+}
+
+/** À appeler dès que l'animation s'arrête ou quitte l'écran. */
+export const stopScene = () => cut('scene');
+
 export function setMuted(v: boolean) {
   muted = v;
+  if (v) {
+    cut('game');
+    cut('scene');
+  }
   localStorage.setItem('taupe:muted', v ? '1' : '0');
 }
 
@@ -52,7 +89,7 @@ function tone(freq: number, dur: number, opts: { type?: OscillatorType; vol?: nu
   g.gain.setValueAtTime(0.0001, t0);
   g.gain.exponentialRampToValueAtTime(v, t0 + 0.01);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g).connect(c.destination);
+  o.connect(g).connect(out(c));
   o.start(t0);
   o.stop(t0 + dur + 0.02);
 }
@@ -72,7 +109,7 @@ function noise(dur: number, vol = 0.2, at = 0, filter = 1200) {
   f.frequency.value = filter;
   const g = c.createGain();
   g.gain.value = vol;
-  s.connect(f).connect(g).connect(c.destination);
+  s.connect(f).connect(g).connect(out(c));
   s.start(t0);
 }
 
@@ -102,7 +139,7 @@ function voice({ path, dur, vol, at = 0, type = 'sine', attack = 0.006, hold = 0
   g.gain.exponentialRampToValueAtTime(vol, t0 + attack);
   if (hold) g.gain.linearRampToValueAtTime(vol * 0.85, t0 + Math.max(attack, dur * hold));
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g).connect(c.destination);
+  o.connect(g).connect(out(c));
   if (wobble) {
     const l = c.createOscillator();
     const d = c.createGain();
@@ -134,7 +171,7 @@ function swoosh(path: [number, number][], dur: number, vol: number) {
   path.forEach(([t, hz], i) => (i ? f.frequency.exponentialRampToValueAtTime(hz, t0 + t) : f.frequency.setValueAtTime(hz, t0)));
   const g = c.createGain();
   g.gain.value = vol;
-  s.connect(f).connect(g).connect(c.destination);
+  s.connect(f).connect(g).connect(out(c));
   s.start(t0);
 }
 
