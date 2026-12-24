@@ -126,6 +126,7 @@ function s5() {
 }
 
 /* 6 — signature */
+export { A, s6 };
 function s6() {
   const s = new THREE.Scene(), fov = M.PORT ? 38 : 28, cam = new THREE.PerspectiveCamera(fov, 1, .02, 80); s.background = srgb(0x050203); s.environment = A.env; s.environmentIntensity = .75; const fl = new M.Floor({ strength: .8, rough: .01 }); s.add(fl.mesh); const f = fond(-7, .1); f.position.y = 2; s.add(f);
   const neon = std({ color: C.rouge, emissive: C.rouge, emissiveIntensity: 1.5, roughness: .35 }), crm = O.matCreme(), w = M.PORT ? 3.0 : 5.2; let logo, lM;
@@ -137,7 +138,7 @@ function s6() {
   const k = O.spot(0xfff2ec, 210, [1.8, 8, 7], [0, 1.6, 0], { angle: .45 }), r = O.spot(0xff2d4f, 240, [-5, 4, -4], [0, 1.8, 0], { angle: .6, ombre: 0 }), n = new THREE.PointLight(0xff2d4f, 5, 0, 2); n.position.set(M.PORT ? 0 : 1.3, base + .5, 1.5); s.add(k, k.target, r, r.target, n); const po = O.poussiere(110, [8, 6, 7], .035, 0xffd6d6, .9); s.add(po);
   const tot = base + logo.h, D = recul(w * 1.17, tot * 1.42, fov), o = lM[M.PORT ? 1 : 1], ox = o.userData.x0, oy = logo.g.position.y + (M.PORT ? logo.L[1] : logo.L[0]).position.y + (M.PORT ? logo.L[1] : logo.L[0]).userData.size * .5, epais = (M.PORT ? .31 : .155) * (M.PORT ? logo.L[1].userData.size / 1.45 : logo.L[0].userData.size / 1.3);
   const o2 = o.geometry.boundingBox, bord = o2.max.x * .72;
-  return { scene: s, cam, floor: fl, ap: .05, focus: D, N: 12, th: .95, lights: [{ l: k, r: .7 }], update(t) {
+  return { url, pil, scene: s, cam, floor: fl, ap: .05, focus: D, N: 12, th: .95, lights: [{ l: k, r: .7 }], update(t) {
     f.userData.maj(t); const e = an(t, 17, 17.95, E.out5), e1 = an(t, 17.6, 21, E.sine), ang = lerp(.32, -.05, e) + .07 * e1, dd = lerp(.42, D, e) * (1 - .045 * e1), T = new THREE.Vector3(lerp(ox + bord, 0, e), lerp(oy, tot * .49, e), 0); cam.position.set(T.x + Math.sin(ang) * dd, lerp(oy, tot * .42, e), Math.cos(ang) * dd + .15); cam.lookAt(T); cam.rotateZ((1 - e) * .5); this.focus = dd; this.ap = .05 * e;
     lC.forEach((m, i) => { const u = E.spring(t - 17.42 - i * .05, 1.6, 6); m.scale.setScalar(Math.max(.001, u)); m.rotation.y = (1 - u) * -1.5; }); lM.forEach((m, i) => { m.position.y = 0; const h = t - 17.95 - i * .06; m.rotation.x = h > 0 ? Math.sin(h * 12) * Math.exp(-h * 6) * .22 : 0; });
     const p = E.spring(t - 18.2, 1.6, 6); pil.visible = t > 18.2; pil.scale.setScalar(Math.max(.001, p)); pil.rotation.x = (1 - p) * -1.6; const c = t - 19.5; const ap = c > 0 && c < .5 ? Math.sin(c / .5 * Math.PI) : 0; pil.position.z = .25 - ap * .1; corps.material.emissiveIntensity = .45 + ap * .9; surgit(gr.userData.letters, t, 18.6, .014); po.userData.maj(t, cam);
