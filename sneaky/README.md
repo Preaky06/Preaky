@@ -10,7 +10,7 @@ Plusieurs séries de questions de culture générale. À chaque série, un joueu
 - Après chaque question, un **tableau public des réponses** : qui a eu juste, qui a eu faux (en option : la réponse choisie par chacun)
 - Rôles secrets révélés par **scanner d'empreinte** (maintenir le doigt), dossier identique pour tous
 - **La Chouette** (dès 4 joueurs) : une agente secrète qui peut observer un joueur par série… et que la taupe démasquée tentera de capturer
-- **Gadgets de la taupe** : brouillage, coupe-chrono ou falsification d'indice (un seul au choix par série)
+- **Gadgets de la taupe** : brouillage, coupe-chrono ou falsification d'indice (un seul au choix par série). Pendant une question, le bouton « Dossier » de la taupe s'appelle « Gadgets » ; l'effet frappe tous les écrans 3 à 6 secondes après
 - **Indices** débloqués par les bonnes réponses : agent blanchi, message intercepté, périmètre de suspects…
 - **Réunions d'urgence**, accusations / défenses publiques, réactions, **tour de parole** optionnel, carnet de suspicion privé
 - Vote avec dépouillement animé, scores cachés pendant la série, **distinctions** en fin de partie

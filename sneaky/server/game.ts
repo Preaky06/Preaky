@@ -31,6 +31,7 @@ import type {
   AnswerStatus,
   RoundEndView,
   RoundLogEntry,
+  GadgetTiming,
   SabotageKind,
   ScoreLine,
   Settings,
@@ -47,6 +48,9 @@ const ROUND_END_TIME = 30;
 const HUNT_TIME = 25;
 const HUNT_REVEAL_TIME = 8;
 const ALL_DONE_DELAY = 1.2;
+/** Un gadget frappe de 3 à 6 s après : le temps de refermer le dossier, sans rythme repérable. Il reste ensuite au moins 6 s pour répondre. */
+const STRIKE_DELAY = [3, 6];
+const STRIKE_LEAVES = 6;
 
 interface PlayerStats {
   correct: number;
@@ -113,6 +117,10 @@ interface RoundState {
   gadget: SabotageKind | null;
   sabotagesUsed: { kind: SabotageKind; question: number }[];
   queued: Set<SabotageKind>;
+  /** Gadget lancé pendant la question, qui frappe dans quelques secondes. */
+  strike: SabotageKind | null;
+  /** Moment où il a frappé, en ms depuis le début de la question. */
+  strikeAt: number | null;
   jammed: boolean;
   rushed: boolean;
   benched: Set<string>;
@@ -217,6 +225,8 @@ export class Room {
   private timer: NodeJS.Timeout | null = null;
   private timerFn: (() => void) | null = null;
   private pausedRemaining = 0;
+  private strikeTimer: NodeJS.Timeout | null = null;
+  private strikeDue = 0;
   private speakerTimer: NodeJS.Timeout | null = null;
   private speakerRemaining = 0;
   private changeQueued = false;
@@ -287,6 +297,26 @@ export class Room {
     this.speakerTimer = null;
   }
 
+  /** Allonge ou raccourcit la phase en cours sans décaler le temps déjà écoulé. */
+  private shiftEnd(ms: number) {
+    if (!this.phaseEndsAt || !this.phaseDuration || !this.timer) return;
+    clearTimeout(this.timer);
+    this.phaseEndsAt += ms;
+    this.phaseDuration += ms;
+    this.timer = setTimeout(() => this.fireTimer(), Math.max(50, this.phaseEndsAt - Date.now()));
+  }
+
+  private armStrike(ms: number) {
+    this.clearStrike();
+    this.strikeDue = Date.now() + ms;
+    this.strikeTimer = setTimeout(() => this.strikeNow(), ms);
+  }
+
+  private clearStrike() {
+    if (this.strikeTimer) clearTimeout(this.strikeTimer);
+    this.strikeTimer = null;
+  }
+
   private setPhase(phase: Phase) {
     this.phase = phase;
   }
@@ -294,6 +324,7 @@ export class Room {
   dispose() {
     this.clearTimer();
     this.clearSpeakerTimer();
+    this.clearStrike();
   }
 
   connectedPlayers(): Player[] {
@@ -597,6 +628,8 @@ export class Room {
       gadget: null,
       sabotagesUsed: [],
       queued: new Set(),
+      strike: null,
+      strikeAt: null,
       jammed: false,
       rushed: false,
       benched: new Set(),
@@ -632,6 +665,7 @@ export class Room {
     r.answers = new Map();
     r.jammed = r.queued.delete('jam');
     r.rushed = r.queued.delete('rush');
+    r.strikeAt = r.jammed || r.rushed ? 0 : null;
     for (const kind of ['jam', 'rush'] as const) {
       if ((kind === 'jam' && r.jammed) || (kind === 'rush' && r.rushed)) {
         r.sabotagesUsed.push({ kind, question: index + 1 });
@@ -673,6 +707,19 @@ export class Room {
   private endQuestion() {
     const r = this.round;
     if (!r) return;
+    if (r.strike) {
+      // Tout le monde a répondu avant l'effet : il passe à la question suivante, ou le gadget est rendu.
+      const kind = r.strike;
+      r.strike = null;
+      this.clearStrike();
+      if (r.qIndex < r.questions.length - 1) r.queued.add(kind);
+      else {
+        r.gadget = null;
+        r.sabotagesLeft = new Set(Object.keys(SABOTAGES) as SabotageKind[]);
+        const mole = r.moleId ? this.players.get(r.moleId) : undefined;
+        if (mole) mole.stats.sabotages--;
+      }
+    }
     const q = r.questions[r.qIndex];
     const distribution = [0, 0, 0, 0];
     const answers: Record<string, number | null> = {};
@@ -773,15 +820,51 @@ export class Room {
     const r = this.round;
     if (!r) return 'Aucune série en cours.';
     if (!SABOTAGES[kind]) return 'Sabotage inconnu.';
-    if (!['roleReveal', 'question', 'questionResult'].includes(this.phase)) return 'Impossible maintenant.';
     if (r.gadget) return 'Un seul gadget par série : tu as déjà utilisé le tien.';
+    if (!['roleReveal', 'question', 'questionResult'].includes(this.phase)) return 'Disponible pendant les questions.';
     if (!r.sabotagesLeft.has(kind)) return 'Gadgets désactivés pour cette partie.';
+    if (this.paused) return 'La partie est en pause.';
     if (kind === 'jam' || kind === 'rush') {
       const hasNext = this.phase === 'roleReveal' || r.qIndex < r.questions.length - 1;
-      if (!hasNext) return 'Plus aucune question à saboter.';
-      if (r.queued.has('jam') || r.queued.has('rush')) return 'Un sabotage est déjà programmé pour la prochaine question.';
+      if (!hasNext && !this.canStrikeNow()) return this.phase === 'question' ? 'Trop tard : la question se termine.' : 'Plus aucune question à saboter.';
+    } else if (this.phase === 'questionResult' && r.qIndex >= r.questions.length - 1 && r.intelUnlocked <= r.intelRevealed) {
+      return 'Aucun indice à truquer dans cette série.';
     }
     return null;
+  }
+
+  /** Reste-t-il assez de temps pour que le gadget serve sur la question en cours ? */
+  private canStrikeNow() {
+    if (this.phase !== 'question' || !this.phaseEndsAt) return false;
+    return this.phaseEndsAt - Date.now() >= (STRIKE_DELAY[0] + STRIKE_LEAVES) * 1000 * this.timeScale;
+  }
+
+  gadgetTiming(): GadgetTiming {
+    const r = this.round;
+    return r?.strike ? 'now' : r?.queued.has('falsify') ? 'meeting' : 'next';
+  }
+
+  /** Le gadget lancé pendant la question fait effet, sur tous les écrans à la fois. */
+  private strikeNow() {
+    this.strikeTimer = null;
+    const r = this.round;
+    const kind = r?.strike;
+    if (!r || !kind || this.phase !== 'question' || !this.phaseEndsAt || !this.phaseDuration) return;
+    const left = this.phaseEndsAt - Date.now();
+    if (left < 2000 * this.timeScale) return; // tout le monde a déjà répondu : endQuestion reporte le gadget
+    r.strike = null;
+    r.strikeAt = this.phaseDuration - left;
+    r.sabotagesUsed.push({ kind, question: r.qIndex + 1 });
+    if (kind === 'jam') {
+      r.jammed = true;
+      this.log('Brouillage détecté sur les transmissions !', 'alert');
+      this.shiftEnd((JAM_SECONDS / 2) * 1000 * this.timeScale);
+    } else {
+      r.rushed = true;
+      this.log('Le chrono a été saboté : temps divisé par deux !', 'alert');
+      this.shiftEnd(-left / 2);
+    }
+    this.changed();
   }
 
   sabotage(playerId: string, kind: SabotageKind): string | null {
@@ -791,7 +874,11 @@ export class Room {
     if (block) return block;
     r.gadget = kind;
     r.sabotagesLeft.clear();
-    r.queued.add(kind);
+    if (kind !== 'falsify' && this.canStrikeNow()) {
+      const room = (this.phaseEndsAt! - Date.now()) / (1000 * this.timeScale) - STRIKE_LEAVES;
+      r.strike = kind;
+      this.armStrike(Math.min(room, STRIKE_DELAY[0] + Math.random() * (STRIKE_DELAY[1] - STRIKE_DELAY[0])) * 1000 * this.timeScale);
+    } else r.queued.add(kind);
     this.players.get(playerId)!.stats.sabotages++;
     this.changed();
     return null;
@@ -1301,6 +1388,10 @@ export class Room {
         this.speakerRemaining = Math.max(100, this.meeting.speakerEndsAt - Date.now());
         this.meeting.speakerEndsAt = null;
       }
+      if (this.strikeTimer) {
+        this.clearStrike();
+        this.strikeDue -= Date.now(); // durée restante, le temps de la pause
+      }
       this.log('Opération en pause.');
     } else {
       this.paused = false;
@@ -1313,6 +1404,7 @@ export class Room {
         this.speakerTimer = setTimeout(() => this.nextSpeaker(), this.speakerRemaining);
         this.speakerRemaining = 0;
       }
+      if (this.round?.strike) this.armStrike(Math.max(50, this.strikeDue));
       this.log('Reprise de l’opération.');
     }
     this.changed();
@@ -1433,6 +1525,8 @@ export class Room {
         queued: [...r.queued],
         available: (Object.keys(SABOTAGES) as SabotageKind[]).filter((k) => !this.sabotageBlock(k)),
         chosen: r.gadget,
+        pending: r.strike,
+        blocked: Object.fromEntries((Object.keys(SABOTAGES) as SabotageKind[]).map((k) => [k, this.sabotageBlock(k)]).filter(([, why]) => why)),
       };
     }
 
@@ -1464,6 +1558,7 @@ export class Room {
         myLocked: !!a?.lockedAt,
         jammed: r.jammed,
         rushed: r.rushed,
+        strikeAt: r.strikeAt,
       };
     }
 
@@ -1482,6 +1577,7 @@ export class Room {
         myLocked: true,
         jammed: false,
         rushed: false,
+        strikeAt: null,
       };
     }
 

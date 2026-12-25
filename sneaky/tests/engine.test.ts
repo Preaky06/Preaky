@@ -296,6 +296,24 @@ describe('déroulé de partie', () => {
     for (const it of m.intel) expect(it.text.length).toBeGreaterThan(10);
   });
 
+  it('joue 8 questions par série par défaut, assez pour gagner les trois indices', () => {
+    const { room, ids } = makeRoom(6);
+    room.start();
+    ids.forEach((id) => room.setReady(id));
+    tick(1500);
+    expect(room.viewFor(ids[0]).mission!.total).toBe(8);
+    for (let q = 0; q < 8; q++) {
+      ids.forEach((id) => {
+        room.select(id, q, room.round!.questions[q].correct);
+        room.lock(id, q);
+      });
+      tick(1300);
+      tick(10_100);
+    }
+    expect(room.phase).toBe('meeting');
+    expect(room.round!.intelUnlocked).toBe(3);
+  });
+
   it('termine la série si la taupe quitte la partie', () => {
     const { room, ids } = makeRoom(4);
     room.updateSettings({ rounds: 2, questionsPerRound: 3 });
@@ -499,6 +517,116 @@ describe('gadgets de la taupe', () => {
     expect(room.viewFor(mole2).mole!.available).toHaveLength(3);
     expect(room.sabotage(mole2, 'jam')).toBeNull();
     expect(room.sabotage(mole2, 'rush')).not.toBeNull();
+  });
+
+  /** Une partie de 3 questions, 24 s chacune, ouverte sur la première question. */
+  function inQuestion() {
+    const { room, ids } = makeRoom(4);
+    room.updateSettings({ rounds: 1, questionsPerRound: 3, questionTime: 25 });
+    room.start();
+    ids.forEach((id) => room.setReady(id));
+    tick(1500);
+    const mole = room.round!.moleId!;
+    const agent = ids.find((id) => id !== mole)!;
+    return { room, ids, mole, agent, q: () => room.viewFor(agent).question!, left: () => room.phaseEndsAt! - Date.now() };
+  }
+  const lockAll = (room: Room, ids: string[]) =>
+    ids.forEach((id) => {
+      room.select(id, room.round!.qIndex, 0);
+      room.lock(id, room.round!.qIndex);
+    });
+
+  it('le brouillage frappe tous les écrans pendant la question en cours, après un court délai', () => {
+    const { room, mole, q, left } = inQuestion();
+    expect(room.sabotage(mole, 'jam')).toBeNull();
+    expect(room.gadgetTiming()).toBe('now');
+    expect(room.viewFor(mole).mole!.pending).toBe('jam');
+    tick(2900);
+    expect(q().jammed).toBe(false);
+    const before = left();
+    tick(3200);
+    expect(q().jammed).toBe(true);
+    expect(q().strikeAt).toBeGreaterThanOrEqual(3000);
+    expect(q().strikeAt).toBeLessThanOrEqual(6400);
+    expect(left()).toBe(before - 3200 + 3000);
+    // Le temps écoulé, que les téléphones déduisent de la durée, ne saute pas.
+    const s = room.viewFor(mole);
+    expect(s.phaseDuration! - left()).toBeLessThan(6700);
+    expect(room.viewFor(mole).mole!.pending).toBeNull();
+  });
+
+  it('le coupe-chrono divise le temps restant par deux et la question se termine bien', () => {
+    const { room, mole, q, left } = inQuestion();
+    tick(5000);
+    room.sabotage(mole, 'rush');
+    tick(6100);
+    expect(q().rushed).toBe(true);
+    expect(left()).toBeLessThan(9000);
+    expect(left()).toBeGreaterThan(4000);
+    tick(9000);
+    expect(room.phase).toBe('questionResult');
+    expect(room.round!.log[0].rushed).toBe(true);
+  });
+
+  it('passe à la question suivante si tout le monde a déjà répondu', () => {
+    const { room, ids, mole, q } = inQuestion();
+    room.sabotage(mole, 'jam');
+    lockAll(room, ids);
+    tick(1300);
+    expect(room.phase).toBe('questionResult');
+    expect(room.viewFor(mole).mole!.queued).toEqual(['jam']);
+    tick(10_100);
+    expect(q().index).toBe(1);
+    expect(q().jammed).toBe(true);
+    expect(q().strikeAt).toBe(0);
+    expect(room.round!.sabotagesUsed).toEqual([{ kind: 'jam', question: 2 }]);
+  });
+
+  it('est rendu à la taupe si la dernière question se ferme avant l’effet', () => {
+    const { room, ids, mole } = inQuestion();
+    for (let i = 0; i < 2; i++) {
+      lockAll(room, ids);
+      tick(1300);
+      tick(10_100);
+    }
+    expect(room.round!.qIndex).toBe(2);
+    expect(room.sabotage(mole, 'rush')).toBeNull();
+    lockAll(room, ids);
+    tick(1300);
+    expect(room.phase).toBe('questionResult');
+    const m = room.viewFor(mole).mole!;
+    expect(m.chosen).toBeNull();
+    expect(m.blocked.rush).toMatch(/plus aucune question/i);
+    tick(20_000);
+    expect(room.round!.sabotagesUsed).toEqual([]);
+  });
+
+  it('explique pourquoi un gadget est indisponible en fin de question', () => {
+    const { room, ids, mole } = inQuestion();
+    for (let i = 0; i < 2; i++) {
+      lockAll(room, ids);
+      tick(1300);
+      tick(10_100);
+    }
+    tick(18_000);
+    expect(room.phase).toBe('question');
+    expect(room.sabotage(mole, 'jam')).toMatch(/trop tard/i);
+    expect(room.viewFor(mole).mole!.chosen).toBeNull();
+  });
+
+  it('attend la reprise quand la partie est mise en pause', () => {
+    const { room, mole, q } = inQuestion();
+    room.sabotage(mole, 'jam');
+    tick(1000);
+    room.togglePause();
+    tick(60_000);
+    expect(q().jammed).toBe(false);
+    room.togglePause();
+    tick(1500);
+    expect(q().jammed).toBe(false);
+    tick(3700);
+    expect(q().jammed).toBe(true);
+    expect(q().strikeAt).toBeLessThan(7000);
   });
 });
 

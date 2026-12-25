@@ -82,7 +82,7 @@ for (let i = 0; i < guests.length; i++) {
 // Réglages : 2 séries de 3 questions, tour de parole activé
 await host.click('.sgroup summary >> nth=0');
 for (let k = 0; k < 2; k++) await host.click('[aria-label="Moins Séries"]');
-for (let k = 0; k < 2; k++) await host.click('[aria-label="Moins Questions par série"]');
+for (let k = 0; k < 5; k++) await host.click('[aria-label="Moins Questions par série"]');
 await host.waitForTimeout(300);
 await shot(host, '02-salon-hote');
 await host.evaluate(() => window.scrollTo(0, 99999));
@@ -157,8 +157,27 @@ async function playRound(round) {
       console.log(`🎯 La taupe voit la réponse ${shown} à l'écran, les agents voient « ? »`);
       await shot(mole, '08-dossier-taupe');
       if (round === 1) {
+        await mole.keyboard.press('Escape');
+        const label = (await mole.locator('.dossier-fab').innerText()).trim();
+        if (label !== 'Gadgets') errors.push(`[taupe] le bouton des gadgets s’appelle « ${label} »`);
+        const others = await Promise.all(pages.filter((_, i) => i !== moleIndex).map((p) => p.locator('.dossier-fab').innerText()));
+        if (others.some((t) => t.trim() !== 'Dossier')) errors.push(`[agents] bouton inattendu : ${others}`);
+        await mole.click('.dossier-fab');
+        const witness = pages[(moleIndex + 1) % pages.length];
+        const top = () => witness.locator('.option').first().evaluate((e) => Math.round(e.getBoundingClientRect().top));
+        const before = await top();
+        const t0 = Date.now();
         await mole.click('.gadget >> nth=0');
-        await mole.waitForTimeout(300);
+        await mole.waitForSelector('.dossier', { state: 'detached', timeout: 3000 });
+        if (await mole.locator('.toast-alert, .toast-bad').count()) errors.push('[taupe] un bandeau rouge la trahit');
+        await shot(mole, '08a-gadget-lance');
+        for (const p of pages) await p.waitForSelector('.strike', { timeout: 9000 });
+        console.log(`📡 Brouillage reçu par tous les téléphones ${((Date.now() - t0) / 1000).toFixed(1)} s après`);
+        if ((await witness.locator('.options-jammed').count()) !== 1) errors.push('[agent] les réponses ne sont pas brouillées');
+        if ((await top()) !== before) errors.push('[agent] les réponses ont bougé quand le gadget a frappé');
+        await shot(witness, '12-brouillage-agent');
+        await shot(mole, '12b-brouillage-taupe');
+        await mole.click('.dossier-fab');
         const enabled = await mole.locator('button.gadget:not([disabled])').count();
         if (enabled !== 0) throw new Error(`Encore ${enabled} gadget(s) utilisable(s) après le premier`);
         console.log('🕶️ Un seul gadget par série : OK');
@@ -203,7 +222,6 @@ async function playRound(round) {
       await shot(owl, '11b-chouette-oeil-de-nuit');
       await owl.keyboard.press('Escape');
     }
-    if (round === 1 && q === 1) await shot(pages[moleIndex], '12-jam-attendu');
     if (round === 1 && q === 0) {
       // Réunion d'urgence par un agent
       const agent = pages[(moleIndex + 1) % pages.length];

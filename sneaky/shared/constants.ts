@@ -38,18 +38,21 @@ export const AVATAR_COLORS = [
 
 export const REACTIONS = ['🤔', '😱', '🤥', '😂', '👀', '🔥', '🙏', '🐀'];
 
-export const SABOTAGES: Record<SabotageKind, { label: string; description: string }> = {
+export const SABOTAGES: Record<SabotageKind, { label: string; /** Dans le dossier de la taupe, à lire d'un coup d'œil. */ short: string; description: string }> = {
   jam: {
     label: 'Brouillage',
-    description: 'À la prochaine question, les réponses sont illisibles pendant 6 secondes sur tous les écrans. Toi, tu as ton dossier.',
+    short: 'Réponses illisibles pendant 6\u00a0secondes.',
+    description: 'Les réponses sont illisibles pendant 6 secondes sur tous les écrans. La taupe garde la bonne en vert.',
   },
   rush: {
     label: 'Coupe-chrono',
-    description: 'Le temps de la prochaine question est divisé par deux.',
+    short: 'Temps restant divisé par deux.',
+    description: 'Le temps restant est divisé par deux pour tout le monde.',
   },
   falsify: {
     label: 'Falsification',
-    description: 'Un faux indice s’ajoute à la prochaine réunion qui révèle des indices. Tout le monde saura qu’une pièce est truquée… mais pas laquelle.',
+    short: 'Un faux indice à la prochaine réunion.',
+    description: 'Un faux indice s’ajoute à la prochaine réunion qui en révèle. Tous sauront qu’une pièce est truquée, sans savoir laquelle.',
   },
 };
 
@@ -80,7 +83,7 @@ export const LIMITS = {
 
 export const DEFAULT_SETTINGS: Settings = {
   rounds: 4,
-  questionsPerRound: 5,
+  questionsPerRound: 8,
   questionTime: 25,
   meetingTime: 120,
   voteTime: 30,

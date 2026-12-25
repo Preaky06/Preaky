@@ -145,25 +145,33 @@ export function Dossier() {
   if (!g.me) return null;
 
   const fire = async (kind: SabotageKind) => {
+    // Même son et même bandeau que pour tout le monde : autour de la table, rien ne doit désigner la taupe.
+    sfx.tap();
     const r = await api.sabotage(kind);
-    if (r.ok) {
-      sfx.sabotage();
-      vibrate(40);
-      toast(`${SABOTAGES[kind].label} programmé.`, 'alert');
-    } else toast(r.error ?? 'Impossible.', 'bad');
+    if (!r.ok) return toast(r.error ?? 'Impossible.');
+    setOpen(false);
+    toast(
+      r.when === 'now'
+        ? 'C’est lancé : effet dans quelques secondes.'
+        : r.when === 'meeting'
+          ? 'C’est prêt pour la prochaine réunion.'
+          : `C’est prêt pour la question ${g.questionIndex + 2}.`,
+    );
   };
+  // Seulement pendant une question : ailleurs, ce mot trahirait la taupe alors qu'aucune réponse verte n'est affichée.
+  const armed = mole && g.phase === 'question' && !!g.mole?.available.length;
 
   return (
     <>
       <button
-        className="dossier-fab"
+        className={`dossier-fab ${armed ? 'dossier-armed' : ''}`}
         onClick={() => {
           sfx.tap();
           setOpen(true);
         }}
       >
         <FolderOpen {...ICON} />
-        <span>Dossier</span>
+        <span>{armed ? 'Gadgets' : 'Dossier'}</span>
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title="Ton dossier" paper>
         <div className="dossier">
@@ -193,27 +201,39 @@ export function Dossier() {
             <div className="gadgets">
               {(Object.keys(SABOTAGES) as SabotageKind[]).map((k) => {
                 const s = SABOTAGES[k];
-                const chosen = g.mole!.chosen;
-                const queued = g.mole!.queued.includes(k);
-                const available = g.mole!.available.includes(k);
+                const { chosen, pending, queued, available, blocked } = g.mole!;
+                const usable = available.includes(k);
+                const waiting = queued.includes(k) || pending === k;
                 return (
-                  <button key={k} className={`gadget ${queued ? 'gadget-queued' : ''}`} disabled={!available} onClick={() => fire(k)}>
-                    {queued || chosen === k ? <Check {...ICON} /> : <SabotageIcon kind={k} />}
+                  <button key={k} className={`gadget ${waiting ? 'gadget-queued' : ''}`} disabled={!usable} onClick={() => fire(k)}>
+                    {chosen === k ? <Check {...ICON} /> : <SabotageIcon kind={k} />}
                     <span className="gadget-body">
                       <strong>{s.label}</strong>
                       <small>
-                        {queued
-                          ? 'Programmé'
-                          : chosen === k
-                            ? 'Utilisé'
-                            : chosen
-                              ? 'Verrouillé : un seul gadget par série'
-                              : s.description}
+                        {pending === k
+                          ? 'Effet dans quelques secondes'
+                          : waiting
+                            ? k === 'falsify'
+                              ? 'Prêt pour la prochaine réunion'
+                              : `Prêt pour la question ${g.questionIndex + 2}`
+                            : chosen === k
+                              ? 'Utilisé'
+                              : chosen
+                                ? 'Un seul gadget par série'
+                                : (blocked[k] ?? s.short)}
                       </small>
                     </span>
+                    {usable && <span className="gadget-use">Utiliser</span>}
                   </button>
                 );
               })}
+              {!g.mole.chosen && g.mole.available.length > 0 && (
+                <p className="paper-text gadget-when">
+                  {g.phase === 'question'
+                    ? 'Brouillage et coupe-chrono frappent quelques secondes après, le temps de refermer ton dossier.'
+                    : 'Brouillage et coupe-chrono frapperont à la prochaine question.'}
+                </p>
+              )}
             </div>
           ) : (
             // Agents (ou partie sans gadgets) : des emplacements verrouillés, pour que le dossier ait la même allure que celui de la taupe.

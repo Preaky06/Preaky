@@ -250,7 +250,7 @@ export class RoomManager {
         const c = this.ctx(socket);
         if (!c) return reply({ ok: false, error: 'Hors opération.' });
         const err = c.room.sabotage(c.playerId, p?.kind);
-        reply(err ? { ok: false, error: err } : { ok: true });
+        reply(err ? { ok: false, error: err } : { ok: true, when: c.room.gadgetTiming() });
       }),
     );
     socket.on(

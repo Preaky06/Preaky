@@ -101,6 +101,8 @@ export interface QuestionView {
   myLocked: boolean;
   jammed: boolean;
   rushed: boolean;
+  /** Moment où le gadget frappe, en ms depuis le début de la question. */
+  strikeAt: number | null;
 }
 
 export interface QuestionResultView {
@@ -233,12 +235,19 @@ export interface GameEndView {
   rounds: { round: number; moleId: string | null; owlId: string | null; outcome: RoundEndView['outcome'] }[];
 }
 
+/** Quand le gadget fera effet : question en cours, question suivante ou prochaine réunion. */
+export type GadgetTiming = 'now' | 'next' | 'meeting';
+
 export interface MoleView {
   sabotagesLeft: SabotageKind[];
   queued: SabotageKind[];
   available: SabotageKind[];
   /** Le gadget choisi pour cette série (un seul par série). */
   chosen: SabotageKind | null;
+  /** Gadget lancé qui frappera dans quelques secondes. */
+  pending: SabotageKind | null;
+  /** Pourquoi un gadget est indisponible. */
+  blocked: Partial<Record<SabotageKind, string>>;
 }
 
 export interface ClientState {
@@ -315,7 +324,7 @@ export interface ClientToServer {
   'role:ready': () => void;
   'answer:select': (p: { index: number; option: number }) => void;
   'answer:lock': (p: { index: number }) => void;
-  'mole:sabotage': (p: { kind: SabotageKind }, ack: (r: Ack) => void) => void;
+  'mole:sabotage': (p: { kind: SabotageKind }, ack: (r: Ack & { when?: GadgetTiming }) => void) => void;
   'meeting:emergency': (ack: (r: Ack) => void) => void;
   'owl:peek': (p: { targetId: string }, ack: (r: Ack & { isMole?: boolean }) => void) => void;
   'hunt:pick': (p: { targetId: string }) => void;

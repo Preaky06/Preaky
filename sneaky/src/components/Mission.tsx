@@ -14,7 +14,7 @@ export function MissionTrack() {
   });
   return (
     <div className="mission">
-      <div className="mission-dots" aria-label={`${m.correct} missions réussies sur ${m.played}`}>
+      <div className={`mission-dots ${m.total > 6 ? 'mission-dots-many' : ''}`} aria-label={`${m.correct} missions réussies sur ${m.played}`}>
         {dots.map((d, i) => (
           <span key={i} className={`mdot mdot-${d}`}>
             {d === 'ok' ? <Check size={14} strokeWidth={2.5} aria-hidden /> : d === 'ko' ? <X size={14} strokeWidth={2.5} aria-hidden /> : i + 1}

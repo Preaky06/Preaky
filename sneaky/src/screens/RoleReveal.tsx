@@ -44,8 +44,8 @@ export function RoleReveal() {
               <h3 className="role-title">{role === 'mole' ? 'Tu es la taupe' : role === 'owl' ? 'Tu es la Chouette' : 'Tu es agent'}</h3>
               {role === 'mole' ? (
                 <p>
-                  La bonne réponse s’affiche en vert à chaque question. Fais échouer les missions sans te faire démasquer.
-                  {g.settings.sabotages ? ' Un gadget par série t’y aide.' : ''}
+                  La bonne réponse s’affiche en vert. Fais échouer les missions sans te faire démasquer.
+                  {g.settings.sabotages ? ' Une fois par série, touche « Gadgets » pendant une question.' : ''}
                 </p>
               ) : role === 'owl' ? (
                 <p>

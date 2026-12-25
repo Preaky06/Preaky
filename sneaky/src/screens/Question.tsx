@@ -19,7 +19,10 @@ export function Question() {
   const q = g.question!;
   const [local, setLocal] = useState<number | null>(null);
   const elapsed = usePhaseElapsed();
-  const jamActive = q.jammed && elapsed < JAM_SECONDS * 1000;
+  // Tout le monde a verrouillé : la question se ferme, l'effet du gadget aussi.
+  const closing = g.players.every((p) => p.locked || !p.connected);
+  const struck = q.strikeAt !== null && !closing && elapsed >= q.strikeAt - 250 && elapsed < q.strikeAt + JAM_SECONDS * 1000;
+  const jamActive = q.jammed && struck;
   const selected = local ?? q.myAnswer;
   const locked = q.myLocked;
   const lockedCount = g.players.filter((p) => p.locked).length;
@@ -28,8 +31,9 @@ export function Question() {
   const secret = g.me?.role === 'mole' && q.correct !== null ? LETTERS[q.correct] : null;
 
   useEffect(() => setLocal(null), [q.index]);
-  useOnce(`${g.round}-${q.index}`, () => {
-    if (q.jammed || q.rushed) {
+  // Le gadget frappe au début de la question ou en plein milieu : même son, au même instant, sur tous les téléphones.
+  useOnce(`${g.round}-${q.index}-${q.strikeAt}`, () => {
+    if (q.strikeAt !== null) {
       sfx.sabotage();
       vibrate([60, 40, 60]);
     } else sfx.pop();
@@ -52,17 +56,16 @@ export function Question() {
   return (
     <div className="screen question">
       <TopBar />
-      <MissionTrack />
-
-      {(q.jammed || q.rushed) && (
-        <div className="notice notice-bad">
-          {q.jammed ? <RadioTower {...ICON} /> : <Timer {...ICON} />}
-          <span>
-            <strong>{q.jammed && q.rushed ? 'Brouillage et chrono saboté' : q.jammed ? 'Brouillage en cours' : 'Chrono saboté'}</strong>
-            <small>La taupe vient de frapper.</small>
-          </span>
-        </div>
-      )}
+      {/* L'alerte prend la place du suivi : rien ne bouge sous les doigts quand le gadget frappe en pleine question. */}
+      <div className={`q-status ${struck ? 'q-status-struck' : ''}`}>
+        <MissionTrack />
+        {struck && (
+          <p className="strike" role="alert">
+            {q.jammed ? <RadioTower {...ICON} /> : <Timer {...ICON} />}
+            {q.jammed ? 'La taupe brouille les réponses' : 'La taupe coupe le chrono'}
+          </p>
+        )}
+      </div>
 
       <div className="q-card paper">
         <div className="q-top">
@@ -70,7 +73,9 @@ export function Question() {
             <CategoryTag id={q.category} />
             <Level value={q.difficulty} />
           </div>
-          <TimerRing endsAt={g.phaseEndsAt} duration={g.phaseDuration} paused={g.paused} size={56} />
+          <span className={struck && q.rushed ? 'ring-hit' : ''}>
+            <TimerRing endsAt={g.phaseEndsAt} duration={g.phaseDuration} paused={g.paused} size={56} />
+          </span>
         </div>
         <h2 className={`q-text ${q.text.length > 90 ? 'q-text-long' : ''}`}>{typo(q.text)}</h2>
       </div>

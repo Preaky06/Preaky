@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { useSyncExternalStore } from 'react';
-import type { Ack, ClientState, ClientToServer, JoinAck, ServerToClient } from '../shared/types.ts';
+import type { Ack, ClientState, ClientToServer, GadgetTiming, JoinAck, ServerToClient } from '../shared/types.ts';
 
 export interface Session {
   code: string;
@@ -219,7 +219,7 @@ export const api = {
   select: (index: number, option: number) => socket.emit('answer:select', { index, option }),
   lock: (index: number) => socket.emit('answer:lock', { index }),
   sabotage: (kind: Parameters<ClientToServer['mole:sabotage']>[0]['kind']) =>
-    emitAck<Ack>((cb) => socket.emit('mole:sabotage', { kind }, cb)),
+    emitAck<Ack & { when?: GadgetTiming }>((cb) => socket.emit('mole:sabotage', { kind }, cb)),
   emergency: () => emitAck<Ack>((cb) => socket.emit('meeting:emergency', cb)),
   owlPeek: (targetId: string) => emitAck<Ack & { isMole?: boolean }>((cb) => socket.emit('owl:peek', { targetId }, cb)),
   huntPick: (targetId: string) => socket.emit('hunt:pick', { targetId }),

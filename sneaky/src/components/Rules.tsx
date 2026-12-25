@@ -72,8 +72,9 @@ export function Rules() {
           ))}
         </ul>
         <p className="hint">
-          À chaque série, la taupe peut utiliser <strong>un seul</strong> de ces gadgets, au choix. Les sabotages de question sont annoncés
-          à tous. Une falsification reste sans effet si aucun indice n’est révélé.
+          À chaque série, la taupe peut utiliser <strong>un seul</strong> gadget, au choix. Pendant une question, elle touche
+          « Gadgets » en bas de son écran : l’effet arrive quelques secondes plus tard chez tout le monde, ou à la question suivante s’il
+          reste trop peu de temps. Une falsification reste sans effet si aucun indice n’est révélé.
         </p>
       </section>
       <section>

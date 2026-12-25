@@ -332,6 +332,7 @@ img {
 .bottom-row > .btn {
   flex: 1;
   min-width: 0;
+  padding-inline: 12px;
 }
 .bottom-hint {
   flex: 1;
@@ -1509,14 +1510,24 @@ img {
   justify-content: space-between;
   gap: 12px;
 }
+/* Toujours une seule ligne : les pastilles rétrécissent quand la série est longue ou le téléphone étroit. */
 .mission-dots {
+  flex: 1;
+  min-width: 0;
+  min-height: 28px;
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 4px;
 }
+.mission-dots-many {
+  gap: 3px;
+}
 .mdot {
-  width: 28px;
-  height: 28px;
+  flex: 0 1 28px;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 1;
+  line-height: 1;
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -1694,6 +1705,48 @@ img {
 .option-secret.option-locked {
   opacity: 1;
 }
+.q-status {
+  display: grid;
+  align-items: center;
+}
+.q-status > * {
+  grid-area: 1 / 1;
+}
+.q-status-struck .mission {
+  visibility: hidden;
+}
+.strike {
+  min-height: 36px;
+  margin: -4px 0;
+  padding: 6px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 700;
+  white-space: nowrap;
+  border-radius: 18px;
+  background: #c21a38;
+  color: #fff3e2;
+  animation: enter 0.25s var(--ease) both;
+}
+.strike svg {
+  flex: none;
+}
+.ring-hit {
+  display: block;
+  animation: ring-hit 0.6s var(--ease);
+}
+@keyframes ring-hit {
+  25% {
+    transform: scale(1.22) rotate(-8deg);
+  }
+  60% {
+    transform: scale(0.95) rotate(4deg);
+  }
+}
 .options-jammed .option-text {
   font-variant-ligatures: none;
   overflow: hidden;
@@ -1727,9 +1780,9 @@ img {
 }
 .dossier-fab {
   flex: none;
-  min-width: 72px;
+  width: 72px; /* même largeur pour « Dossier » et « Gadgets » */
   min-height: 56px;
-  padding: 0 12px 4px;
+  padding: 0 4px 4px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1745,6 +1798,20 @@ img {
 }
 .dossier-fab:active {
   transform: translateY(2px);
+}
+/* Une pastille, à peine plus grande qu'un point : la taupe la voit, la table non. */
+.dossier-armed {
+  position: relative;
+}
+.dossier-armed::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: calc(50% + 10px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #45dba0;
 }
 
 /* ---------- résultat ---------- */
@@ -2711,6 +2778,24 @@ button.gadget:active:not(:disabled) {
   line-height: 19px;
   color: var(--soft);
 }
+.gadget-body {
+  flex: 1;
+  min-width: 0;
+}
+.gadget-use {
+  flex: none;
+  padding: 8px 12px;
+  font-size: 14px;
+  line-height: 16px;
+  font-weight: 700;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--bg);
+}
+.gadget-when {
+  font-size: 14px;
+  line-height: 20px;
+}
 .gadget-locked,
 .gadget:disabled:not(.gadget-queued) {
   color: var(--muted);
@@ -2945,6 +3030,9 @@ button.gadget:active:not(:disabled) {
 
 /* ---------- petits écrans ---------- */
 @media (max-width: 374px) {
+  .mission-dots-many .mdot {
+    font-size: 14px;
+  }
   .topbar-phase {
     font-size: 20px;
   }
@@ -3037,8 +3125,7 @@ button.gadget:active:not(:disabled) {
     line-height: 40px;
   }
   .board-mode .mdot {
-    width: 44px;
-    height: 44px;
+    flex-basis: 44px;
     font-size: 24px;
   }
   .board-mode .timer {
