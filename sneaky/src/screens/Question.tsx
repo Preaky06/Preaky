@@ -89,7 +89,19 @@ export function Question() {
             disabled={spectator || (locked && selected !== i)}
           >
             <span className="option-letter">{LETTERS[i]}</span>
-            <span className="option-text">{jamActive ? scramble(o) : typo(o)}</span>
+            <span className="option-text">
+              {jamActive ? (
+                // La vraie réponse garde sa place, invisible : le bouton ne change pas de taille.
+                <span className="jam">
+                  <span className="jam-real">{typo(o)}</span>
+                  <span className="jam-noise" aria-hidden>
+                    {scramble(o)}
+                  </span>
+                </span>
+              ) : (
+                typo(o)
+              )}
+            </span>
             {locked && selected === i ? (
               <Lock {...ICON} aria-label="Verrouillée" />
             ) : secret && i === q.correct ? (
@@ -138,10 +150,8 @@ export function Question() {
   );
 }
 
+/** Aucune lettre d'origine ne passe, et une réponse courte (« 6 ») ne se devine pas à sa longueur. */
 function scramble(s: string) {
   const glyphs = '█▓▒░#@%&$';
-  return s
-    .split('')
-    .map((c) => (c === ' ' ? ' ' : Math.random() < 0.65 ? glyphs[Math.floor(Math.random() * glyphs.length)] : c))
-    .join('');
+  return Array.from(s.padEnd(8, '·'), (c) => (c === ' ' ? ' ' : glyphs[Math.floor(Math.random() * glyphs.length)])).join('');
 }

@@ -174,6 +174,8 @@ async function playRound(round) {
         for (const p of pages) await p.waitForSelector('.strike', { timeout: 9000 });
         console.log(`📡 Brouillage reçu par tous les téléphones ${((Date.now() - t0) / 1000).toFixed(1)} s après`);
         if ((await witness.locator('.options-jammed').count()) !== 1) errors.push('[agent] les réponses ne sont pas brouillées');
+        const noise = await witness.locator('.jam-noise').allInnerTexts();
+        if (noise.length !== 4 || noise.some((t) => /[\p{L}\p{N}]/u.test(t))) errors.push(`[agent] réponses encore lisibles : ${noise.join(' | ')}`);
         if ((await top()) !== before) errors.push('[agent] les réponses ont bougé quand le gadget a frappé');
         await shot(witness, '12-brouillage-agent');
         await shot(mole, '12b-brouillage-taupe');

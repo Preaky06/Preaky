@@ -1747,10 +1747,18 @@ img {
     transform: scale(0.95) rotate(4deg);
   }
 }
-.options-jammed .option-text {
-  font-variant-ligatures: none;
+.jam {
+  position: relative;
+  display: block;
+}
+.jam-real {
+  visibility: hidden;
+}
+.jam-noise {
+  position: absolute;
+  inset: 0;
   overflow: hidden;
-  max-height: 44px;
+  white-space: nowrap;
 }
 .q-foot {
   display: flex;
